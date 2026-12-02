@@ -80,6 +80,10 @@ export type MenuItem = {
   status: ItemStatus;
   /** Public URL of the dish photo (real photo, AI-enhanced per ADR-007). */
   photo?: string;
+  /** Up to five photos for the dish page gallery; the first is `photo`. */
+  photos?: string[];
+  /** Allergens the guest is told about (nuts, gluten, dairy, egg, fish, shellfish, soy, sesame). */
+  allergens?: string[];
   note?: string;
   /** Full-bleed photo with its own background, for the dish page header. */
   cover?: string;

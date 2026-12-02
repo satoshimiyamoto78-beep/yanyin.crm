@@ -1,6 +1,6 @@
 "use client";
 
-import { useServiceRate } from "@/lib/demo-settings";
+import { hoursStore, useServiceRate } from "@/lib/demo-settings";
 import {
   addLine,
   setNote,
@@ -35,7 +35,7 @@ import {
   LayoutGrid,
   List as ListIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { UI_LANGS, ui, type UiKey } from "@/lib/ui-strings";
 import { venueBrand, type VenueBrand } from "@/lib/visual";
 import { RouletteSheet } from "./RouletteSheet";
@@ -366,6 +366,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   return (
     <div className="app-column-page min-h-dvh bg-g-bg text-g-ink">
       <OfflineBar text={ui(lang, "offline")} />
+      {menu.venue.name === "Samarkand" && <ClosedBar text={ui(lang, "closedNow")} />}
       <div className="app-column mx-auto max-w-[480px] pb-32">
         {/* Top: the banking-app pattern, same as the waiter's home. */}
         <section className="relative isolate pt-[max(16px,env(safe-area-inset-top))] pb-6 text-white">
@@ -1278,5 +1279,42 @@ function CategoryTabs({
         )}
       </div>
     </nav>
+  );
+}
+
+
+/**
+ * Opening hours from the venue settings: after hours the guest still reads the
+ * menu but sees when it opens (ordering waits for the venue, docs/07 §94).
+ */
+function ClosedBar({ text }: { text: string }) {
+  const h = hoursStore.use();
+  const now = useSyncExternalStore(
+    (f: () => void) => {
+      const t = setInterval(f, 60_000);
+      return () => clearInterval(t);
+    },
+    () => {
+      const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+      return p;
+    },
+    () => "",
+  );
+  if (!now) return null;
+  const [wd, hm] = now.split(" ");
+  const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(wd!.replace(",", ""));
+  const d = h.week[day];
+  if (!d) return null;
+  const t = hm!;
+  const to = d.to === "00:00" ? "24:00" : d.to;
+  const open = d.open && t >= d.from && t < to;
+  if (open) return null;
+  const next = d.open && t < d.from ? d.from : (h.week[(day + 1) % 7]?.from ?? "10:00");
+  return (
+    <div role="status" className="animate-rise fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] z-[94] flex justify-center px-4">
+      <span className="flex min-h-10 items-center gap-2 rounded-full bg-[#0b0b0f] px-4 py-2 text-center text-[13px] font-semibold text-white shadow-[0_10px_30px_-12px_rgba(0,0,0,0.5)]">
+        <span className="size-2 shrink-0 rounded-full bg-g-orange" /> {text.replace("{t}", next)}
+      </span>
+    </div>
   );
 }

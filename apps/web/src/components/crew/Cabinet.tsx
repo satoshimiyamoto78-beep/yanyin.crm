@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { MenuItem } from "@yanyin/domain";
 import type { CrewData } from "@/lib/demo-crew";
@@ -13,6 +13,7 @@ import { ArtTile } from "@/components/system/Art";
 import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
 import { BadgeEmblem } from "./Emblems";
 import { useDish, useLocale, useTr } from "./prefs";
+import { AskSheet, PayslipSheet } from "@/components/hq/Payroll";
 
 /*
  * The waiter's cabinet: everything about their own work beyond today's floor.
@@ -238,6 +239,7 @@ export function CabinetView({
   const tr = useTr();
   const locale = useLocale();
   const [page, setPage] = useState<"history" | string | null>(null);
+  const [sheet, setSheet] = useState<"slip" | "ask" | null>(null);
   // Read the clock once per visit.
   const [now] = useState(() => Date.now());
   const days = Array.from({ length: 14 }, (_, i) => 13 - i);
@@ -363,7 +365,28 @@ export function CabinetView({
               <span className="block truncate text-[12.5px] text-g-muted">{tr("12 reviews mention you")}</span>
             </span>
           </div>
+          {/* Pay and time off: the slip as the admin sees it, and requests that land in their Requests. */}
+          <button onClick={() => setSheet("slip")} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-fill p-3.5 text-left">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-card text-g-blue">
+              <Wallet size={19} strokeWidth={2} />
+            </span>
+            <span className="min-w-0">
+              <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{tr("My pay slip")}</span>
+              <span className="block truncate text-[12.5px] text-g-muted">{tr("November · so far")}</span>
+            </span>
+          </button>
+          <button onClick={() => setSheet("ask")} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-fill p-3.5 text-left">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-card text-g-blue">
+              <CalendarDays size={19} strokeWidth={2} />
+            </span>
+            <span className="min-w-0">
+              <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{tr("Time off and swaps")}</span>
+              <span className="block truncate text-[12.5px] text-g-muted">{tr("Ask the admin")}</span>
+            </span>
+          </button>
         </div>
+        {sheet === "slip" && <PayslipSheet id={data.staff.id} onClose={() => setSheet(null)} />}
+        {sheet === "ask" && <AskSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
       </section>
 
       {/* Guides. */}

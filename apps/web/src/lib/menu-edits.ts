@@ -179,6 +179,8 @@ export function applyItem(
         }
       : {}),
     ...(x.tags ? { tags: x.tags } : {}),
+    ...(x.photos && x.photos.length > 1 ? { photos: x.photos } : {}),
+    ...(x.allergens ? { allergens: x.allergens } : {}),
   };
 }
 

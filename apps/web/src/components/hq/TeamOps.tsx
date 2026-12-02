@@ -40,6 +40,8 @@ import { Switch } from "@/components/system/Kit";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { useTr } from "@/components/crew/prefs";
 import { JoinRequests, useRoleNames } from "./TeamInvite";
+import { logAction } from "@/lib/demo-settings";
+import { PayslipSheet } from "./Payroll";
 import {
   DocSheet,
   ExtrasChips,
@@ -823,6 +825,7 @@ export function HRPage({
   const [note, setNote] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [doc, setDoc] = useState<number | null>(null);
+  const [slip, setSlip] = useState(false);
   const left = h.vacation.total - h.vacation.used;
   return (
     <Sheet open wide onClose={onClose} label={tr("Employment")}>
@@ -864,6 +867,13 @@ export function HRPage({
               </button>
             </div>
             <ExtrasChips extras={h.extras} />
+            <button
+              type="button"
+              onClick={() => (haptic("light"), setSlip(true))}
+              className="press mt-2.5 flex h-9 items-center gap-1.5 rounded-full bg-g-card px-3.5 text-[13px] font-semibold"
+            >
+              <FileText size={14} className="text-g-blue" /> {tr("Pay slip for November")}
+            </button>
             <p className="mt-2 text-[12.5px] text-g-muted">
               {tr("A usual month comes to")}{" "}
               <span className="font-semibold text-g-ink tabular-nums">
@@ -1123,13 +1133,26 @@ export function HRPage({
             </div>
           </section>
 
-          {!h.left && (
+          {!h.left ? (
             <button
               type="button"
               onClick={() => (haptic("light"), setLeaving(true))}
               className="press flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[14.5px] font-semibold text-[#e5484d]"
             >
               <UserMinus size={16} /> {tr("Let go")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (
+                haptic("success"),
+                put({ left: undefined }),
+                logAction("team", `${p.name}: access restored`, true),
+                notify(tr("{name} has access again", { name: p.name }))
+              )}
+              className="press flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[14.5px] font-semibold text-g-blue"
+            >
+              <UserPlus size={16} /> {tr("Bring back to the team")}
             </button>
           )}
         </div>
@@ -1155,6 +1178,7 @@ export function HRPage({
           )}
         />
       )}
+      {slip && <PayslipSheet id={p.id} onClose={() => setSlip(false)} />}
       {doc !== null && (
         <DocSheet
           doc={doc >= 0 ? h.docs[doc] : undefined}
@@ -1209,7 +1233,8 @@ export function HRPage({
             <button
               type="button"
               onClick={() => (
-                put({ left: "14 Nov" }),
+                put({ left: "2 Dec" }),
+                logAction("team", `${p.name}: let go · access closed`, true),
                 haptic("success"),
                 notify(
                   tr("{name}'s access is closed · the final payslip is ready", {

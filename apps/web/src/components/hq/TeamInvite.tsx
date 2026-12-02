@@ -197,7 +197,7 @@ export function InviteSheet({
             <div
               className={`card flex items-center gap-4 rounded-[26px] p-4 transition-opacity ${link.open ? "" : "opacity-45"}`}
             >
-              <a href="join.html" className="press shrink-0">
+              <a href="join.html?team=1" className="press shrink-0">
                 <BrandQr value={url} size={112} label={tr("Invite QR code")} />
               </a>
               <span className="min-w-0">

@@ -403,3 +403,35 @@ export const suggestQty = (it: StockItem, qty: number) => {
   const step = it.unit === "pcs" ? 24 : it.unit === "l" ? 5 : 1;
   return need > 0 ? Math.ceil(need / step) * step : 0;
 };
+
+/*
+ * Deeper stock (docs/07 §96): preps with their own tech card (made in
+ * batches, then used by dishes), expiry of what is on the shelf, and counts
+ * with the difference in money. Receiving checks each line against the order.
+ */
+export type Prep = {
+  id: string;
+  name: string;
+  unit: Unit;
+  /** One batch: what it takes and what it gives. */
+  uses: [string, number][];
+  yields: number;
+  keepsHours: number;
+  qty: number;
+  madeAt?: string;
+};
+export const prepsStore = createStore<Prep[]>("yanyin:preps", [
+  { id: "prep-lamb", name: "Marinated lamb", unit: "kg", uses: [["lamb", 5], ["onion", 1], ["oil", 0.2]], yields: 5.5, keepsHours: 48, qty: 3.2, madeAt: "Yesterday 21:00" },
+  { id: "prep-zirvak", name: "Plov base (zirvak)", unit: "kg", uses: [["lamb", 2], ["carrot", 3], ["onion", 1.5], ["oil", 0.8]], yields: 6, keepsHours: 24, qty: 1.4, madeAt: "Today 09:30" },
+  { id: "prep-dough", name: "Samsa dough", unit: "kg", uses: [["flour", 3], ["water", 1.5], ["oil", 0.3]], yields: 4.5, keepsHours: 24, qty: 0.6, madeAt: "Today 08:40" },
+  { id: "prep-salad", name: "Cut vegetables for salads", unit: "kg", uses: [["tomato", 2], ["cucumber", 2], ["herbs", 0.3]], yields: 4, keepsHours: 12, qty: 2.1, madeAt: "Today 10:15" },
+]);
+/** Days until what is on the shelf expires (the oldest batch). */
+export const expiryStore = createStore<Record<string, number>>("yanyin:expiry", {
+  cream: 1,
+  cheese: 4,
+  herbs: 2,
+  chicken: 2,
+  lamb: 3,
+  tomato: 3,
+});

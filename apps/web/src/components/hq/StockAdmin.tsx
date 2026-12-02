@@ -26,6 +26,7 @@ import {
   type Purchase,
   type StockCat,
   type StockItem,
+  expiryStore,
 } from "@/lib/demo-stock";
 import { Sheet } from "@/components/guest/ui";
 import { PeekCard, useLongPress } from "@/components/guest/motion";
@@ -33,6 +34,7 @@ import { PeekActions, PeekHeader } from "@/components/system/PeekParts";
 import { EmptyState, ListRow, Toolbar } from "@/components/system/Kit";
 import { IconStat, WidgetCard } from "@/components/system/Widgets";
 import { compactMoney } from "@/components/crew/CrewApp";
+import { CountView, PrepsView, ReceiveSheet, SupplierSheet } from "./StockMore";
 import { useTr } from "@/components/crew/prefs";
 
 /*
@@ -46,7 +48,7 @@ import { useTr } from "@/components/crew/prefs";
  * levels in a device store so receiving and counting visibly change them.
  */
 
-type Tab = "stock" | "buy";
+type Tab = "stock" | "buy" | "preps" | "count";
 const CATS: StockCat[] = ["Meat", "Vegetables", "Dry goods", "Dairy", "Drinks"];
 const fmtQty = (n: number, unit: string) =>
   `${Number.isInteger(n) ? n : n.toFixed(1)} ${unit}`;
@@ -60,6 +62,9 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
   const [cat, setCat] = useState<string>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [po, setPo] = useState<string | null>(null);
+  const [receiving, setReceiving] = useState<string | null>(null);
+  const [supplier, setSupplier] = useState<string | null>(null);
+  const expiry = expiryStore.use();
   const unit = (u: string) => tr(u === "kg" ? "kg" : u === "l" ? "l" : "pcs");
 
   const rows = useMemo(
@@ -116,39 +121,13 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
       }),
     );
   };
-  const receive = (p: Purchase) => {
-    const nextQty = { ...qty };
-    const moves = { ...movementsStore.get() };
-    const who = SUPPLIERS.find((s) => s.id === p.supplier)!.name;
-    p.lines.forEach((l) => {
-      nextQty[l.item] = Math.round(((nextQty[l.item] ?? 0) + l.qty) * 10) / 10;
-      moves[l.item] = [
-        {
-          at: tr("Now"),
-          kind: "delivery",
-          qty: l.qty,
-          note: `${who} · ${p.id}`,
-        },
-        ...(moves[l.item] ?? []),
-      ];
-    });
-    stockStore.set(nextQty);
-    movementsStore.set(moves);
-    purchasesStore.set(
-      purchases.map((x) => (x.id === p.id ? { ...x, status: "received" } : x)),
-    );
-    setPo(null);
-    haptic("success");
-    notify(tr("Delivery received · stock updated"));
-  };
-
   const item = open ? STOCK.find((s) => s.id === open) : null;
   const order = po ? purchases.find((p) => p.id === po) : null;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <div className="flex justify-self-start rounded-full bg-g-fill p-1">
-        {(["stock", "buy"] as const).map((t) => (
+      <div className="no-scrollbar -mx-5 overflow-x-auto px-5"><div className="flex w-max rounded-full bg-g-fill p-1">
+        {(["stock", "preps", "buy", "count"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -156,7 +135,7 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
             aria-pressed={tab === t}
             className={`flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold transition-colors ${tab === t ? "bg-white text-g-ink shadow-[0_1px_3px_rgba(11,11,15,0.12)]" : "text-g-muted"}`}
           >
-            {tr(t === "stock" ? "Stock" : "Purchasing")}
+            {tr(t === "stock" ? "Stock" : t === "buy" ? "Purchasing" : t === "preps" ? "Preps" : "Count")}
             {t === "buy" && pending.length > 0 && (
               <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-g-blue px-1 text-[10.5px] font-bold text-white tabular-nums">
                 {pending.length}
@@ -164,8 +143,11 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
             )}
           </button>
         ))}
-      </div>
+      </div></div>
 
+      {tab === "preps" && <PrepsView unit={unit} notify={notify} />}
+      {tab === "count" && <CountView unit={unit} notify={notify} />}
+      {(tab === "stock" || tab === "buy") && (
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <IconStat
           art="orders"
@@ -199,6 +181,7 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
           sub={tr("orders sent")}
         />
       </div>
+      )}
 
       {tab === "stock" && (
         <>
@@ -223,6 +206,7 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
                   q={q}
                   days={days}
                   unit={unit(it.unit)}
+                  expires={expiry[it.id]}
                   onOpen={() => (haptic("light"), setOpen(it.id))}
                   onOrder={() =>
                     sendOrder(it.supplier, [
@@ -362,6 +346,7 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
                   badge={<Truck size={18} strokeWidth={2} />}
                   title={s.name}
                   sub={`${s.cats.map((c) => tr(c)).join(", ")} · ${tr(s.days)}`}
+                  onClick={() => (haptic("light"), setSupplier(s.id))}
                   right={
                     <a
                       href={`tel:${s.phone.replace(/\s/g, "")}`}
@@ -379,6 +364,22 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
         </>
       )}
 
+      {receiving && purchases.find((p) => p.id === receiving) && (
+        <ReceiveSheet
+          order={purchases.find((p) => p.id === receiving)!}
+          unit={unit}
+          notify={notify}
+          onClose={() => setReceiving(null)}
+        />
+      )}
+      {supplier && (
+        <SupplierSheet
+          s={SUPPLIERS.find((x) => x.id === supplier)!}
+          unit={unit}
+          onClose={() => setSupplier(null)}
+          onOrder={(id) => (setSupplier(null), setPo(id))}
+        />
+      )}
       {item && (
         <ItemPage
           it={item}
@@ -402,7 +403,7 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
             order.status !== "received" ? (
               <button
                 type="button"
-                onClick={() => receive(order)}
+                onClick={() => (haptic("light"), setReceiving(order.id), setPo(null))}
                 className="press flex h-14 w-full items-center justify-center gap-2 rounded-full bg-g-blue text-[16px] font-semibold text-white"
               >
                 <PackageCheck size={18} strokeWidth={2.2} />{" "}
@@ -466,7 +467,9 @@ function StockRow({
   unit,
   onOpen,
   onOrder,
+  expires,
 }: {
+  expires?: number;
   it: StockItem;
   q: number;
   days: number;
@@ -507,7 +510,14 @@ function StockRow({
                 ? tr("runs out today")
                 : tr("{n} day left|{n} days left", { n: Math.floor(days) })}
             </span>
-            <span>{tr("min {n}", { n: fmtQty(it.min, unit) })}</span>
+            <span>
+              {expires !== undefined && (
+                <span className={`mr-2 font-semibold ${expires <= 1 ? "text-[#e5484d]" : expires <= 2 ? "text-g-orange" : ""}`}>
+                  {expires <= 1 ? tr("expires tomorrow") : tr("expires in {n} d", { n: expires })}
+                </span>
+              )}
+              {tr("min {n}", { n: fmtQty(it.min, unit) })}
+            </span>
           </span>
         </span>
       </button>

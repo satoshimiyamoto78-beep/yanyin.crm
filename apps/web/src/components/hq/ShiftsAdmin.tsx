@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { PayslipSheet, TimesheetView } from "./Payroll";
 import {
   clockStore,
   historyStore,
@@ -59,7 +60,7 @@ import { useLocale, useTr } from "@/components/crew/prefs";
  *    checklists, what happened). Kept per the retention rules (ADR-020).
  */
 
-type Tab = "today" | "plan" | "history";
+type Tab = "today" | "plan" | "history" | "timesheet";
 const NOW = 12.75; // 12:45, the demo clock
 const SPAN = OPEN_TO - OPEN_FROM;
 const STATIONS: Exclude<Station, "admin">[] = ["hall", "bar", "kitchen"];
@@ -104,11 +105,13 @@ export function ShiftsAdmin({
 }) {
   const tr = useTr();
   const [tab, setTab] = useState<Tab>("today");
+  const [slip, setSlip] = useState<string | null>(null);
   const staff = team.filter((p) => !p.roles.includes("owner"));
   return (
     <div className="grid gap-5">
-      <div className="flex justify-self-start rounded-full bg-g-fill p-1">
-        {(["today", "plan", "history"] as const).map((t) => (
+      <div className="no-scrollbar -mx-5 overflow-x-auto px-5">
+      <div className="flex w-max rounded-full bg-g-fill p-1">
+        {(["today", "plan", "history", "timesheet"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -117,12 +120,15 @@ export function ShiftsAdmin({
             className={`h-10 rounded-full px-4 text-[14px] font-semibold transition-colors ${tab === t ? "bg-white text-g-ink shadow-[0_1px_3px_rgba(11,11,15,0.12)] [[data-scheme=dark]_&]:bg-g-card" : "text-g-muted"}`}
           >
             {tr(
-              t === "today" ? "Today" : t === "plan" ? "Schedule" : "History",
+              t === "today" ? "Today" : t === "plan" ? "Schedule" : t === "history" ? "History" : "Timesheet",
             )}
           </button>
         ))}
       </div>
+      </div>
+      {slip && <PayslipSheet id={slip} onClose={() => setSlip(null)} />}
       <div key={tab} className="animate-rise grid gap-5">
+        {tab === "timesheet" && <TimesheetView team={staff} onPerson={setSlip} />}
         {tab === "today" && (
           <TodayView
             staff={staff}

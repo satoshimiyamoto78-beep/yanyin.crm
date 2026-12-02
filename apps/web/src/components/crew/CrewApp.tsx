@@ -1,9 +1,11 @@
 "use client";
 
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
+import { hrStore } from "@/lib/demo-hr";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
   Check,
+  Lock,
   MessageSquareText,
   Armchair,
   AtSign,
@@ -39,7 +41,7 @@ import {
 } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CrewData } from "@/lib/demo-crew";
-import { ticketTotal, type Booking, type ClosedOrder, type FloorData, type FloorTable, type LineState, type PayMethod, type TicketLine } from "@/lib/demo-floor";
+import { bookingsStore, setterOf, ticketTotal, type Booking, type ClosedOrder, type FloorData, type FloorTable, type LineState, type PayMethod, type TicketLine } from "@/lib/demo-floor";
 import { useStopList } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
@@ -140,8 +142,43 @@ function CrewIsland({ onExpand }: { onExpand: (open: boolean) => void }) {
 export function CrewApp(props: { data: CrewData; floor: FloorData; menu: Menu }) {
   return (
     <CrewPrefsProvider>
-      <CrewAppInner {...props} />
+      <AccessGate id={props.data.staff.id} venue={props.floor.venue.name}>
+        <CrewAppInner {...props} />
+      </AccessGate>
     </CrewPrefsProvider>
+  );
+}
+
+/**
+ * When the admin lets the person go (Team → Employment → Let go), access to the
+ * venue closes at once: the app shows this instead of the tables. Their own
+ * history, pay slips and other venues stay theirs.
+ */
+function AccessGate({ id, venue, children }: { id: string; venue: string; children: ReactNode }) {
+  const tr = useTr();
+  const hr = hrStore.use();
+  const left = hr[id]?.left;
+  if (!left) return <>{children}</>;
+  return (
+    <main className="flex min-h-dvh flex-col bg-g-bg px-6 pt-[max(56px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-g-ink">
+      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col">
+        <span className="chip-gray grid size-20 place-items-center rounded-full">
+          <Lock size={34} strokeWidth={2.2} />
+        </span>
+        <h1 className="mt-6 text-[30px] leading-tight font-bold tracking-[-0.025em]">{tr("Your access to {venue} is closed", { venue })}</h1>
+        <p className="mt-2 text-[16px] leading-snug text-g-muted">{tr("The admin ended your work on {d}. Your final pay slip and your history stay in your profile.", { d: left })}</p>
+        <div className="mt-6 grid gap-2">
+          {[tr("Final pay slip"), tr("My shifts and tips"), tr("My badges and level")].map((t) => (
+            <span key={t} className="flex h-12 items-center rounded-full bg-g-fill px-4 text-[15px] font-semibold">
+              {t}
+            </span>
+          ))}
+        </div>
+        <a href="login.html" className="blue-grad press mt-auto flex h-14 items-center justify-center rounded-full text-[16px] font-semibold">
+          {tr("Choose another venue")}
+        </a>
+      </div>
+    </main>
   );
 }
 
@@ -179,7 +216,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const unread = inbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const [cabBadges, setCabBadges] = useState(false);
   const [tables, setTables] = useState(floor.tables);
-  const [bookings, setBookings] = useState(floor.bookings);
+  // Bookings are shared with the host and the admin console (one live store).
+  const bStore = bookingsStore(floor);
+  const bookings = bStore.use();
+  const setBookings = setterOf(bStore);
   const [history, setHistory] = useState(floor.history);
   // The full order history: today's closed orders plus earlier shifts (demo until the backend).
   const past = useMemo(() => pastOrders(history), [history]);

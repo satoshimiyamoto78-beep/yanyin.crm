@@ -1,6 +1,8 @@
 "use client";
 
-import { plusService, serviceRate } from "@/lib/demo-settings";
+import { logAction, plusService, serviceRate } from "@/lib/demo-settings";
+import { BookingsView, NewBookingPage } from "@/components/crew/Bookings";
+import { FloorPlan } from "./FloorPlan";
 import {
   Banknote,
   Check,
@@ -19,7 +21,9 @@ import { useMemo, useState } from "react";
 import { formatMoney, type Menu } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
 import {
+  bookingsStore,
   ticketTotal,
+  type Booking,
   type ClosedOrder,
   type FloorData,
   type FloorTable,
@@ -126,6 +130,11 @@ export function FloorAdmin({
   );
   const tr = useTr();
   const [zone, setZone] = useState<"all" | "Hall" | "Terrace">("all");
+  // Three views of one floor: tables as tiles, the plan as it stands, the bookings.
+  const [view, setView] = useState<"tables" | "plan" | "bookings">("tables");
+  const bStore = bookingsStore(floor);
+  const bookings = bStore.use();
+  const [newBooking, setNewBooking] = useState<Booking | true | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [print, setPrint] = useState(false);
   const [peek, setPeek] = useState<number | null>(null);
@@ -184,7 +193,69 @@ export function FloorAdmin({
           sub={tr("in two zones")}
         />
       </div>
-      <div className="mt-6 flex items-center gap-2">
+      <div className="mt-6 flex rounded-full bg-g-fill p-1">
+        {(
+          [
+            ["tables", tr("Tables")],
+            ["plan", tr("Floor plan")],
+            ["bookings", `${tr("Bookings")} · ${bookings.filter((b) => b.day === 0 && b.status !== "cancelled").length}`],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => (haptic("tick"), setView(id))}
+            className={`h-10 min-w-0 flex-1 truncate rounded-full px-2 text-[14px] font-semibold transition-colors ${view === id ? "bg-white text-g-ink shadow-[0_1px_3px_rgba(11,11,15,0.12)] [[data-scheme=dark]_&]:bg-g-card" : "text-g-muted"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "plan" && (
+        <div className="mt-4">
+          <FloorPlan tables={floor.tables} onOpen={setOpen} notify={notify} />
+        </div>
+      )}
+      {view === "bookings" && (
+        <div className="mt-4">
+          <BookingsView
+            bookings={bookings}
+            tables={floor.tables}
+            onNew={() => setNewBooking(true)}
+            onSeat={(b) => (
+              bStore.set(bStore.get().map((x) => (x.id === b.id ? { ...x, status: "seated" } : x))),
+              notify(tr("{name} is seated", { name: b.name.split(" ")[0]! }))
+            )}
+            onEdit={(b) => setNewBooking(b)}
+            onUpdate={(b) => (bStore.set(bStore.get().map((x) => (x.id === b.id ? b : x))), notify(tr("Booking updated")))}
+            onQueue={(b) => (
+              bStore.set(bStore.get().some((x) => x.id === b.id) ? bStore.get().map((x) => (x.id === b.id ? b : x)) : [...bStore.get(), b]),
+              notify(tr("{name} is in the queue", { name: b.name.split(" ")[0]! }))
+            )}
+            onCancel={(b) => (
+              bStore.set(bStore.get().map((x) => (x.id === b.id ? { ...x, status: "cancelled", cancelled: { at: "now", reason: "Cancelled by the admin" } } : x))),
+              notify(tr("Booking cancelled"))
+            )}
+          />
+          {newBooking && (
+            <NewBookingPage
+              tables={floor.tables}
+              initial={newBooking === true ? undefined : newBooking}
+              onClose={() => setNewBooking(null)}
+              onSave={(b) => (
+                bStore.set(bStore.get().some((x) => x.id === b.id) ? bStore.get().map((x) => (x.id === b.id ? b : x)) : [...bStore.get(), b]),
+                logAction("orders", `Booking ${b.name} · ${b.time} · ${b.guests}`),
+                notify(tr("Booking saved · the waiters see it")),
+                setNewBooking(null)
+              )}
+            />
+          )}
+        </div>
+      )}
+      {view === "tables" && (
+      <>
+      <div className="mt-4 flex items-center gap-2">
         {(["all", "Hall", "Terrace"] as const).map((z) => (
           <button
             key={z}
@@ -220,6 +291,8 @@ export function FloorAdmin({
           />
         ))}
       </div>
+      </>
+      )}
 
       {/* Hold a table for a quick look: who sits there, the bill so far, two actions. */}
       {peeked && (

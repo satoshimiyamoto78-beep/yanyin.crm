@@ -1,4 +1,5 @@
 import { allItems, type Menu, type MenuItem } from "@yanyin/domain";
+import { createStore } from "./store";
 
 /**
  * Demo floor for the waiter app: tables, open tickets, bookings and today's
@@ -438,3 +439,24 @@ export function demoFloor(menu: Menu): FloorData {
 /** What the table pays: cancelled lines stay on the ticket but are not charged. */
 export const ticketTotal = (lines: TicketLine[]) =>
   lines.reduce((s, l) => s + (l.cancelled || l.paid ? 0 : l.price * l.qty), 0);
+
+/*
+ * Shared live stores (docs/07 §96): the waiter's tables and the bookings are
+ * one state for every screen in this browser (waiter, host, admin, kitchen),
+ * like Supabase Realtime will make them for every device. Seeded once from
+ * the demo floor of the venue.
+ */
+type Store<T> = ReturnType<typeof createStore<T>>;
+const stores: Record<string, Store<unknown>> = {};
+function shared<T>(key: string, seed: () => T): Store<T> {
+  return (stores[key] ??= createStore<T>(key, seed()) as Store<unknown>) as Store<T>;
+}
+export const bookingsStore = (floor: FloorData) =>
+  shared<Booking[]>(`yanyin:bookings:${floor.venue.name}`, () => floor.bookings);
+export const tablesStore = (floor: FloorData) =>
+  shared<FloorTable[]>(`yanyin:tables:${floor.venue.name}`, () => floor.tables);
+/** setState-style setter over a store, so screens can keep their `set(x => …)` code. */
+export const setterOf =
+  <T,>(s: Store<T>) =>
+  (next: T | ((cur: T) => T)) =>
+    s.set(typeof next === "function" ? (next as (c: T) => T)(s.get()) : next);

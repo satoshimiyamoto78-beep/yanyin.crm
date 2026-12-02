@@ -1,5 +1,6 @@
 "use client";
 
+import { clubStore, pointsFor } from "@/lib/demo-club";
 import { useServiceRate } from "@/lib/demo-settings";
 import {
   defaultOptionIds,
@@ -356,6 +357,19 @@ function ItemSheetBody({
             />
           </div>
         </div>
+      ) : item.photos && item.photos.length > 1 ? (
+        // Several photos: a swipeable gallery with dots, the first is the cover.
+        <div className="no-scrollbar flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pt-3">
+          {item.photos.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={src + i}
+              src={src}
+              alt={i ? "" : t(item.name, lang)}
+              className="aspect-[1.25] w-[calc(100%-8px)] shrink-0 snap-center rounded-[28px] object-cover"
+            />
+          ))}
+        </div>
       ) : item.photo ? (
         <div className="px-3 pt-3">
           <DishTile
@@ -383,6 +397,15 @@ function ItemSheetBody({
         <h2 className="mt-1 text-[26px] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
           {t(item.name, lang)}
         </h2>
+        {item.allergens && item.allergens.length > 0 && (
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {item.allergens.map((a) => (
+              <span key={a} className="chip-orange rounded-full px-2.5 py-1 text-[12px] font-semibold">
+                {ui(lang, "contains")} · {ui(lang, `al_${a.toLowerCase()}` as UiKey) || a}
+              </span>
+            ))}
+          </p>
+        )}
         {alt && <p className="mt-1 text-[14px] text-g-faint">{alt}</p>}
         {item.description && (
           <p className="mt-3 text-[16px] leading-[1.5] text-g-ink-2">
@@ -1811,6 +1834,7 @@ export function SearchSheet({
               if (filters.includes("mild") && spicy) return false;
               if (filters.includes("photo") && !i.photo) return false;
               if (filters.includes("cheap") && i.price > cap) return false;
+              if (filters.includes("nonuts") && i.allergens?.some((a) => /nut/i.test(a))) return false;
               return true;
             })
             .map((i) => [i, c] as const),
@@ -1843,6 +1867,11 @@ export function SearchSheet({
         id: "cheap",
         label: `${ui(lang, "filterUnder")} ${formatMoney(cap, currency, lang)}`,
         icon: <Wallet size={15} strokeWidth={2} />,
+      },
+      {
+        id: "nonuts",
+        label: ui(lang, "filterNoNuts"),
+        icon: <Leaf size={15} strokeWidth={2} />,
       },
     ];
   return (
@@ -1970,7 +1999,7 @@ export function SearchSheet({
   );
 }
 
-type SearchFilter = "veg" | "halal" | "mild" | "photo" | "cheap";
+type SearchFilter = "veg" | "halal" | "mild" | "photo" | "cheap" | "nonuts";
 
 /* ---------------------------------------------------------------- About & language */
 
@@ -2856,6 +2885,7 @@ function BillFlow({
             <p className="mt-2 text-[15px] leading-relaxed text-g-muted">
               {ui(lang, stars >= 4 ? "thanksGood" : "thanksBad")}
             </p>
+            <ClubCard lang={lang} total={total} />
           </div>
         )}
       </div>
@@ -3163,5 +3193,58 @@ export function WifiSheet({
         </div>
       </div>
     </Sheet>
+  );
+}
+
+
+/** yanyin.club after payment: the points this visit earned, kept with a phone number. */
+function ClubCard({ lang, total }: { lang: Lang; total: number }) {
+  const club = clubStore.use();
+  const [phone, setPhone] = useState(club.phone);
+  const [saved, setSaved] = useState(false);
+  const earn = pointsFor(total);
+  if (!earn) return null;
+  const keep = () => {
+    clubStore.set({
+      phone: phone.trim(),
+      points: club.points + earn,
+      visits: club.visits + 1,
+      history: [{ at: new Date().toISOString().slice(0, 10), points: earn, note: "Samarkand" }, ...club.history],
+    });
+    haptic("success");
+    setSaved(true);
+  };
+  return (
+    <div className="mt-8 rounded-[26px] bg-g-fill p-4 text-left">
+      <p className="text-[13px] font-semibold text-g-blue">yanyin.club</p>
+      <p className="mt-0.5 text-[22px] leading-tight font-bold tracking-[-0.02em]">
+        {saved
+          ? ui(lang, "clubBalance").replace("{n}", String(club.points))
+          : ui(lang, "clubEarn").replace("{n}", String(earn))}
+      </p>
+      <p className="mt-1 text-[13.5px] text-g-muted">{ui(lang, "clubHow")}</p>
+      {!saved && (
+        <div className="mt-3 flex gap-2">
+          <span className="flex h-12 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-g-card px-4 text-[15px]">
+            <span className="text-g-muted">+84</span>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, ""))}
+              inputMode="tel"
+              placeholder="905 000 000"
+              className="min-w-0 flex-1 bg-transparent outline-none"
+            />
+          </span>
+          <button
+            type="button"
+            disabled={phone.replace(/\D/g, "").length < 9}
+            onClick={keep}
+            className="blue-grad press h-12 shrink-0 rounded-full px-5 text-[15px] font-semibold"
+          >
+            {ui(lang, "clubKeep")}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
