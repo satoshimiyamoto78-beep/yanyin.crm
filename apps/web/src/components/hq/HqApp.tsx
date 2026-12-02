@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Building2,
   Boxes,
   PiggyBank,
   CalendarDays,
@@ -48,7 +49,12 @@ import {
 import { haptic } from "@/lib/haptics";
 import { plusService } from "@/lib/demo-settings";
 import { PersonPic } from "@/components/system/PersonPic";
-import { demoFloor, ticketTotal, type FloorTable } from "@/lib/demo-floor";
+import {
+  demoFloor,
+  tablesStore,
+  ticketTotal,
+  type FloorTable,
+} from "@/lib/demo-floor";
 import {
   BAR_CHECKLIST,
   BAR_RUN,
@@ -98,6 +104,7 @@ import { ChecklistsAdmin } from "./ChecklistsAdmin";
 import { QuestsAdmin } from "./QuestsAdmin";
 import { HRPage, TeamTabs } from "./TeamOps";
 import { InviteSheet } from "./TeamInvite";
+import { MultiVenue } from "./MultiVenue";
 import { PersonEdit } from "./PersonSettings";
 import { StockAdmin } from "./StockAdmin";
 import { PersonPage } from "./Player";
@@ -143,13 +150,14 @@ type Tab =
   | "quests"
   | "stock"
   | "finance"
+  | "venues"
   | "settings";
 type Section = Exclude<Tab, "overview" | "more">;
 const ME = "staff-huong";
 const OWNER = "staff-owner";
 const noop = () => () => {};
 /** Sections with the books: the owner opens them, the admin does not see them (ADR in docs/04). */
-const OWNER_ONLY: Section[] = ["finance", "reports"];
+const OWNER_ONLY: Section[] = ["finance", "reports", "venues"];
 const NOW = "12:45";
 /** The station screen is its own page (a wall tablet); the console links to it. */
 const openStation = () => window.open("kitchen.html", "_self");
@@ -220,7 +228,13 @@ function Console({ menu }: { menu: Menu }) {
   const [yan, setYan] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
-  const floor = useMemo(() => demoFloor(menu), [menu]);
+  const baseFloor = useMemo(() => demoFloor(menu), [menu]);
+  // The tables are live: the same state as the waiters, the kitchen and the guests.
+  const liveTables = tablesStore(baseFloor).use();
+  const floor = useMemo(
+    () => ({ ...baseFloor, tables: liveTables }),
+    [baseFloor, liveTables],
+  );
   const kitchen = useMemo(() => demoKitchen(menu), [menu]);
   const items = useMemo(() => allItems(menu), [menu]);
   const money = useCallback(
@@ -665,6 +679,12 @@ function Console({ menu }: { menu: Menu }) {
       art: "tips",
       body: <FinanceAdmin notify={say} />,
     },
+    venues: {
+      title: tr("All venues"),
+      sub: tr("Samarkand and Zabey together and side by side"),
+      art: "floor",
+      body: <MultiVenue notify={say} />,
+    },
   };
   const can = (id: Section) => owner || !OWNER_ONLY.includes(id);
   const MORE: Section[] = (
@@ -674,6 +694,7 @@ function Console({ menu }: { menu: Menu }) {
       "stock",
       "finance",
       "reports",
+      "venues",
       "shifts",
       "news",
       "checklists",
@@ -1065,6 +1086,7 @@ function Console({ menu }: { menu: Menu }) {
                 ? [
                     { id: "finance", label: tr("Finance"), icon: PiggyBank },
                     { id: "reports", label: tr("Reports"), icon: BarChart3 },
+                    { id: "venues", label: tr("All venues"), icon: Building2 },
                   ]
                 : []),
               { id: "settings", label: tr("Settings"), icon: Settings2 },

@@ -29,6 +29,7 @@ import {
 } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
 import { logAction } from "@/lib/demo-settings";
+import { kdsLiveStore, stationChanged } from "@/lib/live-sync";
 import { PersonPic } from "@/components/system/PersonPic";
 import { saveStopList, useStopList } from "@/lib/stoplist";
 import { TEAM } from "@/lib/demo-team";
@@ -87,6 +88,8 @@ const clock = (() => {
   let timer: ReturnType<typeof setInterval> | undefined;
   return {
     get: () => now,
+    /** The demo time of a real moment (epoch ms), once the clock runs. */
+    at: (ms: number) => (t0 ? START + Math.floor((ms - t0) / 1000) : START),
     subscribe: (f: () => void) => {
       subs.add(f);
       if (!timer) {
@@ -204,6 +207,15 @@ function Screen({ menu }: { menu: Menu }) {
   });
   const demo = useMemo(() => demoKitchen(menu), [menu]);
   const [orders, setOrders] = useState<KdsOrder[]>(demo.orders);
+  // Tickets sent by the waiters and the guests (live chain) join the demo queue.
+  const liveTickets = kdsLiveStore.use();
+  const all = [
+    ...orders,
+    ...liveTickets
+      .filter((o) => !orders.some((x) => x.id === o.id))
+      // Its age on this screen's clock: sent N minutes ago is N minutes old here too.
+      .map((o) => (o.sentMs ? { ...o, at: hhmm(clock.at(o.sentMs)) } : o)),
+  ];
   const [served, setServed] = useState<string[]>([]);
   // When each ticket reached the pass: the shift history and the average time.
   const [doneAt, setDoneAt] = useState<Record<string, string>>({});
@@ -271,14 +283,14 @@ function Screen({ menu }: { menu: Menu }) {
   const minute = Math.floor(now / 60);
   const mine = (l: KdsLine) => l.station === station && live(l);
   // Orders with work left for this station, oldest first.
-  const queue = orders
+  const queue = all
     .filter(
       (o) =>
         !served.includes(o.id) &&
         o.lines.some((l) => mine(l) && l.state !== "ready"),
     )
     .sort((a, b) => a.at.localeCompare(b.at));
-  const ready = orders.filter(
+  const ready = all.filter(
     (o) =>
       !served.includes(o.id) &&
       o.lines.some(mine) &&
@@ -329,6 +341,12 @@ function Screen({ menu }: { menu: Menu }) {
   // A ticket whose last line is done lifts and fades first, then moves to "Ready to serve".
   const [leaving, setLeaving] = useState<string[]>([]);
   const commit = (o: KdsOrder, next: KdsOrder) => {
+    // A ticket from a waiter or a guest: the change goes back to their table at once.
+    if (o.id.startsWith("w-")) {
+      stationChanged(menu, next);
+      finishIfReady(next);
+      return;
+    }
     const done = next.lines.filter(mine).every((x) => x.state === "ready");
     if (!done) {
       setOrders((os) => os.map((x) => (x.id === o.id ? next : x)));
@@ -384,7 +402,7 @@ function Screen({ menu }: { menu: Menu }) {
     );
   // Load per station for the picker: dishes waiting, the oldest ticket, what is at the pass.
   const loadOf = (st: Station) => {
-    const qs = orders.filter(
+    const qs = all.filter(
       (o) =>
         !served.includes(o.id) &&
         o.lines.some((l) => l.station === st && l.state !== "ready"),
@@ -406,7 +424,7 @@ function Screen({ menu }: { menu: Menu }) {
               (Number(oldest.slice(0, 2)) * 60 + Number(oldest.slice(3))),
           )
         : 0,
-      ready: orders.filter(
+      ready: all.filter(
         (o) =>
           !served.includes(o.id) &&
           o.lines.some((l) => l.station === st) &&
@@ -474,7 +492,7 @@ function Screen({ menu }: { menu: Menu }) {
   ];
   const itemOf = (id: string) => allItems(menu).find((i) => i.id === id);
   const infoLine = info2
-    ? orders.flatMap((o) => o.lines).find((l) => l.id === info2)
+    ? all.flatMap((o) => o.lines).find((l) => l.id === info2)
     : undefined;
 
   return (
@@ -615,7 +633,7 @@ function Screen({ menu }: { menu: Menu }) {
           </div>
         </div>
         <Board
-          orders={orders.filter(
+          orders={all.filter(
             (o) => !served.includes(o.id) && o.lines.some(mine),
           )}
           station={station}
@@ -672,7 +690,7 @@ function Screen({ menu }: { menu: Menu }) {
             )
           }
           onVoid={(reason) => {
-            const o = orders.find((x) => x.lines.some((l) => l.id === infoLine.id));
+            const o = all.find((x) => x.lines.some((l) => l.id === infoLine.id));
             if (!o) return;
             commit(o, {
               ...o,

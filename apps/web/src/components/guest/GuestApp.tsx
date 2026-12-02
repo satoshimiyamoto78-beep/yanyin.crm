@@ -1,6 +1,7 @@
 "use client";
 
 import { hoursStore, useServiceRate } from "@/lib/demo-settings";
+import { guestOrdered } from "@/lib/live-sync";
 import {
   addLine,
   setNote,
@@ -778,6 +779,9 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
         onNote={(key, n) => setLines((prev) => setNote(prev, key, n))}
         serviceRate={serviceRate}
         onSend={(note) => {
+          // The order lands on the table for the waiter and goes to the stations (live chain).
+          if (table && /^\d+$/.test(table) && menu.venue.name === "Samarkand")
+            guestOrdered(menu, Number(table), lines);
           setOrders((o) => [
             ...o,
             { id: o.length + 1, lines, total, note, placedAt: Date.now() },

@@ -7,6 +7,8 @@ import {
   Check,
   CircleDollarSign,
   Flag,
+  Globe2,
+  HeartPulse,
   LayoutDashboard,
   LifeBuoy,
   LogIn,
@@ -46,6 +48,7 @@ import { DaysCompareWidget, IconStat } from "@/components/system/Widgets";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { CountriesView, HealthView, IncidentsView, MoreList } from "./CoreMore";
 
 /*
  * yanyin.core: the founder's console (docs/09, wave 4), computer first. The
@@ -62,7 +65,11 @@ type Section =
   | "ai"
   | "flags"
   | "support"
-  | "journal";
+  | "journal"
+  | "health"
+  | "countries"
+  | "incidents"
+  | "more";
 type Venue = {
   id: string;
   name: string;
@@ -220,6 +227,10 @@ function Core() {
     flags: [tr("Features"), tr("What each plan includes")],
     support: [tr("Support"), tr("Questions from venues")],
     journal: [tr("Journal"), tr("Who did what on the platform")],
+    health: [tr("Venue health"), tr("Who is slipping away, before they cancel")],
+    countries: [tr("Countries"), tr("What each country pack switches on")],
+    incidents: [tr("Incidents"), tr("What is down, who is affected")],
+    more: [tr("More"), tr("Every section of the platform")],
   };
   const nav = [
     { id: "overview", label: tr("Overview"), icon: LayoutDashboard },
@@ -228,6 +239,9 @@ function Core() {
     { id: "ai", label: tr("Yan's usage"), icon: Sparkles },
     { id: "flags", label: tr("Features"), icon: Flag },
     { id: "support", label: tr("Support"), icon: LifeBuoy, badge: 2 },
+    { id: "health", label: tr("Venue health"), icon: HeartPulse },
+    { id: "countries", label: tr("Countries"), icon: Globe2 },
+    { id: "incidents", label: tr("Incidents"), icon: Activity },
     { id: "journal", label: tr("Journal"), icon: ScrollText },
   ];
 
@@ -316,6 +330,39 @@ function Core() {
               {sec === "flags" && <Flags say={say} />}
               {sec === "support" && <Support say={say} />}
               {sec === "journal" && <Journal />}
+              {sec === "health" && (
+                <HealthView
+                  venues={VENUES.map((v, k) => ({
+                    id: v.id,
+                    name: v.name,
+                    orders: Array.from({ length: 14 }, (_, i) => {
+                      const base = v.status === "setup" ? 2 : v.status === "trial" ? 18 : v.id === "chaikhana" ? 30 - i * 1.8 : 60 + k * 6;
+                      return Math.max(0, Math.round(base + Math.sin(i * 1.7 + k) * base * 0.18));
+                    }),
+                    staffActive: v.id === "chaikhana" ? 1 : v.status === "setup" ? 1 : Math.max(1, v.staff - 1),
+                    staff: Math.max(v.staff, v.id === "chaikhana" ? 6 : v.staff),
+                    lastSeen: v.active,
+                    setup: v.status === "setup" ? 40 : v.status === "trial" ? 80 : 100,
+                  }))}
+                  onOpen={setVenue}
+                />
+              )}
+              {sec === "countries" && <CountriesView />}
+              {sec === "incidents" && <IncidentsView say={say} />}
+              {sec === "more" && (
+                <MoreList
+                  onPick={(id) => go(id as Section)}
+                  items={[
+                    { id: "billing", label: tr("Subscriptions"), sub: tr("Plans, trials, invoices"), art: "cards" },
+                    { id: "health", label: tr("Venue health"), sub: tr("Who is slipping away"), art: "guests" },
+                    { id: "flags", label: tr("Features"), sub: tr("What each plan includes"), art: "menu" },
+                    { id: "support", label: tr("Support"), sub: tr("Questions from venues"), art: "bell" },
+                    { id: "countries", label: tr("Countries"), sub: tr("Country packs"), art: "pin" },
+                    { id: "incidents", label: tr("Incidents"), sub: tr("Status and timeline"), art: "router" },
+                    { id: "journal", label: tr("Journal"), sub: tr("Who did what"), art: "checklist" },
+                  ]}
+                />
+              )}
             </Reveal>
           </div>
         )}
@@ -323,7 +370,7 @@ function Core() {
       <TabCapsule
         label={tr("Sections")}
         active={["overview", "venues", "ai"].includes(sec) ? sec : "more"}
-        onPick={(id) => go((id === "more" ? "billing" : id) as Section)}
+        onPick={(id) => go(id as Section)}
         items={[
           nav[0]!,
           nav[1]!,

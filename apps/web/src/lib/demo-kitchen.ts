@@ -41,6 +41,8 @@ export type KdsOrder = {
   at: string;
   lines: KdsLine[];
   guest?: boolean;
+  /** When a waiter or a guest sent it (epoch ms), for its age on any screen's clock. */
+  sentMs?: number;
 };
 
 /** This venue's stations and which default stations they absorb. */

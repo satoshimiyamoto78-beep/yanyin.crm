@@ -390,6 +390,7 @@ function TablePage({
   const service = Math.round(sub * 0.05);
   const state = {
     new: ["Just ordered", "text-g-blue"],
+    ready: ["Ready at the pass", "text-g-blue"],
     cooking: ["In the kitchen", "text-g-orange"],
     served: ["Served", "text-g-green"],
   } as const;

@@ -6,7 +6,7 @@ import { createStore } from "./store";
  * closed orders. In Phase 1 these come from Supabase with Realtime updates.
  */
 export type TableStatus = "free" | "seated" | "ordered" | "bill" | "reserved";
-export type LineState = "new" | "cooking" | "served";
+export type LineState = "new" | "cooking" | "ready" | "served";
 
 /** `by`: who put the line on the ticket, the guest from the QR menu or the waiter. */
 export type TicketLine = {

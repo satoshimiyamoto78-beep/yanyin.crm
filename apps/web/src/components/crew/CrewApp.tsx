@@ -2,6 +2,7 @@
 
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
 import { hrStore } from "@/lib/demo-hr";
+import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
   Check,
@@ -41,7 +42,7 @@ import {
 } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CrewData } from "@/lib/demo-crew";
-import { bookingsStore, setterOf, ticketTotal, type Booking, type ClosedOrder, type FloorData, type FloorTable, type LineState, type PayMethod, type TicketLine } from "@/lib/demo-floor";
+import { bookingsStore, setterOf, tablesStore, ticketTotal, type Booking, type ClosedOrder, type FloorData, type FloorTable, type LineState, type PayMethod, type TicketLine } from "@/lib/demo-floor";
 import { useStopList } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
@@ -98,7 +99,8 @@ const STATUS: Record<FloorTable["status"], { label: string; chip: string }> = {
 };
 const LINE: Record<LineState, { label: string; chip: string; next: LineState }> = {
   new: { label: "New", chip: "chip-gray", next: "cooking" },
-  cooking: { label: "Cooking", chip: "chip-orange", next: "served" },
+  cooking: { label: "Cooking", chip: "chip-orange", next: "ready" },
+  ready: { label: "Ready", chip: "chip-blue", next: "served" },
   served: { label: "Served", chip: "chip-green", next: "served" },
 };
 const METHOD: Record<PayMethod, { label: string; icon: LucideIcon }> = {
@@ -215,7 +217,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const [inboxTab, setInboxTab] = useState<"notifications" | "news">("notifications");
   const unread = inbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const [cabBadges, setCabBadges] = useState(false);
-  const [tables, setTables] = useState(floor.tables);
+  // Tables are one live state with the kitchen, the guest menu and the admin console.
+  const tStore = tablesStore(floor);
+  const tables = tStore.use();
+  const setTables = setterOf(tStore);
   // Bookings are shared with the host and the admin console (one live store).
   const bStore = bookingsStore(floor);
   const bookings = bStore.use();
@@ -672,6 +677,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             const from = table;
             setTables((ts) => ts.map((x) => (x.no === to ? { ...from, no: to, seats: x.seats, zone: x.zone, booking: x.booking } : x.no === from.no ? { ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined } : x)));
             setOpen(to);
+            tableMoved(from.no, to);
             logAction("orders", `Moved table ${from.no} → ${to}`, false, "staff-linh");
             notify({ title: tr("Table {a} moved to {b}", { a: from.no, b: to }), text: tr("The kitchen sees the new number") });
           }}
@@ -688,6 +694,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           }}
           onFire={(course) => {
             patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => (l.held && (l.course ?? 2) <= course ? { ...l, held: false, at: now() } : l)) }));
+            courseCalled(table.no, course);
             notify({ title: tr("Course {n} called", { n: course }), text: `${tr("Table {n}", { n: table.no })} · ${tr("the kitchen starts it now")}` });
           }}
           onPrint={() => notify({ title: tr("Pre-check printed"), text: tr("Hall printer") })}
@@ -710,6 +717,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           onClose={() => setPage(null)}
           onSend={(add) => {
             patch(table.no, (x) => ({ ...x, status: "ordered", lines: [...x.lines, ...add] }));
+            sendToStations(menu, table.no, floor.waiter.toLowerCase(), add);
             setPage(null);
             notify({ title: tr("Sent to the kitchen"), text: `${tr("Table {n}", { n: table.no })} · ${tr("{n} item|{n} items", { n: add.reduce((s, l) => s + l.qty, 0) })}` });
           }}

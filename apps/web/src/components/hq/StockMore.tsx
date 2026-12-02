@@ -215,7 +215,7 @@ export function PrepsView({ unit, notify }: { unit: (u: string) => string; notif
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{tr(p.name)}</span>
                 <span className="block truncate text-[12.5px] text-g-muted">
-                  {tr("made {t}", { t: tr(p.madeAt ?? "—") })} · {tr("keeps {n} h", { n: p.keepsHours })} · {compactMoney(cost)}/{unit(p.unit)}
+                  {tr("made {t}", { t: (p.madeAt ?? "—").replace(/\b(Today|Yesterday|Now)\b/g, (m) => tr(m)) })} · {tr("keeps {n} h", { n: p.keepsHours })} · {compactMoney(cost)}/{unit(p.unit)}
                 </span>
               </span>
               <span className="shrink-0 text-[16px] font-bold tabular-nums">{fmt(p.qty, unit(p.unit))}</span>
