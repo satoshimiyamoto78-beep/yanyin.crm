@@ -19,6 +19,23 @@ export type TicketLine = {
   at?: string;
   /** Cancelled by the waiter: kept on the ticket (crossed out, not charged) with the reason. */
   cancelled?: { reason: string; at: string; by: string };
+  /** A word for the kitchen ("no onion", "well done"). */
+  note?: string;
+  /** Course 1 goes at once; course 2 and 3 wait until the waiter calls them. */
+  course?: number;
+  held?: boolean;
+  /** Paid separately when the bill is split by dishes. */
+  paid?: boolean;
+};
+
+/** A discount on the whole bill, picked from the venue's list (never a free number). */
+export type BillDiscount = {
+  name: string;
+  kind: "percent" | "amount" | "free";
+  value: number;
+  by: string;
+  approvedBy?: string;
+  reason?: string;
 };
 
 export type FloorTable = {
@@ -32,6 +49,9 @@ export type FloorTable = {
   lines: TicketLine[];
   /** Upcoming booking shown on a reserved table. */
   booking?: { name: string; time: string };
+  discount?: BillDiscount;
+  /** Tables joined for one big group: their numbers. */
+  joined?: number[];
 };
 
 export type Booking = {
@@ -170,8 +190,9 @@ export function demoFloor(menu: Menu): FloorData {
       guests: 2,
       since: "12:25",
       lines: [
-        line(soup, 2, "cooking", "waiter", plus("12:25", 4)),
+        { ...line(soup, 2, "cooking", "waiter", plus("12:25", 4)), note: "Less spicy" },
         line(samsa, 2, "new", "guest", plus("12:25", 4)),
+        { ...line(shashlik, 2, "new", "waiter", plus("12:25", 5)), course: 2, held: true, note: "Well done" },
         line(tea, 1, "served", "waiter", plus("12:25", 9)),
       ],
     },
@@ -416,4 +437,4 @@ export function demoFloor(menu: Menu): FloorData {
 
 /** What the table pays: cancelled lines stay on the ticket but are not charged. */
 export const ticketTotal = (lines: TicketLine[]) =>
-  lines.reduce((s, l) => s + (l.cancelled ? 0 : l.price * l.qty), 0);
+  lines.reduce((s, l) => s + (l.cancelled || l.paid ? 0 : l.price * l.qty), 0);

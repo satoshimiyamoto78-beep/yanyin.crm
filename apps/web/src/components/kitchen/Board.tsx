@@ -14,6 +14,8 @@ import {
   QrCode,
   Send,
   Utensils,
+  Hourglass,
+  X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Person, Station } from "@yanyin/domain";
@@ -23,6 +25,7 @@ import {
   VENUE_STATIONS,
   type KdsLine,
   type KdsOrder,
+  live,
 } from "@/lib/demo-kitchen";
 import { PeekCard, useLongPress } from "@/components/guest/motion";
 import { PeekActions, PeekHeader } from "@/components/system/PeekParts";
@@ -60,7 +63,7 @@ const minsOf = (at: string, minute: number) =>
   Math.max(0, minute - (Number(at.slice(0, 2)) * 60 + Number(at.slice(3))));
 
 export function columnOf(o: KdsOrder, station: Station): Col {
-  const ls = o.lines.filter((l) => l.station === station);
+  const ls = o.lines.filter((l) => l.station === station && live(l));
   if (ls.every((l) => l.state === "ready")) return "ready";
   if (ls.some((l) => l.state !== "new")) return "making";
   return "new";
@@ -321,12 +324,16 @@ function Card({
 }) {
   const tr = useTr();
   const [menu, setMenu] = useState(false);
-  const lines = o.lines.filter((l) => l.station === station);
+  const all = o.lines.filter((l) => l.station === station);
+  const lines = all.filter(live);
   const other = o.lines.filter(
-    (l) => l.station !== station && l.state !== "ready",
+    (l) => l.station !== station && l.state !== "ready" && live(l),
   );
   const done = lines.filter((l) => l.state === "ready").length;
   const left = lines.length - done;
+  // Target time for this station; a dish still not ready after it shows how late it is.
+  const target = station === "bar" ? 5 : station === "cold" ? 8 : 15;
+  const age = minsOf(o.at, minute);
   const t = TONE[ageTone(minsOf(o.at, minute))];
   const waiter = TEAM.find((p) => p.handle === o.waiter);
   const pct = Math.round((done / lines.length) * 100);
@@ -398,17 +405,18 @@ function Card({
 
       {/* The dishes on a thread: tap moves one on, hold opens its tech card. */}
       <div className="relative mt-2.5 grid gap-0.5 pl-1">
-        {lines.length > 1 && (
+        {all.length > 1 && (
           <span
             aria-hidden
             className="absolute top-4 bottom-4 left-[15px] w-px bg-g-line"
           />
         )}
-        {lines.map((l) => (
+        {all.map((l) => (
           <Dish
             key={l.id}
             l={l}
             out={stop.includes(l.itemId)}
+            late={live(l) && l.state !== "ready" ? age - target : 0}
             onTap={() => onLine(l)}
             onHold={() => onInfo(l)}
           />
@@ -484,11 +492,13 @@ function Card({
 function Dish({
   l,
   out,
+  late,
   onTap,
   onHold,
 }: {
   l: KdsLine;
   out: boolean;
+  late: number;
   onTap: () => void;
   onHold: () => void;
 }) {
@@ -496,8 +506,38 @@ function Dish({
   const dish = useDish();
   const press = useLongPress(
     () => (haptic("light"), onHold()),
-    () => l.state !== "ready" && (haptic("tick"), onTap()),
+    () => live(l) && l.state !== "ready" && (haptic("tick"), onTap()),
   );
+  if (!live(l))
+    return (
+      <button
+        type="button"
+        {...press}
+        className="relative flex min-h-[44px] w-full items-center gap-2.5 py-1.5 pr-1.5 text-left opacity-60"
+      >
+        <span className="relative z-[1] grid size-[22px] shrink-0 place-items-center rounded-full bg-[var(--g-bg)]">
+          {l.voided ? (
+            <X size={16} strokeWidth={2.6} className="text-[#e5484d]" />
+          ) : (
+            <Hourglass size={15} strokeWidth={2.2} className="text-g-muted" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span
+            className={`block text-[15px] leading-tight font-semibold break-words ${l.voided ? "line-through decoration-1" : ""}`}
+          >
+            <span className="tabular-nums">{l.qty}×</span> {dish(l.name)}
+          </span>
+          <span
+            className={`block truncate text-[12px] font-semibold ${l.voided ? "text-[#e5484d]" : "text-g-muted"}`}
+          >
+            {l.voided
+              ? `${tr("Cancelled")} · ${tr(l.voided.reason)}`
+              : tr("Course {n} · waits for the call", { n: l.course ?? 2 })}
+          </span>
+        </span>
+      </button>
+    );
   return (
     <button
       type="button"
@@ -534,6 +574,11 @@ function Dish({
         {out && (
           <span className="block truncate text-[12px] font-semibold text-[#ef4444]">
             {tr("In the stop-list")}
+          </span>
+        )}
+        {late > 0 && (
+          <span className="block truncate text-[12px] font-semibold text-[#e5484d] tabular-nums">
+            {tr("{n} min over the target", { n: late })}
           </span>
         )}
       </span>

@@ -46,6 +46,7 @@ import {
   type Person,
 } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { plusService } from "@/lib/demo-settings";
 import { PersonPic } from "@/components/system/PersonPic";
 import { demoFloor, ticketTotal, type FloorTable } from "@/lib/demo-floor";
 import {
@@ -276,7 +277,7 @@ function Console({ menu }: { menu: Menu }) {
   );
   const billTables = floor.tables.filter((t) => t.status === "bill").length;
   const due = busy.reduce(
-    (n, t) => n + Math.round(ticketTotal(t.lines) * 1.05),
+    (n, t) => n + plusService(ticketTotal(t.lines)),
     0,
   );
   const takings = floor.history.reduce(
@@ -1404,7 +1405,7 @@ function TablesSheet({
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pt-1 pb-10">
         {tables.map((t) => {
           const s = state(t);
-          const sum = Math.round(ticketTotal(t.lines) * 1.05);
+          const sum = plusService(ticketTotal(t.lines));
           return (
             <div
               key={t.no}

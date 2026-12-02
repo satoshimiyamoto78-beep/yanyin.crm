@@ -1,5 +1,6 @@
 "use client";
 
+import { plusService } from "@/lib/demo-settings";
 import { BellRing, CheckCheck, ChevronRight, Clock, CookingPot, Hourglass, ReceiptText, Users, Zap } from "lucide-react";
 import type { MenuItem } from "@yanyin/domain";
 import { ticketTotal, type ClosedOrder, type FloorTable, type TicketLine } from "@/lib/demo-floor";
@@ -15,7 +16,7 @@ const ago = (t?: string) => {
   const [h, m] = t.split(":").map(Number);
   return Math.max(0, 12 * 60 + 45 - ((h ?? 0) * 60 + (m ?? 0)));
 };
-const withService = (n: number) => Math.round(n * 1.05);
+const withService = plusService;
 const paidOf = (o: ClosedOrder) => withService(o.subtotal) + o.tip;
 const section = "mt-7 mb-2.5 flex items-center gap-2 text-[12px] font-semibold tracking-[0.06em] text-g-muted uppercase";
 

@@ -9,7 +9,9 @@ import {
   LogOut,
   Scale,
   Timer,
+  X,
 } from "lucide-react";
+import { useState } from "react";
 import type { MenuItem, Station } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
 import { rnd } from "@/lib/demo-money";
@@ -68,6 +70,7 @@ export function DishInfo({
   station,
   out,
   onStop,
+  onVoid,
   onClose,
 }: {
   line: KdsLine;
@@ -75,9 +78,12 @@ export function DishInfo({
   station: Station;
   out: boolean;
   onStop: () => void;
+  /** The kitchen cannot make it: the waiter gets the reason, the bill drops the dish. */
+  onVoid?: (reason: string) => void;
   onClose: () => void;
 }) {
   const tr = useTr();
+  const [voiding, setVoiding] = useState(false);
   const dish = useDish();
   const name = dish(line.name);
   const saved = techStore.use();
@@ -181,6 +187,35 @@ export function DishInfo({
           {out ? <Check size={17} /> : <Ban size={17} />}{" "}
           {tr(out ? "Back on" : "Ran out · stop-list")}
         </button>
+        {onVoid && !line.voided && line.state !== "ready" && (
+          voiding ? (
+            <div className="grid gap-2 rounded-[22px] bg-g-fill p-3">
+              <p className="px-1 text-[13px] font-semibold text-g-ink-2">
+                {tr("Why the kitchen cannot make it")}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {["Ran out", "Product spoiled", "Equipment broke", "Wrong ticket"].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => (haptic("success"), onVoid(r))}
+                    className="press h-10 rounded-full bg-g-card px-4 text-[14px] font-semibold"
+                  >
+                    {tr(r)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (haptic("light"), setVoiding(true))}
+              className="press flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold text-[#e5484d]"
+            >
+              <X size={17} /> {tr("Cannot make it")}
+            </button>
+          )
+        )}
       </div>
     </Sheet>
   );

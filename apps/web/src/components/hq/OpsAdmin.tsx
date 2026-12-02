@@ -1,5 +1,6 @@
 "use client";
 
+import { plusService, serviceRate } from "@/lib/demo-settings";
 import {
   Banknote,
   Check,
@@ -12,6 +13,7 @@ import {
   Users,
   Receipt,
   Lock,
+  Building2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatMoney, type Menu } from "@yanyin/domain";
@@ -55,7 +57,7 @@ const METHOD: Record<PayMethod, { label: string; icon: typeof Banknote }> = {
   momo: { label: "MoMo", icon: Wallet },
 };
 const total5 = (o: ClosedOrder) =>
-  o.subtotal + Math.round(o.subtotal * 0.05) + o.tip;
+  plusService(o.subtotal) + o.tip;
 
 /* ---------------------------------------------------------------- Floor */
 
@@ -76,7 +78,7 @@ function TableTile({
   onPeek: () => void;
 }) {
   const press = useLongPress(onPeek, onOpen);
-  const sum = Math.round(ticketTotal(t.lines) * 1.05);
+  const sum = plusService(ticketTotal(t.lines));
   return (
     <button
       type="button"
@@ -533,7 +535,7 @@ export function OrdersAdmin({
           id: `T${t.no}`,
           table: t.no,
           at: t.since ?? "12:00",
-          total: Math.round(ticketTotal(t.lines) * 1.05),
+          total: plusService(ticketTotal(t.lines)),
           guests: t.guests,
           state: "open" as const,
           lines: t.lines,
@@ -704,6 +706,7 @@ export function OrdersAdmin({
           money={money}
           refunded={refunds[bill.id]}
           owner={owner}
+          say={notify}
           onClose={() => setOpen(null)}
           onRefund={(reason, amount) => {
             setRefunds((r) => ({ ...r, [bill.id]: { reason, amount } }));
@@ -727,7 +730,9 @@ function BillPage({
   owner,
   onClose,
   onRefund,
+  say,
 }: {
+  say?: (t: string) => void;
   bill: Bill;
   name: (id: string) => string;
   money: (n: number) => string;
@@ -827,10 +832,20 @@ function BillPage({
                   <span className="w-8 shrink-0 text-[15px] font-bold tabular-nums">
                     {l.qty}×
                   </span>
-                  <span
-                    className={`min-w-0 flex-1 truncate text-[15px] ${l.cancelled ? "text-g-faint line-through" : ""}`}
-                  >
-                    {name(l.itemId)}
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block truncate text-[15px] ${l.cancelled ? "text-g-faint line-through" : ""}`}
+                    >
+                      {name(l.itemId)}
+                    </span>
+                    {l.cancelled && (
+                      <span className="block truncate text-[12px] font-semibold text-[#e5484d]">
+                        {tr(l.cancelled.reason)} · @{l.cancelled.by.toLowerCase()} · {l.cancelled.at}
+                      </span>
+                    )}
+                    {l.note && !l.cancelled && (
+                      <span className="block truncate text-[12px] font-semibold text-g-orange">{l.note}</span>
+                    )}
                   </span>
                   <span className="shrink-0 text-[15px] font-semibold tabular-nums">
                     {money(l.price * l.qty)}
@@ -840,9 +855,9 @@ function BillPage({
             })}
             <div className="mx-3 mt-1 grid gap-1.5 border-t border-g-line py-3 text-[14px]">
               <p className="flex justify-between text-g-muted">
-                <span>{tr("Service 5%")}</span>
+                <span>{tr("Service {n}%", { n: Math.round(serviceRate() * 100) })}</span>
                 <span className="tabular-nums">
-                  {money(Math.round(bill.subtotal * 0.05))}
+                  {money(Math.round(bill.subtotal * serviceRate()))}
                 </span>
               </p>
               {bill.tip > 0 && (
@@ -896,6 +911,27 @@ function BillPage({
               }
             />
           </Group>
+          {bill.state !== "open" && (
+            <Group>
+              <Row
+                icon={Printer}
+                title={tr("Print the receipt again")}
+                onClick={() => (haptic("success"), say?.(tr("Receipt sent to the hall printer")))}
+              />
+              <Row
+                icon={FileCheck2}
+                title={tr("Send the e-invoice again")}
+                sub={tr("If the guest did not get it")}
+                onClick={() => (haptic("success"), say?.(tr("E-invoice sent again")))}
+              />
+              <Row
+                icon={Building2}
+                title={tr("Invoice for a company")}
+                sub={tr("Company name and tax code: a VAT invoice instead of a receipt")}
+                onClick={() => (haptic("success"), say?.(tr("VAT invoice issued · it replaces the receipt e-invoice")))}
+              />
+            </Group>
+          )}
           {refunded && (
             <p className="chip-red rounded-[24px] px-4 py-3 text-[13.5px] leading-snug font-medium">
               {tr("Refunded {sum}: {reason}", {

@@ -26,7 +26,14 @@ export type KdsLine = {
   station: Station;
   state: KdsState;
   note?: string;
+  /** Course 2 or 3: on the board greyed, started when the waiter calls the course. */
+  course?: number;
+  held?: boolean;
+  /** The kitchen could not make it: the waiter is told why, the bill drops it. */
+  voided?: { reason: string; at: string };
 };
+/** Lines the station works now (not waiting for a course, not cancelled). */
+export const live = (l: KdsLine) => !l.held && !l.voided;
 export type KdsOrder = {
   id: string;
   table: number;
@@ -135,7 +142,7 @@ export function demoKitchen(menu: Menu) {
       at: "12:42",
       guest: true,
       lines: [
-        L(/beef shashlik/i, 2, "new", "Medium"),
+        { ...L(/beef shashlik/i, 2, "new", "Medium"), course: 2, held: true },
         L(/salad/i, 1, "new"),
         L(/mango|smoothie/i, 2, "new"),
         L(/cola|soft/i, 1, "new"),

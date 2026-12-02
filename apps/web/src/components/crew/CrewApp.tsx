@@ -1,7 +1,10 @@
 "use client";
 
+import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
+  Check,
+  MessageSquareText,
   Armchair,
   AtSign,
   Banknote,
@@ -57,6 +60,7 @@ import { CrewPrefsProvider, useDish, useLocale, useTr, type TrVars } from "./pre
 import { Scanner } from "./Scanner";
 import { CrewSearch } from "./Search";
 import { BillsPage, KitchenPage } from "./HallPages";
+import { DiscountSheet, LineNoteSheet, TableActionsStrip, TablePickSheet } from "./TableTools";
 import { ArtScene, type ArtName } from "@/components/system/Art";
 import { YanChat } from "./YanChat";
 import { YanOrb } from "@/components/guest/YanSheet";
@@ -274,7 +278,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
       const tr = trNow.current;
       const x = floor.tables.find((t) => t.no === 4);
       if (!x || !x.lines.length) return;
-      const sum = Math.round(ticketTotal(x.lines) * 1.05);
+      const sum = plusService(ticketTotal(x.lines));
       const last = [...x.lines].reverse().find((l) => l.at)?.at;
       notify({
         title: tr("Table {n} asks for the bill", { n: 4 }),
@@ -364,7 +368,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               { id: "tables", title: tr("Tables"), value: `${hot.busy}/${hot.tables}`, sub: hot.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("all calm"), hot: hot.bills > 0, art: "tables" },
               { id: "orders", title: tr("Orders"), value: String(hot.openOrders), sub: tr("{n} dish in the kitchen|{n} dishes in the kitchen", { n: hot.inKitchen }), art: "orders" },
               { id: "bookings", title: tr("Bookings"), value: String(hot.bookings), sub: hot.nextBooking ? tr("next at {t}", { t: hot.nextBooking }) : tr("nothing planned"), art: "bookings" },
-              { id: "bills", title: tr("Till"), value: compactMoney(tables.reduce((n, x) => n + (x.status !== "free" && x.status !== "reserved" ? Math.round(ticketTotal(x.lines) * 1.05) : 0), 0)).replace(/(\.\d)\d(M)/, "$1$2"), sub: hot.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("still to pay"), hot: hot.bills > 0, art: "check" },
+              { id: "bills", title: tr("Till"), value: compactMoney(tables.reduce((n, x) => n + (x.status !== "free" && x.status !== "reserved" ? plusService(ticketTotal(x.lines)) : 0), 0)).replace(/(\.\d)\d(M)/, "$1$2"), sub: hot.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("still to pay"), hot: hot.bills > 0, art: "check" },
               { id: "kitchen", title: tr("Kitchen"), value: String(hot.inKitchen), sub: tr("dish in work|dishes in work", { n: hot.inKitchen }), art: "kitchen" },
             ]}
             onOpen={(id) => (id === "bills" || id === "kitchen" ? setHallPage(id) : go(id))}
@@ -605,7 +609,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           }}
           onAdvance={(lineId) => {
             const l = table.lines.find((x) => x.id === lineId);
-            if (!l || l.state === "served") return;
+            if (!l || l.state === "served" || l.held) return;
             const next = LINE[l.state].next;
             patch(table.no, (x) => ({ ...x, lines: x.lines.map((y) => (y.id === lineId ? { ...y, state: next } : y)) }));
             const name = dish(itemById.get(l.itemId)?.name);
@@ -621,6 +625,35 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             const l = table.lines.find((x) => x.id === lineId);
             patch(table.no, (x) => ({ ...x, lines: x.lines.map((y) => (y.id === lineId ? { ...y, cancelled: { reason, at: now(), by: floor.waiter } } : y)) }));
             notify({ title: tr("{dish} cancelled", { dish: dish(itemById.get(l?.itemId ?? "")?.name) }), text: `${tr("Table {n}", { n: table.no })} · ${tr(reason)}`, tone: "orange" });
+          }}
+          tables={tables}
+          waiter={floor.waiter}
+          onMove={(to) => {
+            const from = table;
+            setTables((ts) => ts.map((x) => (x.no === to ? { ...from, no: to, seats: x.seats, zone: x.zone, booking: x.booking } : x.no === from.no ? { ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined } : x)));
+            setOpen(to);
+            logAction("orders", `Moved table ${from.no} → ${to}`, false, "staff-linh");
+            notify({ title: tr("Table {a} moved to {b}", { a: from.no, b: to }), text: tr("The kitchen sees the new number") });
+          }}
+          onMerge={(other) => {
+            const o = tables.find((x) => x.no === other);
+            if (!o) return;
+            setTables((ts) => ts.map((x) => (x.no === table.no ? { ...x, guests: x.guests + o.guests, lines: [...x.lines, ...o.lines], joined: [...(x.joined ?? []), other] } : x.no === other ? { ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined } : x)));
+            logAction("orders", `Joined table ${other} to ${table.no}`, false, "staff-linh");
+            notify({ title: tr("Table {a} joined to {b}", { a: other, b: table.no }), text: tr("One bill for the whole group") });
+          }}
+          onDiscount={(d) => {
+            patch(table.no, (x) => ({ ...x, discount: d }));
+            notify(d ? { title: tr("Discount «{name}» applied", { name: tr(d.name) }), text: `${tr("Table {n}", { n: table.no })}${d.approvedBy ? ` · ${tr("{name} approved it", { name: d.approvedBy })}` : ""}` } : { title: tr("Discount removed"), text: tr("Table {n}", { n: table.no }) });
+          }}
+          onFire={(course) => {
+            patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => (l.held && (l.course ?? 2) <= course ? { ...l, held: false, at: now() } : l)) }));
+            notify({ title: tr("Course {n} called", { n: course }), text: `${tr("Table {n}", { n: table.no })} · ${tr("the kitchen starts it now")}` });
+          }}
+          onPrint={() => notify({ title: tr("Pre-check printed"), text: tr("Hall printer") })}
+          onLineNote={(lineId, note, course) => {
+            patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? { ...l, note: note || undefined, course, held: l.state === "new" ? course > 1 : l.held } : l)) }));
+            notify({ title: tr("The kitchen sees the note"), text: note || tr("Course {n}", { n: course }) });
           }}
           onCheck={() => {
             if (table.status !== "bill") notify({ title: tr("Bill opened · table {n}", { n: table.no }), text: tr("Show the QR or take payment") });
@@ -659,7 +692,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
                 <Printer size={18} strokeWidth={2} /> {tr("Print")}
               </button>
               <button onClick={() => setPage("pay")} className="blue-grad press flex h-14 flex-[1.6] items-center justify-center gap-2 rounded-full text-[16px] font-semibold tabular-nums">
-                {tr("Take payment")} · {compactMoney(Math.round(ticketTotal(table.lines) * 1.05))}
+                {tr("Take payment")} · {compactMoney(billOf(table.lines, table.discount).total)}
               </button>
             </div>
           }
@@ -674,7 +707,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               </div>
               {table.status === "bill" && <span className="chip-orange mt-1.5 shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold">{tr("Wants the bill")}</span>}
             </div>
-            <Receipt venue={floor.venue} waiter={floor.waiter} table={table.no} guests={table.guests} time={now()} lines={table.lines} itemById={itemById} money={money} qr />
+            <Receipt venue={floor.venue} waiter={floor.waiter} table={table.no} guests={table.guests} time={now()} lines={table.lines} itemById={itemById} money={money} discount={table.discount} qr />
           </div>
         </Sheet>
       )}
@@ -683,12 +716,21 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           table={table}
           money={money}
           onClose={() => setPage("check")}
-          onPaid={(method, tip) => {
-            const subtotal = ticketTotal(table.lines);
-            if (!subtotal) return; // nothing to pay, nothing to record
-            notify({ title: tr("Table {n} is paid", { n: table.no }), text: `${tr(METHOD[method].label)}${tip ? ` · ${tr("tip {sum}", { sum: money(tip) })}` : ""}` });
-            setHistory((h) => [{ id: (h[0]?.id ?? 1000) + 1, table: table.no, closedAt: now(), lines: table.lines, subtotal, tip, method, guests: table.guests }, ...h]);
-            patch(table.no, (x) => ({ ...x, status: "free", guests: 0, since: undefined, lines: [] }));
+          itemById={itemById}
+          onPaid={(method, tip, lineIds) => {
+            // Paying part of the table (split by dishes): those dishes are marked paid, the table stays open.
+            const paying = lineIds ? table.lines.filter((l) => lineIds.includes(l.id)) : table.lines.filter((l) => !l.paid);
+            const b = billOf(paying, lineIds ? undefined : table.discount);
+            if (!b.subtotal) return; // nothing to pay, nothing to record
+            const rest = table.lines.filter((l) => !l.cancelled && !l.paid && !(lineIds ?? []).includes(l.id));
+            const whole = !lineIds || rest.length === 0;
+            notify({ title: whole ? tr("Table {n} is paid", { n: table.no }) : tr("Part of table {n} is paid", { n: table.no }), text: `${tr(METHOD[method].label)}${tip ? ` · ${tr("tip {sum}", { sum: money(tip) })}` : ""}` });
+            setHistory((h) => [{ id: (h[0]?.id ?? 1000) + 1, table: table.no, closedAt: now(), lines: paying.map((l) => ({ ...l, paid: false })), subtotal: b.subtotal - b.discount, tip, method, guests: table.guests }, ...h]);
+            if (!whole) {
+              patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => ((lineIds ?? []).includes(l.id) ? { ...l, paid: true } : l)) }));
+              return;
+            }
+            patch(table.no, (x) => ({ ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined }));
             // A freed table goes first to whoever has waited longest and fits.
             const next = bookings.filter((b) => b.day === 0 && b.status === "waiting" && b.guests <= table.seats).sort((a, b) => a.time.localeCompare(b.time))[0];
             if (next) notify({ title: tr("Table {n} is free · {name} is waiting", { n: table.no, name: next.name.split(" ")[0]! }), text: tr("{n} guests, in the queue since {t}", { n: next.guests, t: next.time }), tone: "green" });
@@ -1060,8 +1102,24 @@ function TablePage({
   onCheck,
   onEditLine,
   onCancelLine,
+  tables,
+  waiter,
+  onMove,
+  onMerge,
+  onDiscount,
+  onFire,
+  onPrint,
+  onLineNote,
 }: {
   table: FloorTable;
+  tables: FloorTable[];
+  waiter: string;
+  onMove: (to: number) => void;
+  onMerge: (other: number) => void;
+  onDiscount: (d: FloorTable["discount"]) => void;
+  onFire: (course: number) => void;
+  onPrint: () => void;
+  onLineNote: (lineId: string, note: string, course: number) => void;
   itemById: Map<string, MenuItem>;
   money: (n: number) => string;
   onClose: () => void;
@@ -1079,7 +1137,9 @@ function TablePage({
   const [menu, setMenu] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
-  const total = ticketTotal(table.lines);
+  const [tool, setTool] = useState<"move" | "merge" | "discount" | null>(null);
+  const [noteFor, setNoteFor] = useState<string | null>(null);
+  const total = billOf(table.lines, table.discount).total;
   const empty = table.status === "free" || table.status === "reserved";
   return (
     <Sheet
@@ -1150,8 +1210,23 @@ function TablePage({
                   <QrCode size={14} strokeWidth={2.2} className="text-g-blue" /> {tr("QR menu")}
                 </span>
               )}
+              {table.joined?.length ? (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-semibold">
+                  {tr("with table {n}", { n: table.joined.join(", ") })}
+                </span>
+              ) : null}
             </div>
           </div>
+        )}
+        {!empty && table.lines.length > 0 && (
+          <TableActionsStrip
+            table={table}
+            onMove={() => setTool("move")}
+            onMerge={() => setTool("merge")}
+            onDiscount={() => setTool("discount")}
+            onFire={onFire}
+            onPrint={onPrint}
+          />
         )}
 
         {empty ? (
@@ -1232,6 +1307,10 @@ function TablePage({
                   setMenu(null);
                   setCancelling(m.id);
                 }}
+                onNote={() => {
+                  setMenu(null);
+                  setNoteFor(m.id);
+                }}
               />
             )}
             {c && (
@@ -1247,6 +1326,37 @@ function TablePage({
               />
             )}
             {w?.cancelled && <CancelInfo line={w} name={name(w.id)} money={money} onClose={() => setWhy(null)} />}
+            {noteFor && (() => {
+              const nl = table.lines.find((x) => x.id === noteFor);
+              return nl ? (
+                <LineNoteSheet
+                  line={nl}
+                  name={name(nl.id)}
+                  onClose={() => setNoteFor(null)}
+                  onSave={(n, c) => (onLineNote(nl.id, n, c), setNoteFor(null))}
+                />
+              ) : null;
+            })()}
+            {(tool === "move" || tool === "merge") && (
+              <TablePickSheet
+                table={table}
+                tables={tables}
+                mode={tool}
+                onClose={() => setTool(null)}
+                onPick={(no) => (setTool(null), tool === "move" ? onMove(no) : onMerge(no))}
+              />
+            )}
+            {tool === "discount" && (
+              <DiscountSheet
+                table={table}
+                role="waiter"
+                waiter={waiter}
+                itemById={itemById}
+                money={money}
+                onClose={() => setTool(null)}
+                onApply={(d) => (onDiscount(d), setTool(null))}
+              />
+            )}
           </>
         );
       })()}
@@ -1489,7 +1599,9 @@ function Receipt({
   tip = 0,
   qr,
   paid,
+  discount,
 }: {
+  discount?: FloorTable["discount"];
   venue: FloorData["venue"];
   waiter: string;
   table: number;
@@ -1504,9 +1616,9 @@ function Receipt({
 }) {
   const tr = useTr();
   const dish = useDish();
-  const subtotal = ticketTotal(lines);
-  const service = Math.round(subtotal * 0.05);
-  const total = subtotal + service + tip;
+  const b = billOf(lines, discount);
+  const subtotal = b.subtotal;
+  const total = b.total + tip;
   return (
     <div className="rounded-[26px] bg-g-fill px-5 pt-6 pb-5">
       <div className="text-center">
@@ -1519,24 +1631,29 @@ function Receipt({
       <div className="my-4 border-t border-dashed border-g-faint/60" />
       <div className="grid gap-2.5">
         {lines.map((l) => (
-          <div key={l.id} className={`flex items-baseline gap-2 text-[15px] ${l.cancelled ? "text-g-faint line-through" : ""}`}>
+          <div key={l.id} className={`flex items-baseline gap-2 text-[15px] ${l.cancelled || l.paid ? "text-g-faint line-through" : ""}`}>
             <span className="w-6 shrink-0 text-g-muted tabular-nums">{l.qty}×</span>
             <span className="min-w-0 flex-1 truncate">{dish(itemById.get(l.itemId)?.name) || l.itemId}</span>
-            <span className="shrink-0 tabular-nums">{l.cancelled ? money(0) : money(l.price * l.qty)}</span>
+            <span className="shrink-0 tabular-nums">{l.cancelled ? money(0) : l.paid ? tr("paid") : money(l.price * l.qty)}</span>
           </div>
         ))}
       </div>
       <div className="my-4 border-t border-dashed border-g-faint/60" />
       <div className="grid gap-1.5 text-[14px] text-g-muted tabular-nums">
         <Row label={tr("Dishes")} value={money(subtotal)} />
-        <Row label={tr("Service 5%")} value={money(service)} />
+        {b.discount > 0 && <Row label={`${tr("Discount")} · ${tr(discount!.name)}`} value={`−${money(b.discount)}`} />}
+        {b.rate > 0 && <Row label={tr("Service {n}%", { n: b.rate })} value={money(b.service)} />}
+        {!b.vatIncluded && <Row label={tr("VAT {n}%", { n: moneyRulesStore.get().vat })} value={money(b.vat)} />}
         {tip > 0 && <Row label={tr("Tip")} value={money(tip)} />}
       </div>
       <div className="mt-3 flex items-baseline justify-between">
         <span className="text-[15px] font-semibold">{tr("Total")}</span>
         <span className="text-[30px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{money(total)}</span>
       </div>
-      <p className="mt-1 text-right text-[12px] text-g-faint">{tr("VAT included · e-invoice on request")}</p>
+      <p className="mt-1 text-right text-[12px] text-g-faint">
+        {b.vatIncluded ? `${tr("of which VAT {n}%", { n: moneyRulesStore.get().vat })} ${money(b.vat)} · ` : ""}
+        {paid ? tr("E-invoice sent to the tax office") : tr("E-invoice after payment")}
+      </p>
       {qr && (
         <div className="mt-5 flex items-center gap-4 rounded-[20px] bg-white p-3.5">
           <span className="text-g-ink">
@@ -1568,16 +1685,25 @@ function Row({ label, value }: { label: string; value: string }) {
 
 /* ---------------------------------------------------------------- Payment */
 
-function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTable; money: (n: number) => string; onClose: () => void; onPaid: (m: PayMethod, tip: number) => void; onDone: () => void }) {
+function PaymentPage({ table, money, itemById, onClose, onPaid, onDone }: { table: FloorTable; money: (n: number) => string; itemById: Map<string, MenuItem>; onClose: () => void; onPaid: (m: PayMethod, tip: number, lineIds?: string[]) => void; onDone: () => void }) {
   const tr = useTr();
-  const subtotal = ticketTotal(table.lines);
-  const base = subtotal + Math.round(subtotal * 0.05);
+  const dish = useDish();
+  const rules = moneyRulesStore.use();
   const [method, setMethod] = useState<PayMethod>("vietqr");
   const [tipPct, setTipPct] = useState(0);
   const [split, setSplit] = useState(1);
+  // Split the bill: equally between guests, or each pays their own dishes.
+  const [mode, setMode] = useState<"equal" | "items">("equal");
+  const [mine, setMine] = useState<string[]>([]);
+  const open = table.lines.filter((l) => !l.cancelled && !l.paid);
+  const part = mode === "items" && mine.length > 0 && mine.length < open.length;
+  const bill = part ? billOf(open.filter((l) => mine.includes(l.id))) : billOf(table.lines, table.discount);
+  const subtotal = bill.subtotal;
+  const base = bill.total;
   const [received, setReceived] = useState<number | null>(null);
   // Snapshot at payment time: the table is cleared right after.
   const [done, setDone] = useState<{ total: number; tip: number; change: number } | null>(null);
+  const [reprint, setReprint] = useState(false);
   const tip = Math.round((subtotal * tipPct) / 100 / 1000) * 1000;
   const total = base + tip;
   const round = (step: number) => Math.ceil(total / step) * step;
@@ -1599,9 +1725,24 @@ function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTa
             {done.tip ? ` · ${tr("tip {sum}", { sum: money(done.tip) })}` : ""}
           </p>
           {done.change > 0 && <p className="chip-blue mt-5 rounded-full px-4 py-2 text-[15px] font-semibold tabular-nums">{tr("Change {sum}", { sum: money(done.change) })}</p>}
-          <button onClick={onDone} className="press mt-10 h-14 w-full max-w-[320px] rounded-full bg-g-fill text-[16px] font-semibold">
-            {tr("Back to tables")}
-          </button>
+          <p className="mt-5 flex items-center gap-2 rounded-full bg-g-fill px-4 py-2.5 text-[13.5px] font-semibold">
+            <span className="size-2 rounded-full bg-g-green" /> {tr("E-invoice sent to the tax office")} · MISA
+          </p>
+          {open.length > 0 && <p className="mt-3 text-[14px] font-semibold text-g-orange">{tr("{n} dishes still to pay at this table", { n: open.length })}</p>}
+          <div className="mt-8 grid w-full max-w-[320px] gap-2">
+            <button onClick={() => (haptic("light"), setReprint(true))} className="press flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold">
+              <Printer size={17} /> {reprint ? tr("Receipt printed") : tr("Print the receipt")}
+            </button>
+            {open.length > 0 ? (
+              <button onClick={() => (setDone(null), setReprint(false))} className="blue-grad press h-14 rounded-full text-[16px] font-semibold">
+                {tr("Next guest")}
+              </button>
+            ) : (
+              <button onClick={onDone} className="press h-14 rounded-full bg-g-fill text-[16px] font-semibold">
+                {tr("Back to tables")}
+              </button>
+            )}
+          </div>
         </div>
       </Sheet>
     );
@@ -1617,18 +1758,20 @@ function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTa
           onClick={() => {
             haptic("success");
             setDone({ total, tip, change: method === "cash" && received ? received - total : 0 });
-            onPaid(method, tip);
+            onPaid(method, tip, part ? mine : undefined);
+            setMine([]);
           }}
           className="blue-grad press h-14 w-full rounded-full text-[16px] font-semibold tabular-nums disabled:opacity-40"
         >
-          {tr("Close the bill")} · {money(total)}
+          {part ? tr("Pay this part") : tr("Close the bill")} · {money(total)}
         </button>
       }
     >
       <div className="px-5 pt-2 pb-8">
         <p className="text-[14px] font-medium text-g-muted">{tr("To pay")}</p>
         <p className="live text-[48px] leading-none font-semibold tracking-[-0.04em] tabular-nums">{money(total)}</p>
-        {split > 1 && <p className="mt-2 text-[15px] text-g-blue tabular-nums">{tr("{sum} each × {n}", { sum: money(Math.ceil(total / split / 1000) * 1000), n: split })}</p>}
+        {table.discount && !part && <p className="mt-2 text-[14px] font-semibold text-g-green">{tr("Discount · {name}", { name: tr(table.discount.name) })} −{money(bill.discount)}</p>}
+        {mode === "equal" && split > 1 && <p className="mt-2 text-[15px] text-g-blue tabular-nums">{tr("{sum} each × {n}", { sum: money(Math.ceil(total / split / 1000) * 1000), n: split })}</p>}
 
         <section className="mt-9">
           <StepHead n={1} title={tr("Payment method")} />
@@ -1683,9 +1826,9 @@ function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTa
         </section>
 
         <section className="mt-9">
-          <StepHead n={2} title={tr("Tip")} aside={tr("Goes to the team pool")} />
+          <StepHead n={2} title={tr("Tip")} aside={tr(rules.tipsTo === "pool" ? "Goes to the team pool" : "Goes to the waiter")} />
           <div className="flex rounded-full bg-g-fill p-1">
-            {[0, 5, 10, 15].map((p) => (
+            {[0, ...(rules.tipsAsk ? rules.tips : [])].map((p) => (
               <button
                 key={p}
                 onClick={() => {
@@ -1703,12 +1846,51 @@ function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTa
 
         <section className="mt-9">
           <StepHead n={3} title={tr("Split the bill")} aside={tr("Optional")} />
-          <div className="flex items-center justify-between">
-            <span className="text-[15px] text-g-muted">
-              {tr("Split between")} <span className="font-semibold text-g-ink tabular-nums">{tr("{n} guest|{n} guests", { n: split })}</span>
-            </span>
-            <Counter value={split} min={1} max={Math.max(table.guests, 2)} onChange={setSplit} />
+          <div className="mb-3 flex rounded-full bg-g-fill p-1">
+            {(
+              [
+                ["equal", tr("Equally")],
+                ["items", tr("By dishes")],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => (haptic("tick"), setMode(id), setMine([]))}
+                aria-pressed={mode === id}
+                className={`h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors ${mode === id ? "bg-white text-g-ink" : "text-g-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+          {mode === "equal" ? (
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] text-g-muted">
+                {tr("Split between")} <span className="font-semibold text-g-ink tabular-nums">{tr("{n} guest|{n} guests", { n: split })}</span>
+              </span>
+              <Counter value={split} min={1} max={Math.max(table.guests, 2)} onChange={setSplit} />
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-[22px] bg-g-fill">
+              <p className="px-4 pt-3 text-[13px] text-g-muted">{tr("Tick what this guest pays; the rest stays on the table.")}</p>
+              {open.map((l) => {
+                const on = mine.includes(l.id);
+                return (
+                  <button
+                    key={l.id}
+                    onClick={() => (haptic("tick"), setMine(on ? mine.filter((x) => x !== l.id) : [...mine, l.id]))}
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left"
+                  >
+                    <span className={`grid size-6 shrink-0 place-items-center rounded-full ${on ? "bg-g-blue text-white" : "border-2 border-g-line"}`}>{on && <Check size={13} strokeWidth={3} />}</span>
+                    <span className="min-w-0 flex-1 truncate text-[15px]">
+                      {l.qty}× {dish(itemById.get(l.itemId)?.name)}
+                    </span>
+                    <span className="shrink-0 text-[14px] font-semibold tabular-nums">{money(l.price * l.qty)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
     </Sheet>
@@ -1717,7 +1899,7 @@ function PaymentPage({ table, money, onClose, onPaid, onDone }: { table: FloorTa
 
 /* ---------------------------------------------------------------- Orders */
 
-const total5 = (o: ClosedOrder) => o.subtotal + Math.round(o.subtotal * 0.05) + o.tip;
+const total5 = (o: ClosedOrder) => plusService(o.subtotal) + o.tip;
 
 function OrdersView({
   tables,
@@ -2080,7 +2262,9 @@ function OrderLineRow({ line: l, name, money, onHold, onStatus }: { line: Ticket
                 <Clock size={11} strokeWidth={2.4} /> {l.at}
               </span>
             )}
+            {(l.course ?? 1) > 1 && <span className="text-[12px] font-semibold text-g-blue">· {tr("course {n}", { n: l.course! })}</span>}
           </span>
+          {l.note && <span className="block truncate text-[12.5px] font-medium text-g-orange">{tr(l.note)}</span>}
         </span>
       </div>
       <button
@@ -2088,9 +2272,9 @@ function OrderLineRow({ line: l, name, money, onHold, onStatus }: { line: Ticket
           haptic("light");
           onStatus();
         }}
-        className={`press h-8 shrink-0 rounded-full px-3 text-[12px] font-semibold ${off ? "chip-red" : LINE[l.state].chip}`}
+        className={`press h-8 shrink-0 rounded-full px-3 text-[12px] font-semibold ${off ? "chip-red" : l.held ? "chip-gray" : LINE[l.state].chip}`}
       >
-        {off ? tr("Cancelled") : tr(LINE[l.state].label)}
+        {off ? tr("Cancelled") : l.held ? tr("Waits for the call") : tr(LINE[l.state].label)}
       </button>
     </div>
   );
@@ -2114,7 +2298,7 @@ function DishHead({ line, name, money }: { line: TicketLine; name: string; money
 }
 
 /** iOS-style context menu for a held dish: the dish on top, its actions in a list below. */
-function LineMenu({ line, name, money, onClose, onQty, onCancel }: { line: TicketLine; name: string; money: (n: number) => string; onClose: () => void; onQty: (q: number) => void; onCancel: () => void }) {
+function LineMenu({ line, name, money, onClose, onQty, onCancel, onNote }: { line: TicketLine; name: string; money: (n: number) => string; onClose: () => void; onQty: (q: number) => void; onCancel: () => void; onNote: () => void }) {
   const tr = useTr();
   const [qtyMode, setQtyMode] = useState(false);
   const [qty, setQty] = useState(line.qty);
@@ -2138,6 +2322,7 @@ function LineMenu({ line, name, money, onClose, onQty, onCancel }: { line: Ticke
               ? []
               : [
                   { icon: Plus, label: tr("Change quantity"), onClick: () => setQtyMode(true) },
+                  { icon: MessageSquareText, label: line.note ? tr("Note: {t}", { t: line.note }) : tr("Note and course for the kitchen"), onClick: onNote },
                   { icon: Ban, label: tr("Cancel dish"), onClick: onCancel, tone: "danger" },
                 ]
           }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useServiceRate } from "@/lib/demo-settings";
 import {
   addLine,
   setNote,
@@ -215,7 +216,10 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   const count = cartCount(lines);
   const total = cartTotal(lines);
   // Service is shown up front everywhere a sum appears, so the bill holds no surprises.
-  const serviceRate = menu.venue.serviceRate ?? DEFAULT_SERVICE_RATE;
+  const serviceRate = useServiceRate(
+    menu.venue.name,
+    menu.venue.serviceRate ?? DEFAULT_SERVICE_RATE,
+  );
   // The "pizza from halves" builder, if the venue has one: it gets its own quick button.
   const halves = useMemo(
     () =>

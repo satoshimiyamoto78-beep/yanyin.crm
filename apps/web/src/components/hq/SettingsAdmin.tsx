@@ -2,6 +2,9 @@
 
 import {
   Banknote,
+  Building2,
+  History,
+  Tag,
   Check,
   Clock,
   CreditCard,
@@ -34,6 +37,23 @@ import {
   TextField,
 } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
+import {
+  DiscountsPage,
+  HoursPage,
+  JournalPage,
+  MoneyRulesPage,
+  Page,
+  PrintersPage,
+  RegionalPage,
+} from "./SettingsMore";
+import {
+  discountsStore,
+  hoursStore,
+  journalStore,
+  moneyRulesStore,
+  printersStore,
+  promosStore,
+} from "@/lib/demo-settings";
 
 /*
  * Venue settings and the plan (docs/09 §16–17). Each group is a row that opens
@@ -44,31 +64,25 @@ import { useTr } from "@/components/crew/prefs";
 type Settings = {
   name: string;
   address: string;
-  hours: string;
   langs: string[];
   photo: string[];
-  service: string[];
   wifiName: string;
   wifiPass: string;
   pay: Record<string, boolean>;
   einvoice: string[];
   tax: string;
-  printers: Record<string, boolean>;
   tablets: { id: string; name: string; station: string; seen: string }[];
 };
 export const settingsStore = createStore<Settings>("yanyin:venue-settings", {
   name: "Samarkand",
   address: "38 An Thượng 4, Đà Nẵng",
-  hours: "10:00 – 23:00",
   langs: ["en", "vi", "ru"],
   photo: ["landscape"],
-  service: ["5"],
   wifiName: "Samarkand_Guest",
   wifiPass: "plov2026",
   pay: { cash: true, card: true, vietqr: true, momo: false },
   einvoice: ["misa"],
   tax: "0401234567",
-  printers: { hall: true, kitchen: true, bar: true },
   tablets: [
     { id: "t1", name: "Kitchen tablet", station: "Hot kitchen", seen: "now" },
     { id: "t2", name: "Bar tablet", station: "Bar", seen: "now" },
@@ -84,7 +98,12 @@ type Page =
   | "einvoice"
   | "printers"
   | "tablets"
-  | "plan";
+  | "plan"
+  | "money"
+  | "discounts"
+  | "hours"
+  | "regional"
+  | "journal";
 
 export function SettingsAdmin({
   notify,
@@ -103,22 +122,27 @@ export function SettingsAdmin({
   };
   const saved = () => notify(tr("Saved"));
   const pays = Object.entries(s.pay).filter(([, v]) => v).length;
+  const hours = hoursStore.use();
+  const rules = moneyRulesStore.use();
+  const printers = printersStore.use();
+  const discounts = discountsStore.use();
+  const promos = promosStore.use();
+  const journal = journalStore.use();
+  const today = hours.week[0]!;
+  const openDays = hours.week.filter((d) => d.open).length;
   return (
     <div className="grid gap-5 md:grid-cols-2 md:items-start">
       <Group title={tr("Venue")}>
         <Row
           icon={Store}
           title={s.name}
-          sub={`${s.address} · ${s.hours}`}
+          sub={s.address}
           onClick={() => setPage("venue")}
         />
         <Row
           icon={Globe2}
           title={tr("Guest menu")}
-          sub={tr("{n} languages · service {p}%", {
-            n: s.langs.length,
-            p: s.service[0] ?? 0,
-          })}
+          sub={tr("{n} languages", { n: s.langs.length })}
           onClick={() => setPage("guests")}
         />
         <Row
@@ -126,6 +150,21 @@ export function SettingsAdmin({
           title={tr("Wi-Fi for guests")}
           sub={s.wifiName}
           onClick={() => setPage("wifi")}
+        />
+        <Row
+          icon={Clock}
+          title={tr("Opening hours")}
+          sub={`${today.from}–${today.to} · ${tr("{n} days a week", { n: openDays })} · ${tr("{n} special days", { n: hours.holidays.length })}`}
+          onClick={() => setPage("hours")}
+        />
+        <Row
+          icon={Tag}
+          title={tr("Discounts and promotions")}
+          sub={tr("{a} discounts · {b} promotions on", {
+            a: discounts.filter((d) => d.on).length,
+            b: promos.filter((p) => p.on).length,
+          })}
+          onClick={() => setPage("discounts")}
         />
       </Group>
       {!owner && (
@@ -156,6 +195,18 @@ export function SettingsAdmin({
             onClick={() => setPage("einvoice")}
           />
           <Row
+            icon={Percent}
+            title={tr("Taxes, service and tips")}
+            sub={`${tr("VAT")} ${rules.vat}% · ${tr("service {p}%", { p: rules.service })} · ${tr("tips")} ${rules.tips.join("/")}%`}
+            onClick={() => setPage("money")}
+          />
+          <Row
+            icon={Building2}
+            title={tr("Company and region")}
+            sub={`${tr("Tax code")} ${s.tax} · VND · GMT+7`}
+            onClick={() => setPage("regional")}
+          />
+          <Row
             icon={Receipt}
             title={tr("Plan and billing")}
             sub={tr("Pro · next payment 1 Dec")}
@@ -167,9 +218,7 @@ export function SettingsAdmin({
         <Row
           icon={Printer}
           title={tr("Printers")}
-          sub={tr("{n} on", {
-            n: Object.values(s.printers).filter(Boolean).length,
-          })}
+          sub={`${tr("{n} printers", { n: printers.length })}${printers.some((p) => p.status !== "online") ? ` · ${tr("needs attention")}` : ""}`}
           onClick={() => setPage("printers")}
         />
         <Row
@@ -177,6 +226,16 @@ export function SettingsAdmin({
           title={tr("Station tablets")}
           sub={tr("{n} connected", { n: s.tablets.length })}
           onClick={() => setPage("tablets")}
+        />
+      </Group>
+      <Group title={tr("Control")}>
+        <Row
+          icon={History}
+          title={tr("Action journal")}
+          sub={tr("{n} changes today", {
+            n: journal.filter((r) => r.day === "today").length,
+          })}
+          onClick={() => setPage("journal")}
         />
       </Group>
 
@@ -190,16 +249,6 @@ export function SettingsAdmin({
               value={s.address}
               onChange={(v) => put({ address: v })}
               prefix={<MapPin size={17} />}
-            />
-          </Field>
-          <Field
-            label={tr("Opening hours")}
-            hint={tr("Guests can look at the menu after hours, but not order.")}
-          >
-            <TextField
-              value={s.hours}
-              onChange={(v) => put({ hours: v })}
-              prefix={<Clock size={17} />}
             />
           </Field>
         </Page>
@@ -243,20 +292,6 @@ export function SettingsAdmin({
                 { id: "portrait", label: tr("Portrait 3:4") },
                 { id: "square", label: tr("Square") },
               ]}
-            />
-          </div>
-          <div>
-            <p className="mb-2 px-1 text-[14px] font-semibold text-g-ink-2">
-              {tr("Service charge")}
-            </p>
-            <Choice
-              value={s.service}
-              onChange={(v) => put({ service: v })}
-              options={["0", "5", "10"].map((p) => ({
-                id: p,
-                label: `${p}%`,
-                icon: Percent,
-              }))}
             />
           </div>
         </Page>
@@ -375,52 +410,21 @@ export function SettingsAdmin({
         </Page>
       )}
       {page === "printers" && (
-        <Page
-          label={tr("Printers")}
-          onClose={() => setPage(null)}
-          onDone={saved}
-        >
-          <Group>
-            {(
-              [
-                ["hall", tr("Hall printer"), tr("Bills and receipts · 80 mm")],
-                [
-                  "kitchen",
-                  tr("Kitchen printer"),
-                  tr("Tickets if the screen is off · 80 mm"),
-                ],
-                ["bar", tr("Bar printer"), tr("Drink tickets · 58 mm")],
-              ] as const
-            ).map(([id, t, sub]) => (
-              <Row
-                key={id}
-                icon={Printer}
-                title={t}
-                sub={sub}
-                right={
-                  <Switch
-                    on={!!s.printers[id]}
-                    onChange={(v) =>
-                      put({ printers: { ...s.printers, [id]: v } })
-                    }
-                    label={t}
-                  />
-                }
-              />
-            ))}
-          </Group>
-          <button
-            type="button"
-            onClick={() => (
-              haptic("success"),
-              notify(tr("Test page sent to every printer"))
-            )}
-            className="press h-12 rounded-full bg-g-fill text-[15px] font-semibold"
-          >
-            {tr("Print a test page")}
-          </button>
-        </Page>
+        <PrintersPage onClose={() => setPage(null)} notify={notify} />
       )}
+      {page === "money" && (
+        <MoneyRulesPage onClose={() => setPage(null)} notify={notify} />
+      )}
+      {page === "discounts" && (
+        <DiscountsPage onClose={() => setPage(null)} notify={notify} />
+      )}
+      {page === "hours" && (
+        <HoursPage onClose={() => setPage(null)} notify={notify} />
+      )}
+      {page === "regional" && (
+        <RegionalPage onClose={() => setPage(null)} notify={notify} tax={s.tax} />
+      )}
+      {page === "journal" && <JournalPage onClose={() => setPage(null)} />}
       {page === "tablets" && (
         <Page
           label={tr("Station tablets")}
@@ -475,48 +479,6 @@ export function SettingsAdmin({
         <PlanPage onClose={() => setPage(null)} notify={notify} />
       )}
     </div>
-  );
-}
-
-function Page({
-  label,
-  onClose,
-  onDone,
-  children,
-}: {
-  label: string;
-  onClose: () => void;
-  onDone: () => void;
-  children: React.ReactNode;
-}) {
-  const tr = useTr();
-  return (
-    <Sheet
-      open
-      wide
-      onClose={onClose}
-      label={label}
-      footer={
-        <button
-          type="button"
-          onClick={() => {
-            haptic("success");
-            onDone();
-            onClose();
-          }}
-          className="blue-grad press h-14 w-full rounded-full text-[16px] font-semibold"
-        >
-          {tr("Done")}
-        </button>
-      }
-    >
-      <div className="grid gap-5 px-5 pt-2 pb-10">
-        <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em]">
-          {label}
-        </h2>
-        {children}
-      </div>
-    </Sheet>
   );
 }
 

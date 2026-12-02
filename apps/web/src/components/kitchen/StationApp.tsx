@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ClipboardCheck,
+  History,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import {
   type Station,
 } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { logAction } from "@/lib/demo-settings";
 import { PersonPic } from "@/components/system/PersonPic";
 import { saveStopList, useStopList } from "@/lib/stoplist";
 import { TEAM } from "@/lib/demo-team";
@@ -40,6 +42,7 @@ import {
   venueStation,
   type KdsLine,
   type KdsOrder,
+  live,
 } from "@/lib/demo-kitchen";
 import {
   Island,
@@ -166,6 +169,15 @@ function chime() {
 
 /* ---------------------------------------------------------------- App */
 
+
+/** Tickets finished earlier in the shift (demo): table, waiter, in, out, dishes. */
+const HISTORY = [
+  { table: 3, waiter: "linh", at: "10:42", done: "10:51", n: 4, voided: 0 },
+  { table: 8, waiter: "minh", at: "11:05", done: "11:22", n: 6, voided: 1 },
+  { table: 1, waiter: "linh", at: "11:30", done: "11:38", n: 2, voided: 0 },
+  { table: 6, waiter: "an", at: "11:52", done: "12:04", n: 5, voided: 0 },
+  { table: 11, waiter: "minh", at: "12:10", done: "12:19", n: 3, voided: 0 },
+];
 export function StationApp({ menu }: { menu: Menu }) {
   return (
     <CrewPrefsProvider>
@@ -177,6 +189,7 @@ export function StationApp({ menu }: { menu: Menu }) {
 function Screen({ menu }: { menu: Menu }) {
   const tr = useTr();
   const locale = useLocale();
+  const dish = useDish();
   const [station, setStation] = useState<Station | null>(null);
   // A shared wall tablet signs in with a code from the admin console, not a personal login.
   const [paired, setPaired] = useState<boolean | null>(null);
@@ -184,7 +197,7 @@ function Screen({ menu }: { menu: Menu }) {
   const [dark, setDark] = useState(true);
   const [sound, setSound] = useState(true);
   const stop = useStopList();
-  const [sheet, setSheet] = useState<"stop" | "checklist" | null>(null);
+  const [sheet, setSheet] = useState<"stop" | "checklist" | "history" | null>(null);
   const [runs, setRuns] = useState<Record<string, ChecklistRun>>({
     bar: BAR_RUN,
     kitchen: KITCHEN_RUN,
@@ -192,6 +205,8 @@ function Screen({ menu }: { menu: Menu }) {
   const demo = useMemo(() => demoKitchen(menu), [menu]);
   const [orders, setOrders] = useState<KdsOrder[]>(demo.orders);
   const [served, setServed] = useState<string[]>([]);
+  // When each ticket reached the pass: the shift history and the average time.
+  const [doneAt, setDoneAt] = useState<Record<string, string>>({});
   const [fresh, setFresh] = useState<string | null>(null);
   const [info2, setInfo2] = useState<string | null>(null);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
@@ -254,7 +269,7 @@ function Screen({ menu }: { menu: Menu }) {
 
   const now = useClock();
   const minute = Math.floor(now / 60);
-  const mine = (l: KdsLine) => l.station === station;
+  const mine = (l: KdsLine) => l.station === station && live(l);
   // Orders with work left for this station, oldest first.
   const queue = orders
     .filter(
@@ -302,6 +317,7 @@ function Screen({ menu }: { menu: Menu }) {
     const lines = o.lines.filter(mine);
     if (lines.length && lines.every((l) => l.state === "ready")) {
       haptic("success");
+      setDoneAt((d) => ({ ...d, [o.id]: hhmm(now) }));
       notify({
         title: tr("Table {n} is ready", { n: o.table }),
         text: `@${o.waiter}`,
@@ -513,6 +529,9 @@ function Screen({ menu }: { menu: Menu }) {
             >
               <Ban size={19} strokeWidth={2} />
             </ToolButton>
+            <ToolButton label={tr("Shift history")} onClick={() => setSheet("history")}>
+              <History size={19} strokeWidth={2} />
+            </ToolButton>
             <ToolButton
               label={tr("Checklist")}
               onClick={() => setSheet("checklist")}
@@ -652,8 +671,79 @@ function Screen({ menu }: { menu: Menu }) {
                 : [...stop, infoLine.itemId],
             )
           }
+          onVoid={(reason) => {
+            const o = orders.find((x) => x.lines.some((l) => l.id === infoLine.id));
+            if (!o) return;
+            commit(o, {
+              ...o,
+              lines: o.lines.map((l) =>
+                l.id === infoLine.id ? { ...l, voided: { reason, at: hhmm(now) } } : l,
+              ),
+            });
+            logAction("orders", `Kitchen cancelled ${infoLine.name.en} ×${infoLine.qty} on table ${o.table} · ${reason}`, false, "staff-dima");
+            notify({
+              title: tr("@{h} is told: {dish} cancelled", { h: o.waiter, dish: dish(infoLine.name) }),
+              text: tr(reason),
+              tone: "orange",
+            });
+            setInfo2(null);
+          }}
           onClose={() => setInfo2(null)}
         />
+      )}
+      {sheet === "history" && (
+        <Sheet open onClose={() => setSheet(null)} label={tr("Shift history")} title={false}>
+          <div className="grid gap-4 px-5 pt-1 pb-10">
+            <h2 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">
+              {tr("Shift history")}
+            </h2>
+            {(() => {
+              const mins = (a: string, b: string) =>
+                Number(b.slice(0, 2)) * 60 + Number(b.slice(3)) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
+              const past = [
+                ...HISTORY,
+                ...orders
+                  .filter((o) => doneAt[o.id])
+                  .map((o) => ({ table: o.table, waiter: o.waiter, at: o.at, done: doneAt[o.id]!, n: o.lines.filter(mine).reduce((q, l) => q + l.qty, 0), voided: o.lines.filter((l) => l.voided && l.station === station).length })),
+              ];
+              const avg = Math.round(past.reduce((a, p) => a + mins(p.at, p.done), 0) / Math.max(1, past.length));
+              const late = past.filter((p) => mins(p.at, p.done) > (station === "bar" ? 5 : station === "cold" ? 8 : 15)).length;
+              return (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      [tr("Tickets"), String(past.length)],
+                      [tr("Average"), tr("{n} min", { n: avg })],
+                      [tr("Over the target"), String(late)],
+                    ].map(([k, v]) => (
+                      <div key={k} className="rounded-[20px] bg-g-fill p-3">
+                        <p className="text-[12px] font-semibold text-g-muted">{k}</p>
+                        <p className="text-[22px] font-bold tabular-nums">{v}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="overflow-hidden rounded-[22px] bg-g-fill">
+                    {[...past].reverse().map((p, i) => {
+                      const m = mins(p.at, p.done);
+                      return (
+                        <div key={i} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-g-line" : ""}`}>
+                          <span className="w-16 shrink-0 text-[15px] font-bold tabular-nums">{tr("Table {n}", { n: p.table })}</span>
+                          <span className="min-w-0 flex-1 truncate text-[13px] text-g-muted">
+                            @{p.waiter} · {p.at} → {p.done} · {tr("{n} item|{n} items", { n: p.n })}
+                            {p.voided ? ` · ${tr("{n} cancelled", { n: p.voided })}` : ""}
+                          </span>
+                          <span className={`shrink-0 text-[14px] font-semibold tabular-nums ${m > 15 ? "text-[#e5484d]" : m > 8 ? "text-g-orange" : "text-g-green"}`}>
+                            {tr("{n} min", { n: m })}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </Sheet>
       )}
       {sheet === "stop" && (
         <Sheet

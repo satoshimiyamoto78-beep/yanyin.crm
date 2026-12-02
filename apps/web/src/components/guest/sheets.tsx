@@ -1,5 +1,6 @@
 "use client";
 
+import { useServiceRate } from "@/lib/demo-settings";
 import {
   defaultOptionIds,
   formatMoney,
@@ -1452,7 +1453,10 @@ export function OrdersSheet({
   onOrderMore: () => void;
   onBill?: () => void;
 }) {
-  const serviceRate = menu.venue.serviceRate ?? DEFAULT_SERVICE_RATE;
+  const serviceRate = useServiceRate(
+    menu.venue.name,
+    menu.venue.serviceRate ?? DEFAULT_SERVICE_RATE,
+  );
   const list = [...orders].reverse();
   const roleOf = useMemo(
     () =>
