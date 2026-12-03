@@ -680,12 +680,19 @@ html[data-scrolling] .aurora::after,
   box-shadow: 0 18px 40px -18px rgba(20, 30, 80, 0.35);
 }
 .edit-block:nth-child(2n) { animation-delay: -0.18s; }
+/* A quick-strip button in edit mode: a livelier wiggle, as on a phone home screen. */
+.edit-tile { animation: jiggle-tile 0.28s ease-in-out infinite alternate; }
+.edit-tile:nth-child(2n) { animation-delay: -0.14s; }
+@keyframes jiggle-tile {
+  from { transform: rotate(-1.4deg); }
+  to { transform: rotate(1.4deg); }
+}
 @keyframes jiggle {
   from { transform: rotate(-0.35deg); }
   to { transform: rotate(0.35deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .edit-block { animation: none; }
+  .edit-block, .edit-tile { animation: none; }
 }
 
 /* Chart "now" glow: a blurred-soft radial disc, centred on the point, breathing slowly. */
@@ -785,3 +792,27 @@ html[data-scrolling] .aurora::after,
 .blue-grad:disabled { background: var(--g-fill); color: var(--g-muted); opacity: 1; }
 /* The picked part of a segmented switch stands out in dark too (it is a white pill in light). */
 [data-scheme="dark"] [aria-pressed="true"].bg-white { background-color: #2c2f38; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+
+/* The waiter's shift card while the shift is on: a slow flowing blue, a sheen passing over it. */
+.shift-live {
+  background: linear-gradient(120deg, #2f5bff 0%, #5c86ff 30%, #1d3bd1 60%, #2f5bff 100%);
+  background-size: 260% 260%;
+  animation: shift-flow 9s ease-in-out infinite;
+  box-shadow: 0 18px 40px -20px rgba(47, 91, 255, 0.7);
+}
+.shift-sheen {
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: shift-sheen 4.5s ease-in-out infinite;
+}
+@keyframes shift-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes shift-sheen {
+  0% { background-position: 150% 0; }
+  60%, 100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shift-live, .shift-sheen { animation: none; }
+}

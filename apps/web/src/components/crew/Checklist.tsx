@@ -29,6 +29,26 @@ const PHASES: { id: ChecklistPhase; label: string }[] = [
 export function ChecklistCard({ template, run, onOpen, title, who, className = "mt-6" }: { template: ChecklistTemplate; run: ChecklistRun; onOpen: () => void; /** The card's title; the waiter's own card says "Shift checklist". */ title?: string; /** Who works the list, shown in the footer (the admin's view). */ who?: string; className?: string }) {
   const tr = useTr();
   const p = checklistProgress(template, run, NOW);
+  // A finished list folds into one quiet line: done, nothing to look at, still opens to review.
+  if (p.complete)
+    return (
+      <button
+        onClick={() => {
+          haptic("light");
+          onOpen();
+        }}
+        className={`press animate-fade flex w-full items-center gap-3 rounded-[22px] bg-g-tint-green p-3 pr-4 text-left ${className}`}
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-green text-white">
+          <Check size={19} strokeWidth={3} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">{tr("{title} closed", { title: title ?? tr("Shift checklist") })}</span>
+          <span className="block truncate text-[12.5px] text-g-muted">{who ? `${who} · ` : ""}{tr("{a} of {b} done", { a: p.done, b: p.total })}</span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-g-faint" />
+      </button>
+    );
   return (
     <button
       onClick={() => {

@@ -218,6 +218,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const [inboxTab, setInboxTab] = useState<"notifications" | "news">("notifications");
   const unread = inbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const [cabBadges, setCabBadges] = useState(false);
+  // Quests opened from the cabinet: they live on the home tab, and closing them returns to the cabinet.
+  const [questsFromCabinet, setQuestsFromCabinet] = useState(false);
   // Tables are one live state with the kitchen, the guest menu and the admin console.
   const tStore = tablesStore(floor);
   const tables = tStore.use();
@@ -500,7 +502,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             money={money}
             onReceipt={setReceipt}
             onBadges={() => setCabBadges(true)}
-            onQuests={() => go("me")}
+            onQuests={() => {
+              setQuestsFromCabinet(true);
+              go("me");
+            }}
           />
         )}
         {tab === "me" && (
@@ -511,6 +516,11 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             onGo={(t) => (t === "settings" ? setProfile("profile") : go(t))}
             onNotify={(title, text) => notify({ title, text })}
             onScan={() => setScan(true)}
+            startPage={questsFromCabinet ? "yours" : undefined}
+            onStartPageClose={() => {
+              setQuestsFromCabinet(false);
+              go("cabinet");
+            }}
             dark={scheme.dark}
             onTheme={scheme.toggle}
             onProfile={() => setProfile("profile")}

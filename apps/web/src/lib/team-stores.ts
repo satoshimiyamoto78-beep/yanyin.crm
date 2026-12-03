@@ -21,7 +21,7 @@ export const tasksStore = createStore<Task[]>("yanyin:tasks", [
  * One message. `to` is the conversation: missing means the whole shift's chat;
  * a direct message carries dmKey(a, b) (the same key from either side).
  */
-export type ChatMsg = { id: string; by: string; text: string; at: string; to?: string };
+export type ChatMsg = { id: string; by: string; text: string; at: string; to?: string; /** Reactions: emoji → who put it. */ re?: Record<string, string[]> };
 export const dmKey = (a: string, b: string) => `dm:${[a, b].sort().join("|")}`;
 export const SHIFT_THREAD = "shift";
 export const threadOf = (m: ChatMsg) => m.to ?? SHIFT_THREAD;

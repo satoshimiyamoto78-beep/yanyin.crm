@@ -8,7 +8,7 @@ import type { ClosedOrder } from "@/lib/demo-floor";
 import { haptic } from "@/lib/haptics";
 import { Reveal } from "@/components/guest/motion";
 import { Sheet } from "@/components/guest/ui";
-import { BarsWidget, HeroStat, IconStat, RingWidget } from "@/components/system/Widgets";
+import { BarsWidget, HeroStat, IconStat } from "@/components/system/Widgets";
 import { ArtTile } from "@/components/system/Art";
 import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
 import { BadgeEmblem } from "./Emblems";
@@ -233,6 +233,54 @@ const CABINET_BLOCKS: Record<CabinetBlock, { label: string; hint: string }> = {
   growth: { label: "Growth", hint: "Badges, quests, kind words" },
   guides: { label: "Guides", hint: "How we work" },
 };
+/** Guest reviews that name the waiter (from the guest's review after paying). */
+const KIND_WORDS: { name: string; stars: number; text: string; table: number; when: string }[] = [
+  { name: "Anna K.", stars: 5, text: "Linh remembered we had a child with us and brought the dish without spice. Thank you!", table: 7, when: "Today" },
+  { name: "David", stars: 5, text: "Fast, friendly, recommended the lamb and it was the best thing we ate in Da Nang.", table: 12, when: "Yesterday" },
+  { name: "Minh Thư", stars: 5, text: "Phục vụ rất nhiệt tình, chị Linh tư vấn món rất kỹ.", table: 4, when: "Yesterday" },
+  { name: "Sergey", stars: 4, text: "Good service, the bill came quickly when we asked.", table: 9, when: "2 days ago" },
+  { name: "Olga", stars: 5, text: "Linh is a star. Helped us split the bill between five people without any fuss.", table: 15, when: "3 days ago" },
+  { name: "Tom", stars: 5, text: "Great tips on what to order. Will come back for the plov.", table: 2, when: "4 days ago" },
+  { name: "Hà", stars: 5, text: "Rất dễ thương, nhớ tên khách quen.", table: 6, when: "5 days ago" },
+  { name: "Maria", stars: 5, text: "Attentive without hovering. Perfect.", table: 11, when: "6 days ago" },
+  { name: "Alex", stars: 4, text: "Nice and quick even on a busy Friday.", table: 3, when: "1 week ago" },
+  { name: "Jin", stars: 5, text: "She explained every dish in English. Very helpful.", table: 8, when: "1 week ago" },
+  { name: "Ekaterina", stars: 5, text: "Спасибо Линь за внимание и улыбку!", table: 5, when: "2 weeks ago" },
+  { name: "Paul", stars: 5, text: "Best waitress in town.", table: 14, when: "2 weeks ago" },
+];
+
+function KindWordsSheet({ onClose }: { onClose: () => void }) {
+  const tr = useTr();
+  const avg = KIND_WORDS.reduce((n, r) => n + r.stars, 0) / KIND_WORDS.length;
+  return (
+    <Sheet open onClose={onClose} label={tr("Kind words")} title={false}>
+      <div className="px-5 pt-1 pb-10">
+        <h2 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">{tr("Kind words")}</h2>
+        <p className="mt-1 text-[14px] text-g-muted">{tr("Guests named you in {n} reviews · {avg} on average", { n: KIND_WORDS.length, avg: avg.toFixed(1) })}</p>
+        <div className="mt-5 flex flex-col gap-3">
+          {KIND_WORDS.map((r, i) => (
+            <article key={i} className="rounded-[22px] bg-g-fill p-4">
+              <div className="flex items-center gap-2">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-[14px] font-semibold">{r.name.slice(0, 1)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{r.name}</span>
+                  <span className="block text-[12.5px] text-g-muted">{tr("Table {n}", { n: r.table })} · {tr(r.when)}</span>
+                </span>
+                <span className="flex shrink-0 gap-0.5 text-g-orange" aria-label={tr("{n} of 5", { n: r.stars })}>
+                  {Array.from({ length: 5 }, (_, k) => (
+                    <Star key={k} size={13} strokeWidth={2} fill={k < r.stars ? "currentColor" : "none"} className={k < r.stars ? "" : "text-g-faint"} />
+                  ))}
+                </span>
+              </div>
+              <p className="mt-2.5 text-[15px] leading-snug">{r.text}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
 const CABINET_IDS = Object.keys(CABINET_BLOCKS) as CabinetBlock[];
 
 export function CabinetView({
@@ -255,7 +303,7 @@ export function CabinetView({
   const tr = useTr();
   const locale = useLocale();
   const [page, setPage] = useState<"history" | string | null>(null);
-  const [sheet, setSheet] = useState<"slip" | "ask" | "advance" | null>(null);
+  const [sheet, setSheet] = useState<"slip" | "ask" | "advance" | "kind" | null>(null);
   const [layout, setLayout, layoutDefault] = useBlockLayout<CabinetBlock>("yanyin:crew-cabinet", CABINET_IDS);
   // Read the clock once per visit.
   const [now] = useState(() => Date.now());
@@ -327,8 +375,10 @@ export function CabinetView({
     ),
     quality: (
       <Reveal className="mt-3 grid grid-cols-2 gap-3">
-        <RingWidget title={tr("Guest rating")} icon={<Star size={13} strokeWidth={2.4} />} value="4.8" unit={tr("from 126 reviews")} part={0.96} tone="green" />
-        <RingWidget title={tr("Upsell")} icon={<Sparkles size={13} strokeWidth={2.4} />} value="34%" unit={tr("tables with an add-on")} part={0.34} />
+        <button onClick={() => (haptic("light"), setSheet("kind"))} className="press block min-w-0 text-left">
+          <IconStat title={tr("Guest rating")} art="guests" value="4.8" sub={tr("from 126 reviews")} />
+        </button>
+        <IconStat title={tr("Upsell")} art="sales" value="34%" sub={tr("tables with an add-on")} />
       </Reveal>
     ),
     // History: the waiter's own record, one row per kind, each opens its page (week, month, all time).
@@ -381,15 +431,15 @@ export function CabinetView({
               <span className="block truncate text-[12.5px] text-g-muted">{tr("{n} in progress", { n: data.quests.filter((q) => q.state !== "available").length })}</span>
             </span>
           </button>
-          <div className="flex min-w-0 items-center gap-3 rounded-[22px] bg-g-tint-green p-3.5">
+          <button onClick={() => (haptic("light"), setSheet("kind"))} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-tint-green p-3.5 text-left">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-green text-white">
               <MessageCircle size={19} strokeWidth={2} />
             </span>
             <span className="min-w-0">
               <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{tr("Kind words")}</span>
-              <span className="block truncate text-[12.5px] text-g-muted">{tr("12 reviews mention you")}</span>
+              <span className="block truncate text-[12.5px] text-g-muted">{tr("{n} reviews mention you", { n: KIND_WORDS.length })}</span>
             </span>
-          </div>
+          </button>
         </div>
       </section>
     ),
@@ -441,6 +491,7 @@ export function CabinetView({
 
       {sheet === "slip" && <PayslipSheet id={data.staff.id} onClose={() => setSheet(null)} />}
       {sheet === "ask" && <AskSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
+      {sheet === "kind" && <KindWordsSheet onClose={() => setSheet(null)} />}
       {sheet === "advance" && <AdvanceSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
       {page === "history" && <HistoryPage history={history} itemById={itemById} money={money} onOpen={onReceipt} onClose={() => setPage(null)} />}
       {page === "tips" && <TipsHistoryPage history={history} money={money} onOpen={onReceipt} onClose={() => setPage(null)} />}

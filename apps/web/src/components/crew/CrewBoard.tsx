@@ -2,14 +2,15 @@
 
 import { formatMoney, levelFromXp, questPercent } from "@yanyin/domain";
 import { Bell, CakeSlice, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CrewData, CrewQuest } from "@/lib/demo-crew";
 import { haptic } from "@/lib/haptics";
 import { PeekCard, Reveal, useLongPress } from "@/components/guest/motion";
 import { TipsCarousel } from "./TipsCarousel";
 import { HOME_BLOCKS, HOME_IDS, STRIP_IDS, STRIP_TILES, useStripLayout, type HomeBlock, type StripTile } from "./HomeLayout";
-import { BlockLayoutPage, useBlockLayout } from "@/components/system/BlockLayout";
+import { useBlockLayout } from "@/components/system/BlockLayout";
 import { EditableBlocks, useHoldToEdit } from "@/components/system/EditableBlocks";
+import { EditableStrip } from "@/components/system/EditableStrip";
 import { BadgeEmblem, type Tier } from "./Emblems";
 import { useTr } from "./prefs";
 import { BadgesPage, QuestsPage } from "./Collections";
@@ -111,6 +112,8 @@ export function CrewBoard({
   onGo,
   onNotify,
   onScan,
+  startPage,
+  onStartPageClose,
   dark = false,
   onTheme,
   onProfile,
@@ -127,6 +130,9 @@ export function CrewBoard({
   onGo?: (tab: "tables" | "orders" | "bookings" | "settings") => void;
   onNotify?: (title: string, text?: string) => void;
   onScan?: () => void;
+  /** Open a page at once (the quests, from the cabinet); closing it calls onStartPageClose. */
+  startPage?: "yours";
+  onStartPageClose?: () => void;
   dark?: boolean;
   onTheme?: () => void;
   /** Avatar: opens the profile with personal info and settings. */
@@ -189,11 +195,12 @@ export function CrewBoard({
   const boss = questPercent(data.boss.progress, data.boss.target);
 
   const [layout, setLayout, layoutDefault] = useBlockLayout<HomeBlock>("yanyin:crew-home", HOME_IDS);
-  const [strip, setStrip, stripDefault] = useStripLayout();
+  const [strip, setStrip] = useStripLayout();
   const [goalInfo, setGoalInfo] = useState(false);
   const tr = useTr();
-  const [page, setPage] = useState<"strip" | "yours" | "board" | "badges" | "checklist" | "chat" | null>(null);
-  const holdStrip = useHoldToEdit(() => setPage("strip"));
+  const [page, setPage] = useState<"yours" | "board" | "badges" | "checklist" | "chat" | null>(startPage ?? null);
+  const [stripEdit, setStripEdit] = useState(false);
+  const holdStrip = useHoldToEdit(() => setStripEdit(true));
   const handles = useHandles();
   const team = withHandles(TEAM, handles);
   const unreadChat = useChatUnread(data.staff.id);
@@ -427,11 +434,25 @@ export function CrewBoard({
           </div>
 
           {/* Quick buttons in the waiter's own choice and order: hold the strip (or Edit) to change them. */}
-          <div {...holdStrip}>
-            <Strip>
-              {strip.filter((s) => s.on).map((s) => <Fragment key={s.id}>{tiles[s.id]}</Fragment>)}
-              <StripSquare icon={<SlidersHorizontal size={21} strokeWidth={1.9} />} label={tr("Edit")} onClick={() => setPage("strip")} />
-            </Strip>
+          <div {...(stripEdit ? {} : holdStrip)}>
+            <EditableStrip
+              layout={strip}
+              onChange={setStrip}
+              tiles={tiles}
+              editing={stripEdit}
+              onEditing={setStripEdit}
+              big={(id) => id === "tables" || id === "sales" || id === "tips" || id === "level"}
+              labels={Object.fromEntries(STRIP_IDS.map((id) => [id, tr(STRIP_TILES[id].label)])) as Record<StripTile, string>}
+              doneLabel={tr("Done")}
+              hideLabel={(name) => tr("Hide “{name}”", { name })}
+              showLabel={(name) => tr("Show “{name}”", { name })}
+              wrap={(children) => (
+                <Strip>
+                  {children}
+                  {!stripEdit && <StripSquare icon={<SlidersHorizontal size={21} strokeWidth={1.9} />} label={tr("Edit")} onClick={() => setStripEdit(true)} />}
+                </Strip>
+              )}
+            />
           </div>
         </div>
       </section>
@@ -442,21 +463,6 @@ export function CrewBoard({
         <p className="mt-6 text-center text-[13px] text-g-faint">{tr("Progress counts automatically from orders · leaderboards can be turned off by the venue")}</p>
       </div>
 
-      {page === "strip" && (
-        <BlockLayoutPage
-          title={tr("Quick buttons")}
-          hint={tr("Choose the buttons under the header and drag them into your order.")}
-          labels={Object.fromEntries(STRIP_IDS.map((id) => [id, { label: tr(STRIP_TILES[id].label), hint: tr(STRIP_TILES[id].hint) }])) as Record<StripTile, { label: string; hint: string }>}
-          layout={strip}
-          fallback={stripDefault}
-          onChange={setStrip}
-          onClose={() => setPage(null)}
-          done={tr("Done")}
-          reset={tr("Reset to default")}
-          showLabel={tr("Show")}
-          hideLabel={tr("Hide")}
-        />
-      )}
       {page === "chat" && <ChatPage me={data.staff.id} team={team} onClose={() => setPage(null)} />}
       {(page === "yours" || page === "board") && (
         <QuestsPage
@@ -468,7 +474,10 @@ export function CrewBoard({
           onPeek={(id) => setPeek({ kind: "quest", id })}
           onTake={take}
           onClaim={claim}
-          onClose={() => setPage(null)}
+          onClose={() => {
+            setPage(null);
+            if (startPage) onStartPageClose?.();
+          }}
         />
       )}
       {page === "badges" && <BadgesPage badges={data.badges} onClose={() => setPage(null)} />}

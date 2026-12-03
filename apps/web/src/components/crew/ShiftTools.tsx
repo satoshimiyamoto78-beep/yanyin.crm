@@ -31,6 +31,26 @@ const minutesSince = (hm: string) => {
 };
 const dur = (min: number) =>
   `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+const secondsSince = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  const now = new Date();
+  const s =
+    now.getHours() * 3600 +
+    now.getMinutes() * 60 +
+    now.getSeconds() -
+    ((h ?? 0) * 3600 + (m ?? 0) * 60);
+  // A shift that started before midnight keeps counting after it.
+  return s < 0 ? s + 86400 : s;
+};
+const clock = (s: number) =>
+  `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const toMin = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+const spanMin = (a: string, b: string) => Math.max(0, toMin(b) - toMin(a));
+/** The planned length of a shift, for the bar on the live card. */
+const SHIFT_HOURS = 8;
 
 /**
  * Home block: the shift opens with the opening checklist and closes with the
@@ -61,51 +81,91 @@ export function ClockCard({
   const [, tick] = useState(0);
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [on]);
   const closeLeft = template.items.filter(
     (i) => i.phase === "close" && i.required !== false && !run.marks[i.id],
   ).length;
+  const openStep = () => (haptic("light"), setStep(on ? "close" : "open"));
   return (
     <>
-      <button
-        type="button"
-        onClick={() => (haptic("light"), setStep(on ? "close" : "open"))}
-        className="press relative mt-6 block w-full text-left"
-      >
-        <ArtScene
-          name="shifts"
-          layout="row"
-          focal={52}
-          className="rounded-[26px] p-4"
-          footer={
-            <p className="mt-3 truncate pr-6 text-[13px] text-g-muted">
-              {on
-                ? tr(
-                    "Tap to close the shift · {n} closing item|Tap to close the shift · {n} closing items",
-                    { n: closeLeft },
-                  )
-                : c.out
-                  ? tr("Shift ended at {t} · see you next time", { t: c.out })
-                  : tr("Opening checklist, then the shift starts")}
-            </p>
-          }
+      {on ? (
+        // Live: the card itself moves (a slow flowing gradient, a sheen, a pulsing dot) and the clock ticks.
+        <button
+          type="button"
+          onClick={openStep}
+          className="shift-live press relative mt-6 block w-full overflow-hidden rounded-[26px] p-5 text-left text-white"
         >
-          <p className="truncate text-[14px] leading-tight font-semibold text-g-ink-2">
-            {on
-              ? tr("On shift since {t}", { t: c.in! })
-              : tr("Start the shift")}
-          </p>
-          <p className="mt-1 text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {on
-              ? dur(minutesSince(c.in!))
-              : c.out
-                ? tr("Done")
-                : tr("Open the shift")}
-          </p>
-        </ArtScene>
-      </button>
+          <span
+            aria-hidden
+            className="shift-sheen pointer-events-none absolute inset-0"
+          />
+          <span className="relative flex items-center gap-2 text-[13px] font-semibold">
+            <span className="relative grid size-2.5 place-items-center">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-white/80" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-white" />
+            </span>
+            {tr("Shift is on")}
+            <span className="ml-auto rounded-full bg-white/18 px-2.5 py-1 text-[12px] tabular-nums">
+              {tr("since {t}", { t: c.in! })}
+            </span>
+          </span>
+          <span className="relative mt-3 block text-[44px] leading-none font-bold tracking-[-0.03em] tabular-nums">
+            {clock(secondsSince(c.in!))}
+          </span>
+          <span className="relative mt-4 block h-1.5 overflow-hidden rounded-full bg-white/20">
+            <span
+              className="block h-full rounded-full bg-white transition-[width] duration-1000"
+              style={{
+                width: `${Math.min(100, (secondsSince(c.in!) / (SHIFT_HOURS * 3600)) * 100)}%`,
+              }}
+            />
+          </span>
+          <span className="relative mt-3 flex items-center justify-between gap-3 text-[13px] text-white/80">
+            <span className="truncate">
+              {tr(
+                "Tap to close the shift · {n} closing item|Tap to close the shift · {n} closing items",
+                { n: closeLeft },
+              )}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {tr("{n} h plan", { n: SHIFT_HOURS })}
+            </span>
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={openStep}
+          className="press relative mt-6 block w-full text-left"
+        >
+          <ArtScene
+            name="shifts"
+            tone={c.out ? "green" : "blue"}
+            layout="row"
+            focal={52}
+            className="rounded-[26px] p-4"
+            footer={
+              <p className="mt-3 truncate pr-6 text-[13px] text-g-muted">
+                {c.out
+                  ? tr("{in}–{out} · tap to open a new shift", {
+                      in: c.in ?? "",
+                      out: c.out,
+                    })
+                  : tr("Opening checklist, then the shift starts")}
+              </p>
+            }
+          >
+            <p className="truncate text-[14px] leading-tight font-semibold text-g-ink-2">
+              {c.out ? tr("Shift closed") : tr("Start the shift")}
+            </p>
+            <p className="mt-1 text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums">
+              {c.out && c.in ? dur(spanMin(c.in, c.out)) : tr("Open the shift")}
+            </p>
+          </ArtScene>
+        </button>
+      )}
       {/* On body: the card sits in a draggable block whose transform would trap a fixed page. */}
       {step &&
         createPortal(
@@ -168,8 +228,17 @@ export function MyTasks({
   const mine = all.filter((t) => t.to === me);
   const open = mine.filter((t) => !t.done);
   const known = (h: string) => team.some((p) => p.handle === h);
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const [showDone, setShowDone] = useState(false);
+  const doneCount = mine.filter(
+    (t) => t.done && !leaving.includes(t.id),
+  ).length;
   const toggle = (t: Task) => {
     haptic(t.done ? "light" : "success");
+    if (!t.done) {
+      setLeaving((l) => [...l, t.id]);
+      setTimeout(() => setLeaving((l) => l.filter((x) => x !== t.id)), 1400);
+    }
     tasksStore.set(
       all.map((x) =>
         x.id === t.id
@@ -194,39 +263,28 @@ export function MyTasks({
         </span>
       </h2>
       <div className="grid gap-2">
-        {mine.map((t) => (
+        {/* Open tasks; a ticked one stays a moment, struck through, then folds into "Done". */}
+        {mine
+          .filter((t) => !t.done || leaving.includes(t.id) || showDone)
+          .map((t) => (
+            <TaskRow
+              key={t.id}
+              t={t}
+              team={team}
+              known={known}
+              onToggle={() => toggle(t)}
+            />
+          ))}
+        {doneCount > 0 && (
           <button
-            key={t.id}
             type="button"
-            onClick={() => toggle(t)}
-            className="press flex items-center gap-3 rounded-[22px] bg-g-fill p-2.5 pr-4 text-left"
+            onClick={() => (haptic("light"), setShowDone((v) => !v))}
+            className="press flex h-11 items-center gap-2 justify-self-start rounded-full bg-g-fill px-4 text-[14px] font-semibold text-g-muted"
           >
-            <span
-              className={`grid size-10 shrink-0 place-items-center rounded-full transition-colors ${t.done ? "blue-grad" : "bg-g-card"}`}
-            >
-              {t.done ? (
-                <Check size={18} strokeWidth={3} />
-              ) : (
-                <span className="size-4 rounded-full border-2 border-g-faint" />
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span
-                className={`block text-[15px] leading-snug ${t.done ? "text-g-faint line-through" : "font-medium"}`}
-              >
-                <MentionText text={t.title} known={known} />
-              </span>
-              <span className="mt-0.5 block text-[12.5px] text-g-muted">
-                @{team.find((p) => p.id === t.by)?.handle} ·{" "}
-                {t.done
-                  ? tr("done at {t}", { t: t.done.at })
-                  : t.due
-                    ? tr("by {t}", { t: t.due })
-                    : t.at}
-              </span>
-            </span>
+            <Check size={16} strokeWidth={2.6} className="text-g-green" />
+            {showDone ? tr("Hide done") : tr("Done · {n}", { n: doneCount })}
           </button>
-        ))}
+        )}
         {!mine.length && (
           <p className="rounded-full bg-g-fill px-5 py-3.5 text-[14px] text-g-muted">
             {tr("No tasks for you right now")}
@@ -234,5 +292,51 @@ export function MyTasks({
         )}
       </div>
     </section>
+  );
+}
+
+function TaskRow({
+  t,
+  team,
+  known,
+  onToggle,
+}: {
+  t: Task;
+  team: Person[];
+  known: (h: string) => boolean;
+  onToggle: () => void;
+}) {
+  const tr = useTr();
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="press animate-fade flex items-center gap-3 rounded-[22px] bg-g-fill p-2.5 pr-4 text-left"
+    >
+      <span
+        className={`grid size-10 shrink-0 place-items-center rounded-full transition-colors ${t.done ? "bg-g-green text-white" : "bg-g-card"}`}
+      >
+        {t.done ? (
+          <Check size={18} strokeWidth={3} />
+        ) : (
+          <span className="size-4 rounded-full border-2 border-g-faint" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={`block text-[15px] leading-snug ${t.done ? "text-g-faint line-through" : "font-medium"}`}
+        >
+          <MentionText text={t.title} known={known} />
+        </span>
+        <span className="mt-0.5 block text-[12.5px] text-g-muted">
+          @{team.find((p) => p.id === t.by)?.handle} ·{" "}
+          {t.done
+            ? tr("done at {t}", { t: t.done.at })
+            : t.due
+              ? tr("by {t}", { t: t.due })
+              : t.at}
+        </span>
+      </span>
+    </button>
   );
 }
