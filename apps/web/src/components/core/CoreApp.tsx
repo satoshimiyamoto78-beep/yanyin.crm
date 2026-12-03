@@ -43,11 +43,14 @@ import {
   OfflineBar,
   Sidebar,
   Toolbar,
+  type FindItem,
 } from "@/components/system/Kit";
 import { DaysCompareWidget, IconStat } from "@/components/system/Widgets";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { YanChat } from "@/components/crew/YanChat";
+import { coreAgent } from "./yan-core";
 import { CountriesView, HealthView, IncidentsView } from "./CoreMore";
 import {
   AnnounceView,
@@ -102,6 +105,7 @@ function Core() {
   const [sec, setSec] = useState<Section>("overview");
   const [venue, setVenue] = useState<string | null>(null);
   const [roles, setRoles] = useState(false);
+  const [yan, setYan] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
   useEffect(() => {
     document.documentElement.dataset.console = "1";
@@ -123,6 +127,7 @@ function Core() {
     startLoading(420); // every section opens with its data blurring into focus
     setRoles(false);
     setVenue(null);
+    setYan(false);
     setSec(s);
     window.scrollTo({ top: 0 });
   };
@@ -221,11 +226,47 @@ function Core() {
               label={tr("Light or dark theme")}
               look="plain"
             />
-            <span className="flex h-10 flex-1 items-center gap-2 rounded-full bg-g-card px-1.5 pr-4 text-[14px] font-semibold">
+            <button
+              type="button"
+              onClick={() => (haptic("light"), setYan(true))}
+              className="press flex h-10 flex-1 items-center gap-2 rounded-full bg-g-card px-1.5 pr-4 text-[14px] font-semibold"
+            >
               <YanOrb size={30} /> {tr("Ask Yan")}
-            </span>
+            </button>
           </div>
   );
+
+  // Everything the dock's Find and Yan's agent can reach: venues and actions (sections come from groups).
+  const findItems: FindItem[] = [
+          ...VENUES.map((v) => ({
+            id: `v:${v.id}`,
+            label: v.name,
+            sub: `${v.city} · ${v.plan} · ${v.owner}`,
+            icon: Building2,
+            group: tr("Venues"),
+            keys: `${v.id} ${v.country}`,
+            onPick: () => setVenue(v.id),
+          })),
+          ...(
+            [
+              ["Maintenance mode", "settings", Wrench, "техработы maintenance"],
+              ["Pause Yan", "ai", Sparkles, "yan ян пауза model модель"],
+              ["New code", "plans", Tags, "promo промокод price цена"],
+              ["New announcement", "announce", Megaphone, "объявление news"],
+              ["Invite", "team", UserPlus, "команда team access"],
+              ["Data requests", "data", ShieldCheck, "privacy данные удалить export"],
+              ["Support access", "journal", ScrollText, "доступ журнал audit"],
+            ] as const
+          ).map(([t, sec2, icon, keys]) => ({
+            id: `a:${t}`,
+            label: tr(t),
+            sub: titles[sec2][0],
+            icon,
+            group: tr("Actions"),
+            keys,
+            onPick: () => go(sec2),
+          })),
+  ];
 
   return (
     <main className="min-h-dvh overflow-x-hidden bg-white pb-28 text-g-ink lg:pb-12">
@@ -320,37 +361,42 @@ function Core() {
         onPick={(id) => go(id as Section)}
         head={account}
         foot={footer}
-        items={[
-          ...VENUES.map((v) => ({
-            id: `v:${v.id}`,
-            label: v.name,
-            sub: `${v.city} · ${v.plan} · ${v.owner}`,
-            icon: Building2,
-            group: tr("Venues"),
-            keys: `${v.id} ${v.country}`,
-            onPick: () => setVenue(v.id),
-          })),
-          ...(
-            [
-              ["Maintenance mode", "settings", Wrench, "техработы maintenance"],
-              ["Pause Yan", "ai", Sparkles, "yan ян пауза model модель"],
-              ["New code", "plans", Tags, "promo промокод price цена"],
-              ["New announcement", "announce", Megaphone, "объявление news"],
-              ["Invite", "team", UserPlus, "команда team access"],
-              ["Data requests", "data", ShieldCheck, "privacy данные удалить export"],
-              ["Support access", "journal", ScrollText, "доступ журнал audit"],
-            ] as const
-          ).map(([t, sec2, icon, keys]) => ({
-            id: `a:${t}`,
-            label: tr(t),
-            sub: titles[sec2][0],
-            icon,
-            group: tr("Actions"),
-            keys,
-            onPick: () => go(sec2),
-          })),
-        ]}
+        items={findItems}
+        yan={
+          <button
+            type="button"
+            aria-label={tr("Ask Yan")}
+            onClick={() => (haptic("light"), setYan(true))}
+            className="press grid place-items-center rounded-full shadow-[0_8px_24px_-8px_rgba(47,91,255,0.55)]"
+          >
+            <YanOrb size={52} />
+          </button>
+        }
       />
+      {yan && (
+        <YanChat
+          chats="core"
+          name="Founder"
+          money={compactMoney}
+          onClose={() => setYan(false)}
+          agent={coreAgent({
+            tr,
+            money: compactMoney,
+            find: [
+              ...groups.flatMap((g) =>
+                g.items.map((x) => ({
+                  id: x.id,
+                  label: x.label,
+                  icon: x.icon,
+                  group: tr("Sections"),
+                  onPick: () => go(x.id as Section),
+                })),
+              ),
+              ...findItems,
+            ],
+          })}
+        />
+      )}
       {venue && (
         <VenueControl
           v={VENUES.find((x) => x.id === venue)!}

@@ -667,6 +667,8 @@ export function NavDock({
               {mode ? <X size={21} strokeWidth={2.2} /> : <Menu size={21} strokeWidth={2.2} />}
             </button>
           </div>
+          {/* No round action: Yan himself sits beside the capsule. */}
+          {!action && yan && !mode && <div className="grid shrink-0 place-items-center">{yan}</div>}
           {action && !mode && (
             <div className="relative shrink-0">
               {yan && <div className="absolute bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2">{yan}</div>}

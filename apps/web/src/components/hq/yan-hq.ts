@@ -1,0 +1,281 @@
+import type { MenuItem } from "@yanyin/domain";
+import type { FindItem } from "@/components/system/Kit";
+import type { ClosedOrder, FloorTable } from "@/lib/demo-floor";
+import { saveStopList } from "@/lib/stoplist";
+import { postNews } from "@/lib/news";
+import { promosStore, logAction } from "@/lib/demo-settings";
+import { STOCK, stockStore, purchasesStore, daysLeft, suggestQty } from "@/lib/demo-stock";
+import { invitesStore } from "@/lib/demo-hr";
+import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
+
+type Tr = (en: string, v?: Record<string, string | number>) => string;
+
+/** Everyone on the team, for "@all" posts. */
+type Mate = { id: string; name: string; handle: string };
+
+/**
+ * Yan for the venue owner and admin (docs/13, hq tools). Finds and opens any
+ * section, person or action; reads sales, dishes and stock; advises; puts
+ * dishes on and off the stop-list, switches and drafts promos, drafts purchase
+ * orders, posts to the team and invites people. Money figures stay with the owner.
+ */
+export function hqAgent(d: {
+  tr: Tr;
+  owner: boolean;
+  items: MenuItem[];
+  dish: (n: MenuItem["name"]) => string;
+  money: (n: number) => string;
+  tables: FloorTable[];
+  history: ClosedOrder[];
+  stop: string[];
+  team: Mate[];
+  me: string;
+  find: FindItem[];
+}): YanAgent {
+  const { tr, items, dish, money, history } = d;
+  const who = `Yan · ${d.owner ? "owner" : "admin"}`;
+  const byId = (id: string) => items.find((i) => i.id === id);
+
+  /** Sold today per dish, from closed bills and what is on open tables. */
+  const sold = () => {
+    const n: Record<string, number> = {};
+    for (const o of history) for (const l of o.lines) n[l.itemId] = (n[l.itemId] ?? 0) + l.qty;
+    for (const t of d.tables) for (const l of t.lines) n[l.itemId] = (n[l.itemId] ?? 0) + l.qty;
+    return n;
+  };
+  /** A dish named in the query: the longest stem match wins. */
+  const dishIn = (q: string) => {
+    const ws = stems(q).filter((w) => !/^(стоп|stop|убер|сним|верн|постав|добав|remov|back|put|take|dừng|món)/.test(w));
+    let best: { it: MenuItem; s: number } | null = null;
+    for (const it of items) {
+      const hay = low(Object.values(it.name).join(" "));
+      const s = ws.reduce((n, w) => n + (hay.includes(w) ? w.length : 0), 0);
+      if (s > (best?.s ?? 0)) best = { it, s };
+    }
+    return best && best.s >= 3 ? best.it : null;
+  };
+  const low3 = () =>
+    STOCK.map((it) => ({ it, qty: stockStore.get()[it.id] ?? 0 }))
+      .map((x) => ({ ...x, days: daysLeft(x.qty, x.it.perDay) }))
+      .filter((x) => x.qty <= x.it.min || x.days < 2)
+      .sort((a, b) => a.days - b.days);
+
+  const help: AgentReply = {
+    text: [
+      tr("I am Yan, an agent inside the console. I act with your rights and every change goes to the journal."),
+      tr("• Find and open: any section, person or action (“open stock”, “show Linh”)."),
+      tr("• Analyse: today's sales, best and slow dishes, stock that runs out."),
+      tr("• Advise: what to promote, what to order, what to put on the stop-list."),
+      tr("• Change, after you confirm: stop-list, promos, purchase orders."),
+      tr("• With two confirmations: posts to the team, invites."),
+    ].join("\n"),
+    next: [tr("How is today going?"), tr("What runs out?"), tr("What to promote?")],
+  };
+
+  const answer = (q: string): AgentReply | null => {
+    const s = low(q);
+
+    if (/what can you|умееш|что ты можешь|help|помощ|bạn làm được|giúp/.test(s)) return help;
+
+    // Stop-list: put on, take off, or show.
+    if (/стоп|stop|hết món|dừng/.test(s)) {
+      const it = dishIn(q);
+      const off = /убер|сним|верн|remove|take off|back|bỏ|mở lại/.test(s);
+      if (it) {
+        const on = d.stop.includes(it.id);
+        if (off || on)
+          return on
+            ? { text: tr("{dish} is on the stop-list now. Take it off so guests and waiters see it again?", { dish: dish(it.name) }), acts: [{ cmd: `stop-off:${it.id}`, label: tr("Take {dish} off the stop-list", { dish: dish(it.name) }), sub: tr("Guests and waiters see it at once"), risk: "change" }] }
+            : { text: tr("{dish} is not on the stop-list.", { dish: dish(it.name) }) };
+        return { text: tr("I will hide {dish} from the guest menu and the waiters' picker until you take it off.", { dish: dish(it.name) }), acts: [{ cmd: `stop-on:${it.id}`, label: tr("Put {dish} on the stop-list", { dish: dish(it.name) }), sub: tr("Hidden from guests and waiters at once"), risk: "change" }] };
+      }
+      const now = d.stop.map(byId).filter(Boolean) as MenuItem[];
+      return {
+        text: now.length ? tr("On the stop-list now: {list}.", { list: now.map((i) => dish(i.name)).join(", ") }) : tr("The stop-list is empty. Name a dish and I will put it there."),
+        acts: [{ cmd: "go:menu", label: tr("Open the menu"), risk: "read" }],
+        next: [tr("What runs out?")],
+      };
+    }
+
+    // "Open …" with a findable target wins over analysis.
+    const opened = OPEN_RE.test(s) ? bestFind(q, d.find) : null;
+    if (opened)
+      return { text: tr("Found it: {x}.", { x: opened.label }), acts: [{ cmd: `find:${opened.id}`, label: tr("Open {x}", { x: opened.label }), sub: opened.sub ?? opened.group, risk: "read" }] };
+
+    // Stock: what runs out, with a purchase order draft.
+    if (/stock|склад|законч|заканч|кончает|закуп|run(s)? out|order more|kho|hết hàng|nhập hàng/.test(s)) {
+      const l = low3();
+      if (!l.length) return { text: tr("Stock is fine: everything lasts at least two more days."), acts: [{ cmd: "go:stock", label: tr("Open stock"), risk: "read" }] };
+      return {
+        text: tr("{n} item runs low. I can draft a purchase order for five days ahead; you check it and send it.|{n} items run low. I can draft a purchase order for five days ahead; you check it and send it.", { n: l.length }),
+        facts: l.slice(0, 4).map((x) => ({ label: tr(x.it.name), value: x.days < 1 ? tr("ends today") : tr("{n} day left|{n} days left", { n: Math.floor(x.days) }), tone: x.days < 1 ? "bad" : "warn" })),
+        acts: [
+          { cmd: "po", label: tr("Draft a purchase order"), sub: l.slice(0, 3).map((x) => `${tr(x.it.name)} ${suggestQty(x.it, x.qty)} ${x.it.unit}`).join(" · "), risk: "change" },
+          { cmd: "go:stock", label: tr("Open stock"), risk: "read" },
+        ],
+      };
+    }
+
+    // Promote: slow dishes and a promo draft.
+    if (/promot|продвин|акци|promo|скидк|khuyến mãi|quảng bá|đẩy/.test(s)) {
+      const toggle = promosStore.get().find((p) => s.includes(low(p.name)) || stems(p.name).some((w) => s.includes(w)));
+      if (toggle && /вкл|выкл|включ|выключ|turn|switch|on\b|off\b|bật|tắt/.test(s)) {
+        const on = /выкл|off\b|tắt|stop/.test(s) ? false : !/вкл|включ|turn on|bật/.test(s) ? !toggle.on : true;
+        return { text: on ? tr("“{p}” starts working right away, by its schedule.", { p: tr(toggle.name) }) : tr("“{p}” stops until you switch it back on.", { p: tr(toggle.name) }), acts: [{ cmd: `promo:${toggle.id}:${on ? 1 : 0}`, label: on ? tr("Switch on “{p}”", { p: tr(toggle.name) }) : tr("Switch off “{p}”", { p: tr(toggle.name) }), risk: "change" }] };
+      }
+      const n = sold();
+      const slow = items.filter((i) => !d.stop.includes(i.id) && i.price > 0).sort((a, b) => (n[a.id] ?? 0) - (n[b.id] ?? 0)).slice(0, 2);
+      const pick = slow[0];
+      return {
+        text:
+          tr("Today these sell least: {list}.", { list: slow.map((i) => `${dish(i.name)} (${n[i.id] ?? 0})`).join(", ") }) +
+          " " +
+          (pick ? tr("My advice: a quiet-hours offer, −15% on {dish} from 15:00 to 17:00, and ask the waiters to offer it with drinks.", { dish: dish(pick.name) }) : ""),
+        facts: promosStore.get().map((p) => ({ label: tr(p.name), value: p.on ? tr("Switched on") : tr("Switched off"), tone: p.on ? "good" : undefined })),
+        acts: pick ? [{ cmd: `promo-new:${pick.id}`, label: tr("Create the offer for {dish}", { dish: dish(pick.name) }), sub: tr("−15% · 15:00–17:00 · every day · starts switched off"), risk: "change" }] : [],
+        next: [tr("Write to the team")],
+      };
+    }
+
+    // Post to the team: a mailing, so two confirmations.
+    if (/напиши команд|сообщи команд|объяв|write to the team|tell the team|post to|announce|nhắn cả|thông báo/.test(s)) {
+      const text = tail(q, /(напиши команде|сообщи команде|объявление|write to the team|tell the team|announce|thông báo)/i);
+      if (!text) return { text: tr("What should I write? For example: “write to the team: briefing at 17:00 by the bar”.") };
+      return { text: tr("I will post this to everyone on the team, from you:"), facts: [{ label: "@all", value: text }], acts: [{ cmd: `post:${encodeURIComponent(text)}`, label: tr("Post to the whole team"), sub: tr("{n} people get a notification", { n: d.team.length - 1 }), risk: "critical" }] };
+    }
+
+    // Invite: access, so two confirmations.
+    if (/пригласи|invite|mời/.test(s)) {
+      const phone = q.match(/\+?\d[\d\s-]{7,}/)?.[0]?.trim() ?? "";
+      const role = /повар|cook|đầu bếp/.test(s) ? "cook" : /бармен|bar/.test(s) ? "bartender" : "waiter";
+      const name = q.replace(/\+?\d[\d\s-]{7,}/, "").replace(/пригласи|invite|mời|официант\p{L}*|повар\p{L}*|бармен\p{L}*|waiter|cook|bartender|phục vụ|đầu bếp|pha chế/giu, "").replace(/[,:]/g, " ").trim().split(/\s+/)[0] ?? "";
+      if (!name) return { text: tr("Who should I invite? For example: “invite waiter Anna +84 905 000 111”."), acts: [{ cmd: "go:team", label: tr("Open the team"), risk: "read" }] };
+      return { text: tr("I will send an invite. The person signs in with the code and lands in the team with this role."), facts: [{ label: tr("Name"), value: name }, { label: tr("Role"), value: tr(role) }, { label: tr("Phone"), value: phone || "—" }], acts: [{ cmd: `invite:${encodeURIComponent(name)}:${role}:${encodeURIComponent(phone)}`, label: tr("Send the invite"), sub: tr("Gives access to the venue"), risk: "critical" }] };
+    }
+
+    // Analysis: today, sales, best dishes, a report.
+    if (/today|сегодня|выручк|продаж|sales|итог|отч[её]т|report|doanh thu|hôm nay|báo cáo|лучш|best|top|хит/.test(s)) {
+      const n = sold();
+      const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => (byId(id) ? `${dish(byId(id)!.name)} ×${k}` : "")).filter(Boolean);
+      const taken = history.reduce((x, o) => x + o.subtotal, 0);
+      const guests = history.reduce((x, o) => x + o.guests, 0);
+      const busy = d.tables.filter((t) => t.status !== "free" && t.status !== "reserved").length;
+      const facts = [
+        ...(d.owner ? [{ label: tr("Taken"), value: money(taken), tone: "good" as const }, { label: tr("Average bill"), value: history.length ? money(Math.round(taken / history.length)) : "—" }] : []),
+        { label: tr("Closed bills"), value: String(history.length) },
+        { label: tr("Guests"), value: String(guests) },
+        { label: tr("Open tables"), value: String(busy) },
+        { label: tr("Waiting for the bill"), value: String(d.tables.filter((t) => t.status === "bill").length), tone: "warn" as const },
+      ];
+      const l = low3();
+      return {
+        text: [
+          tr("Here is today so far."),
+          top.length ? tr("Best sellers: {list}.", { list: top.join(", ") }) : "",
+          l.length ? tr("Watch the stock: {list} runs low.", { list: l.slice(0, 2).map((x) => tr(x.it.name)).join(", ") }) : "",
+          d.owner ? "" : tr("Money figures are in the owner's reports."),
+        ].filter(Boolean).join("\n"),
+        facts,
+        acts: d.owner ? [{ cmd: "go:reports", label: tr("Open reports"), risk: "read" }] : [{ cmd: "go:orders", label: tr("Open orders and bills"), risk: "read" }],
+        next: [tr("What to promote?"), tr("What runs out?")],
+      };
+    }
+
+    // Find and open anything findable.
+    const hit = bestFind(q, d.find);
+    if (hit && (OPEN_RE.test(s) || stems(q).length <= 3))
+      return { text: tr("Found it: {x}.", { x: hit.label }), acts: [{ cmd: `find:${hit.id}`, label: tr("Open {x}", { x: hit.label }), sub: hit.sub ?? hit.group, risk: "read" }] };
+    return null;
+  };
+
+  const run = (cmd: string): RunResult | null => {
+    const r = exec(cmd);
+    const u = r?.undo;
+    if (r && u) r.undo = () => (u(), logAction("settings", "Undone: {c} · via Yan", false, who, { c: cmd.split(":")[0]! }));
+    return r;
+  };
+  const exec = (cmd: string): RunResult | null => {
+    const [k, a = "", b = "", c = ""] = cmd.split(":");
+    if (k === "find" || k === "go") {
+      const id = cmd.slice(k.length + 1);
+      const it = d.find.find((x) => x.id === id);
+      if (!it) return null;
+      it.onPick();
+      return { done: tr("Opened"), close: true };
+    }
+    if (k === "stop-on" || k === "stop-off") {
+      const it = byId(a);
+      if (!it) return null;
+      const before = d.stop;
+      saveStopList(k === "stop-on" ? [...before.filter((x) => x !== a), a] : before.filter((x) => x !== a));
+      logAction("menu", k === "stop-on" ? "{dish} on the stop-list · via Yan" : "{dish} off the stop-list · via Yan", false, who, { dish: dish(it.name) });
+      return { done: k === "stop-on" ? tr("{dish} is on the stop-list", { dish: dish(it.name) }) : tr("{dish} is back on the menu", { dish: dish(it.name) }), undo: () => saveStopList(before) };
+    }
+    if (k === "promo") {
+      const p = promosStore.get().find((x) => x.id === a);
+      if (!p) return null;
+      const undo = change(promosStore, (cur) => cur.map((x) => (x.id === a ? { ...x, on: b === "1" } : x)));
+      logAction("settings", b === "1" ? "Promo «{p}» switched on · via Yan" : "Promo «{p}» switched off · via Yan", false, who, { p: p.name });
+      return { done: b === "1" ? tr("“{p}” is on", { p: tr(p.name) }) : tr("“{p}” is off", { p: tr(p.name) }), undo };
+    }
+    if (k === "promo-new") {
+      const it = byId(a);
+      if (!it) return null;
+      const name = `${dish(it.name)} −15%`;
+      const undo = change(promosStore, (cur) => [{ id: `pr${Date.now().toString(36)}`, name, text: tr("−15% on {dish} in quiet hours", { dish: dish(it.name) }), days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "17:00", on: false }, ...cur]);
+      logAction("settings", "Promo «{p}» drafted · via Yan", false, who, { p: name });
+      return { done: tr("Offer drafted, switched off. Turn it on in Settings → Promos."), undo };
+    }
+    if (k === "po") {
+      const l = low3();
+      const lines = l.map((x) => ({ item: x.it.id, qty: suggestQty(x.it, x.qty) })).filter((x) => x.qty > 0);
+      if (!lines.length) return { done: tr("Nothing to order") };
+      const id = `PO-${String(143 + purchasesStore.get().length).padStart(4, "0")}`;
+      const sup = STOCK.find((x) => x.id === lines[0]!.item)!.supplier;
+      const undo = change(purchasesStore, (cur) => [{ id, supplier: sup, status: "draft" as const, at: tr("Today"), lines }, ...cur]);
+      logAction("stock", "Purchase order {id} drafted · via Yan", false, who, { id });
+      return { done: tr("Draft {id} is in Stock → Purchases", { id }), undo };
+    }
+    if (k === "post") {
+      const text = decodeURIComponent(a);
+      const before = localStorage.getItem("yanyin:news");
+      postNews({ by: d.me, text: `@all ${text}`, at: new Date().toTimeString().slice(0, 5), to: d.team.filter((p) => p.id !== d.me).map((p) => p.id), read: [] });
+      logAction("team", "Post to the whole team · via Yan", false, who);
+      return {
+        done: tr("Posted to the team"),
+        undo: () => {
+          try {
+            if (before === null) localStorage.removeItem("yanyin:news");
+            else localStorage.setItem("yanyin:news", before);
+            window.dispatchEvent(new Event("yanyin:news"));
+          } catch {
+            /* stays posted */
+          }
+        },
+      };
+    }
+    if (k === "invite") {
+      const name = decodeURIComponent(a);
+      const undo = change(invitesStore, (cur) => [{ id: `i${Date.now().toString(36)}`, name, phone: decodeURIComponent(c), role: b, sent: tr("Today"), status: "sent" as const }, ...cur]);
+      logAction("team", "Invite sent to {name} ({role}) · via Yan", true, who, { name, role: b });
+      return { done: tr("Invite sent to {name}", { name }), undo };
+    }
+    return null;
+  };
+
+  return {
+    subtitle: tr("agent · acts with your rights"),
+    hello: tr("I can find, analyse, advise and change things in the venue. Changes wait for your confirmation."),
+    starters: [
+      { text: tr("How is today going?"), tone: "text-g-blue" },
+      { text: tr("What runs out?"), tone: "text-g-orange" },
+      { text: tr("What to promote?"), tone: "text-g-green" },
+      { text: tr("Put lagman on the stop-list"), tone: "text-g-red" },
+      { text: tr("Open stock"), tone: "text-g-teal" },
+      { text: tr("Write to the team: briefing at 17:00"), tone: "text-g-blue" },
+      { text: tr("What can you do?"), tone: "text-g-teal" },
+    ],
+    answer,
+    run,
+  };
+}

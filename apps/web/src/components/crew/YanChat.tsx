@@ -41,6 +41,7 @@ import { useLongPress, PeekCard } from "@/components/guest/motion";
 import { YanOrb } from "@/components/guest/YanSheet";
 import { PeekActions } from "@/components/system/PeekParts";
 import { useDish, usePrefs, type TrVars } from "./prefs";
+import type { AgentAction, AgentFact, RunResult, YanAgent } from "@/lib/yan-agent";
 
 type Tr = (en: string, v?: TrVars) => string;
 
@@ -52,10 +53,17 @@ type Msg = {
   tables?: number[];
   dishes?: string[];
   next?: string[];
+  /** Agent answers (ADR-026): figures, and actions that run platform commands. */
+  facts?: AgentFact[];
+  acts?: AgentAction[];
+  /** What became of each action: done, cancelled, undone. */
+  st?: Record<string, ActState>;
 };
+type ActState = "done" | "cancelled" | "undone";
 type Session = { id: string; title: string; at: number; msgs: Msg[] };
 
 const KEY = "yanyin:yan-sessions";
+const NONE: never[] = [];
 const HOUR = 3_600_000;
 let seq = 0;
 const uid = () => `m${Date.now().toString(36)}${++seq}`;
@@ -76,7 +84,7 @@ type Ctx = {
  * waiter's tables, bookings, menu and history (docs/02, yanyin.engine). Here
  * simple intent rules answer from the same live data, in the waiter's language.
  */
-function think(q: string, c: Ctx): Omit<Msg, "id" | "from"> {
+function think(q: string, c: Ctx): Omit<Msg, "id" | "from"> | null {
   const { tr, tables, bookings, items, money, dish } = c;
   const s = q.toLowerCase();
   const num = Number(s.match(/\d+/)?.[0] ?? NaN);
@@ -299,6 +307,10 @@ function think(q: string, c: Ctx): Omit<Msg, "id" | "from"> {
       next: [tr("How to say “the bill is coming”?")],
     };
   }
+  return null;
+}
+
+function greet({ tr }: Ctx): Omit<Msg, "id" | "from"> {
   return {
     text: tr(
       "I am Yan, your shift assistant. I know your tables, bookings, the menu and the bills. Ask me who waits for the bill, what to offer a table, what is in a dish, or how to say something to a guest.",
@@ -311,18 +323,18 @@ function think(q: string, c: Ctx): Omit<Msg, "id" | "from"> {
   };
 }
 
-const load = (): Session[] => {
+const load = (key: string): Session[] => {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     if (raw) return JSON.parse(raw);
   } catch {
     /* demo seeds below */
   }
   return [];
 };
-const save = (ss: Session[]) => {
+const save = (key: string, ss: Session[]) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(ss.slice(0, 30)));
+    localStorage.setItem(key, JSON.stringify(ss.slice(0, 30)));
   } catch {
     /* still works for this visit */
   }
@@ -335,25 +347,31 @@ const save = (ss: Session[]) => {
  * the composer, where the thumb is.
  */
 export function YanChat({
-  tables,
-  bookings,
-  items,
-  history,
+  tables = NONE,
+  bookings = NONE,
+  items = NONE,
+  history = NONE,
   money,
   name,
   initial,
-  onOpenTable,
+  onOpenTable = () => undefined,
   onClose,
+  agent,
+  chats = "crew",
 }: {
-  tables: FloorTable[];
-  bookings: Booking[];
-  items: MenuItem[];
-  history: ClosedOrder[];
+  tables?: FloorTable[];
+  bookings?: Booking[];
+  items?: MenuItem[];
+  history?: ClosedOrder[];
   money: (n: number) => string;
   name: string;
   initial?: string;
-  onOpenTable: (no: number) => void;
+  onOpenTable?: (no: number) => void;
   onClose: () => void;
+  /** The role's agent: tools that find, analyse, advise and change things (ADR-026). */
+  agent?: YanAgent;
+  /** Whose chats these are; each console keeps its own history. */
+  chats?: string;
 }) {
   const { tr } = usePrefs();
   const dish = useDish();
@@ -374,6 +392,9 @@ export function YanChat({
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
+  const key = chats === "crew" ? KEY : `${KEY}:${chats}`;
+  // Undo lives with this open chat only: after a reload the journal still has the change.
+  const [undos, setUndos] = useState<Record<string, () => void>>({});
 
   // Restore past chats once; seed two examples so the history is not empty in the demo.
   useEffect(() => {
@@ -412,14 +433,14 @@ export function YanChat({
         ],
       },
     ];
-    const saved = load();
+    const saved = load(key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read saved chats once on open
-    setSessions(saved.length ? saved : seed);
+    setSessions(saved.length ? saved : agent ? [] : seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seeds are built once, in the language of the moment
   }, []);
   useEffect(() => {
-    if (sessions.length) save(sessions);
-  }, [sessions]);
+    if (sessions.length) save(key, sessions);
+  }, [sessions, key]);
 
   const session = sessions.find((x) => x.id === cur) ?? null;
   const msgs = useMemo(() => session?.msgs ?? [], [session]);
@@ -460,7 +481,20 @@ export function YanChat({
     haptic("light");
     setText("");
     const mine: Msg = { id: uid(), from: "me", text: query };
-    const yan: Msg = { id: uid(), from: "yan", ...think(query, ctx) };
+    const yan: Msg = {
+      id: uid(),
+      from: "yan",
+      ...(agent?.answer(query) ??
+        (tables.length ? think(query, ctx) : null) ??
+        (agent
+          ? {
+              text: tr(
+                "I did not catch that yet. Ask me to find or open something, to analyse, to advise, or to change something; or tap a question below.",
+              ),
+              next: agent.starters.slice(0, 3).map((x) => x.text),
+            }
+          : greet(ctx))),
+    };
     let id = cur;
     if (!id || !session) {
       id = `s${Date.now().toString(36)}`;
@@ -496,6 +530,43 @@ export function YanChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once for the handed-over question
   }, [initial]);
 
+  /** Runs an action card's command; changes are journaled by the agent and can be undone here. */
+  const act = (msgId: string, a: AgentAction, how: "run" | "cancel" | "undo") => {
+    const mark = (st: ActState) =>
+      setSessions((ss) =>
+        ss.map((x) =>
+          x.id === cur
+            ? {
+                ...x,
+                msgs: x.msgs.map((m) =>
+                  m.id === msgId ? { ...m, st: { ...m.st, [a.cmd]: st } } : m,
+                ),
+              }
+            : x,
+        ),
+      );
+    const k = `${msgId}|${a.cmd}`;
+    if (how === "cancel") return haptic("tick"), mark("cancelled");
+    if (how === "undo") {
+      undos[k]?.();
+      haptic("success");
+      setUndos((u) => {
+        const n = { ...u };
+        delete n[k];
+        return n;
+      });
+      return mark("undone");
+    }
+    const r: RunResult | null = agent?.run(a.cmd) ?? null;
+    if (!r) return mark("cancelled");
+    haptic("success");
+    if (r.close) return onClose();
+    if (r.undo) setUndos((u) => ({ ...u, [k]: r.undo! }));
+    mark("done");
+    setDone((d) => ({ ...d, [k]: r.done }));
+  };
+  const [done, setDone] = useState<Record<string, string>>({});
+
   const newChat = () => {
     haptic("light");
     setCur(null);
@@ -505,7 +576,7 @@ export function YanChat({
 
   const first = name.split(" ")[0];
   // Hot questions: small pills in two rows, each scrolls sideways on its own.
-  const starters: { icon: LucideIcon; text: string; tone: string }[] = [
+  const crewStarters: { icon: LucideIcon; text: string; tone: string }[] = [
     {
       icon: ReceiptText,
       text: tr("Who waits for the bill?"),
@@ -531,6 +602,10 @@ export function YanChat({
       tone: "text-g-orange",
     },
   ];
+  const AGENT_ICONS = [TrendingUp, ShieldAlert, Sparkles, ListOrdered, ChevronRight, MessageCircle, FlaskConical];
+  const starters = agent
+    ? agent.starters.map((x, i) => ({ ...x, icon: AGENT_ICONS[i % AGENT_ICONS.length]! }))
+    : crewStarters;
 
   return createPortal(
     <div className="fixed inset-0 z-[80]" role="dialog" aria-label={tr("Yan")}>
@@ -612,7 +687,9 @@ export function YanChat({
               </button>
             </span>
             <span className="max-w-full truncate text-[12px] text-g-muted">
-              {session ? session.title : tr("shift assistant")}
+              {session
+                ? session.title
+                : (agent?.subtitle ?? tr("shift assistant"))}
             </span>
           </div>
           <button
@@ -651,12 +728,14 @@ export function YanChat({
                   {tr("Hi, {name}!", { name: first ?? "" })}
                 </h1>
                 <p className="mt-1.5 max-w-[300px] text-[15px] leading-snug text-g-muted">
-                  {tr(
-                    "I know your tables, bookings and the menu. Ask anything about the shift.",
-                  )}
+                  {agent?.hello ??
+                    tr(
+                      "I know your tables, bookings and the menu. Ask anything about the shift.",
+                    )}
                 </p>
               </div>
-              {/* Live translation is a tool of its own, so it leads as a card. */}
+              {/* Live translation is a tool of its own, so it leads as a card (venue staff only). */}
+              {tables.length > 0 && (
               <button
                 onClick={() => {
                   haptic("light");
@@ -677,6 +756,7 @@ export function YanChat({
                 </span>
                 <ChevronRight size={18} className="shrink-0 text-g-faint" />
               </button>
+              )}
               <p className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[0.06em] text-g-muted uppercase">
                 {tr("Quick questions")}
               </p>
@@ -719,6 +799,9 @@ export function YanChat({
                     shown={typing?.id === m.id ? typing.shown : undefined}
                     ctx={ctx}
                     onOpenTable={onOpenTable}
+                    done={done}
+                    undoable={undos}
+                    onAct={(a, how) => act(m.id, a, how)}
                   />
                 ),
               )}
@@ -878,11 +961,17 @@ function YanMessage({
   shown,
   ctx,
   onOpenTable,
+  done,
+  undoable,
+  onAct,
 }: {
   m: Msg;
   shown?: number;
   ctx: Ctx;
   onOpenTable: (no: number) => void;
+  done: Record<string, string>;
+  undoable: Record<string, () => void>;
+  onAct: (a: AgentAction, how: "run" | "cancel" | "undo") => void;
 }) {
   const { tr, tables, items, money, dish } = ctx;
   const streaming = shown !== undefined && shown < m.text.length;
@@ -954,7 +1043,151 @@ function YanMessage({
             })}
           </div>
         ) : null}
+        {!streaming && m.facts?.length ? (
+          <div className="animate-rise mt-3 grid grid-cols-2 gap-2">
+            {m.facts.map((f) => (
+              <div
+                key={f.label}
+                className={`min-w-0 rounded-[16px] px-3 py-2.5 ${f.value.length > 26 ? "col-span-2" : ""} ${f.tone === "good" ? "bg-g-tint-green" : f.tone === "warn" || f.tone === "bad" ? "bg-g-tint-orange" : "bg-g-fill"}`}
+              >
+                <span className="block truncate text-[12px] text-g-muted">
+                  {f.label}
+                </span>
+                <span className="mt-0.5 block text-[15px] leading-snug font-semibold tabular-nums">
+                  {f.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {!streaming && m.acts?.length ? (
+          <div className="animate-rise mt-3 grid gap-2">
+            {m.acts.map((a) => (
+              <ActCard
+                key={a.cmd}
+                a={a}
+                st={m.st?.[a.cmd]}
+                done={done[`${m.id}|${a.cmd}`]}
+                canUndo={!!undoable[`${m.id}|${a.cmd}`]}
+                onAct={(how) => onAct(a, how)}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * One action Yan proposes (ADR-026). Reads open on one tap. A change waits for
+ * "Confirm". Money, access and mailings need a second tap on the same button.
+ * Once done it says so, notes the journal, and offers undo while the chat is open.
+ */
+function ActCard({
+  a,
+  st,
+  done,
+  canUndo,
+  onAct,
+}: {
+  a: AgentAction;
+  st?: ActState;
+  done?: string;
+  canUndo: boolean;
+  onAct: (how: "run" | "cancel" | "undo") => void;
+}) {
+  const { tr } = usePrefs();
+  const [armed, setArmed] = useState(false);
+  if (a.risk === "read")
+    return (
+      <button
+        onClick={() => onAct("run")}
+        className="press flex items-center gap-3 rounded-[18px] bg-g-fill px-3.5 py-3 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">
+            {a.label}
+          </span>
+          {a.sub && (
+            <span className="block truncate text-[12.5px] text-g-muted">
+              {a.sub}
+            </span>
+          )}
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-g-faint" />
+      </button>
+    );
+  const critical = a.risk === "critical";
+  return (
+    <div
+      className={`rounded-[20px] p-3.5 ${st === "done" ? "bg-g-tint-green" : "bg-g-fill"}`}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={`grid size-9 shrink-0 place-items-center rounded-full ${st === "done" ? "bg-g-green text-white" : critical ? "bg-g-tint-orange text-g-orange" : "bg-g-tint-blue text-g-blue"}`}
+        >
+          {st === "done" ? (
+            <Check size={17} strokeWidth={2.6} />
+          ) : critical ? (
+            <ShieldAlert size={17} strokeWidth={2.2} />
+          ) : (
+            <Sparkles size={17} strokeWidth={2.2} />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] leading-snug font-semibold">
+            {a.label}
+          </span>
+          {a.sub && (
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-g-muted">
+              {a.sub}
+            </span>
+          )}
+          <span className="mt-1 block text-[12px] text-g-muted">
+            {st === "done"
+              ? `${done ?? tr("Done")} · ${tr("in the journal, via Yan")}`
+              : st === "cancelled"
+                ? tr("Cancelled")
+                : st === "undone"
+                  ? tr("Undone · in the journal")
+                  : critical
+                    ? tr("Money, access or a mailing: confirm twice")
+                    : tr("Waits for your confirmation")}
+          </span>
+        </span>
+      </div>
+      {!st && (
+        <div className="mt-3 flex gap-2">
+          <button
+            onClick={() => onAct("cancel")}
+            className="press h-10 flex-1 rounded-full bg-g-card text-[14px] font-semibold"
+          >
+            {tr("Cancel")}
+          </button>
+          <button
+            onClick={() => {
+              if (critical && !armed) {
+                haptic("light");
+                setArmed(true);
+                return;
+              }
+              onAct("run");
+            }}
+            className={`press h-10 flex-[1.4] rounded-full text-[14px] font-semibold ${armed ? "bg-g-orange text-white" : "blue-grad"}`}
+          >
+            {armed ? tr("Sure? Tap again") : tr("Confirm")}
+          </button>
+        </div>
+      )}
+      {st === "done" && canUndo && (
+        <button
+          onClick={() => onAct("undo")}
+          className="press mt-2 h-9 rounded-full bg-g-card px-4 text-[13.5px] font-semibold"
+        >
+          {tr("Undo")}
+        </button>
+      )}
     </div>
   );
 }

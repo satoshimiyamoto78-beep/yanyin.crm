@@ -89,6 +89,7 @@ import {
   OfflineBar,
   Sidebar,
   NavDock,
+  type FindItem,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { MenuAdmin } from "./MenuAdmin";
@@ -123,6 +124,7 @@ import { ChecklistPage } from "@/components/crew/Checklist";
 import { SectionTitle } from "@/components/crew/CrewBoard";
 import { compactMoney, ShiftMoney } from "@/components/crew/CrewApp";
 import { YanChat } from "@/components/crew/YanChat";
+import { hqAgent } from "./yan-hq";
 import { CrewPrefsProvider, useDish, useTr } from "@/components/crew/prefs";
 import { go } from "@/lib/surfaces";
 
@@ -791,6 +793,34 @@ function Console({ menu }: { menu: Menu }) {
           </div>
   );
 
+  // Everything the dock's Find and Yan's agent can reach: people and actions (sections come from navGroups).
+  const findItems: FindItem[] = [
+          ...team.map((p) => ({
+            id: `p:${p.id}`,
+            label: p.name,
+            sub: `@${p.handle} · ${roleLabel(p)}`,
+            icon: Users,
+            group: tr("People"),
+            keys: p.handle,
+            onPick: () => setPerson(p.id),
+          })),
+          ...(
+            [
+              ["Invite", UserPlus, "команда team новый", () => setInviting(true)],
+              ["Stop-list", UtensilsCrossed, "стоп меню menu stop", () => open("menu")],
+              ["Shifts", CalendarDays, "смена открыть open shift", () => open("shifts")],
+              ["News and tasks", Megaphone, "задача новость task @", () => open("news")],
+              ["Checklists", ClipboardCheck, "чек-лист checklist", () => open("checklists")],
+            ] as const
+          ).map(([t, icon, keys, run]) => ({
+            id: `a:${t}`,
+            label: tr(t),
+            icon,
+            group: tr("Actions"),
+            keys,
+            onPick: run,
+          })),
+  ];
   return (
     <main className="min-h-dvh overflow-x-hidden bg-white text-g-ink">
       <Island notice={notice} />
@@ -1044,33 +1074,7 @@ function Console({ menu }: { menu: Menu }) {
         onPick={(id) => (id === "overview" ? go("overview") : open(id as Section))}
         head={account}
         foot={footer}
-        items={[
-          ...team.map((p) => ({
-            id: `p:${p.id}`,
-            label: p.name,
-            sub: `@${p.handle} · ${roleLabel(p)}`,
-            icon: Users,
-            group: tr("People"),
-            keys: p.handle,
-            onPick: () => setPerson(p.id),
-          })),
-          ...(
-            [
-              ["Invite", UserPlus, "команда team новый", () => setInviting(true)],
-              ["Stop-list", UtensilsCrossed, "стоп меню menu stop", () => open("menu")],
-              ["Shifts", CalendarDays, "смена открыть open shift", () => open("shifts")],
-              ["News and tasks", Megaphone, "задача новость task @", () => open("news")],
-              ["Checklists", ClipboardCheck, "чек-лист checklist", () => open("checklists")],
-            ] as const
-          ).map(([t, icon, keys, run]) => ({
-            id: `a:${t}`,
-            label: tr(t),
-            icon,
-            group: tr("Actions"),
-            keys,
-            onPick: run,
-          })),
-        ]}
+        items={findItems}
         action={{
           icon: Plus,
           label: tr("Quick actions"),
@@ -1260,6 +1264,32 @@ function Console({ menu }: { menu: Menu }) {
       )}
       {yan && (
         <YanChat
+          chats="hq"
+          agent={hqAgent({
+            tr,
+            owner,
+            items,
+            dish,
+            money,
+            tables: floor.tables,
+            history: floor.history,
+            stop,
+            team,
+            me: me.id,
+            find: [
+              ...navGroups.flatMap((g) =>
+                g.items.map((x) => ({
+                  id: x.id,
+                  label: x.label,
+                  icon: x.icon,
+                  group: tr("Sections"),
+                  onPick: () =>
+                    x.id === "overview" ? go("overview") : open(x.id as Section),
+                })),
+              ),
+              ...findItems,
+            ],
+          })}
           tables={floor.tables}
           bookings={floor.bookings}
           items={items}
