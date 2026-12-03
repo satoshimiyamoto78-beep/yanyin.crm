@@ -56,6 +56,14 @@ something like `yanyin.app` (not decided yet, see `docs/04-decisions.md`).
 - `docs/05-pilot-vietnam.md`: first launch country (Vietnam, Da Nang), pilot venues Samarkand and Zabey, e-invoice and payments
 - Interactive architecture scheme: https://claude.ai/artifact/SG8DvbBNPCJQNdibfwJ7WQ
 - Interactive platform map (ADR-019): https://claude.ai/artifact/JHtzfu3FzYajVA31HJywU2
+- Demo artifacts. Main launcher with every surface: https://claude.ai/artifact/EiFhCV8J7y8c3XhtFhiJHJ.
+  One artifact per surface, so work on one surface republishes only that one. Each holds the
+  full demo build with that surface's page as `index.html`:
+  - hq: https://claude.ai/artifact/KyK4DwLTT9JjDE1seJXJah
+  - crew: https://claude.ai/artifact/6YVNEKPPCHUEdXYVUPVcTk
+  - kitchen: https://claude.ai/artifact/C6YZv1vmRxRcUWXLAUyeCA
+  - core: https://claude.ai/artifact/VjAGGSxrW5WSfuM56vZRY9
+  - guest menu (Samarkand): https://claude.ai/artifact/Md2PdrssKL4T2nDb8u4Uiy
 
 ## Where the project lives outside the repo
 
