@@ -51,6 +51,7 @@ import { EditableBlocks } from "@/components/system/EditableBlocks";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { AccountPage } from "@/components/crew/Settings";
 import { YanChat } from "@/components/crew/YanChat";
 import { coreAgent } from "./yan-core";
 import { CountriesView, HealthView, IncidentsView } from "./CoreMore";
@@ -108,6 +109,7 @@ function Core() {
   const [sec, setSec] = useState<Section>("overview");
   const [venue, setVenue] = useState<string | null>(null);
   const [roles, setRoles] = useState(false);
+  const [profileOpen, setAccount] = useState(false);
   const [yan, setYan] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
   useEffect(() => {
@@ -129,6 +131,7 @@ function Core() {
     haptic("light");
     startLoading(420); // every section opens with its data blurring into focus
     setRoles(false);
+    setAccount(false);
     setVenue(null);
     setYan(false);
     setSec(s);
@@ -205,7 +208,7 @@ function Core() {
   const account = (
           <button
             type="button"
-            onClick={() => setRoles(true)}
+            onClick={() => (haptic("light"), setAccount(true))}
             className="press flex w-full items-center gap-3 rounded-full p-1.5 text-left"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-ink text-[16px] font-bold text-[var(--g-bg)]">
@@ -405,6 +408,23 @@ function Core() {
           v={VENUES.find((x) => x.id === venue)!}
           onClose={() => setVenue(null)}
           say={say}
+        />
+      )}
+      {profileOpen && (
+        <AccountPage
+          pic={<span className="grid size-full place-items-center bg-g-ink text-[40px] font-bold text-[var(--g-bg)]">y</span>}
+          name="yanyin.core"
+          role={tr("Platform owner")}
+          app="core"
+          extra={[
+            { icon: Users, label: tr("Team and access"), onClick: () => go("team") },
+            { icon: ShieldCheck, label: tr("Data and privacy"), onClick: () => go("data") },
+          ]}
+          dark={scheme.dark}
+          onTheme={scheme.toggle}
+          onRoles={() => setRoles(true)}
+          onNotify={(t) => say(t)}
+          onClose={() => setAccount(false)}
         />
       )}
       {roles && <RoleSwitch current="core" onClose={() => setRoles(false)} />}

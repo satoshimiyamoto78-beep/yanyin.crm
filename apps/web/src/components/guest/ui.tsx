@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, type ReactNode, type SVGProps, useLayoutEffect } from "react";
 import { haptic } from "@/lib/haptics";
 import { useScrollLock } from "@/lib/scroll-lock";
@@ -622,8 +623,10 @@ export function Sheet({
     };
   }, [open]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Rendered into <body>: a page always sits above the screen that opened it, whatever
+  // stacking context (transform, z-index, animation) the opener lives in.
+  return createPortal(
     // Phone and tablet: a full-screen page. Computer (lg and up): the same page as a window
     // over the section, the section dimmed behind it; a click outside closes it.
     <div
@@ -644,6 +647,7 @@ export function Sheet({
         <div data-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="sheet-foot border-t border-g-line bg-white px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -599,14 +599,12 @@ export function NavDock({
   const card =
     mode === "menu" ? (
       <>
-        {head && <div className="px-2 pt-1 pb-2">{head}</div>}
         {groups.map((g, gi) => (
-          <div key={gi} className={gi || head ? "mt-1 border-t border-g-line pt-1" : ""}>
+          <div key={gi} className={gi ? "mt-1 border-t border-g-line pt-1" : ""}>
             {g.title && <p className="px-3 pt-2.5 pb-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{g.title}</p>}
             {g.items.map((it) => row(it.id, it.icon, it.label, it.id === active, () => pick(() => onPick(it.id)), undefined, it.badge))}
           </div>
         ))}
-        {foot && <div className="mt-1 border-t border-g-line px-2 pt-3 pb-1">{foot}</div>}
       </>
     ) : needle ? (
       hitGroups.length ? (
@@ -641,7 +639,10 @@ export function NavDock({
         <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={label}>
           <button type="button" aria-label={label} onClick={close} className="animate-fade absolute inset-0 bg-black/25 backdrop-blur-[2px]" />
           <div key={mode} className="absolute inset-x-3 bottom-[calc(max(10px,env(safe-area-inset-bottom))+66px)] flex max-h-[calc(100dvh-130px)] origin-bottom animate-[more-in_0.32s_cubic-bezier(0.22,1,0.36,1)] flex-col overflow-hidden rounded-[28px] bg-g-bg shadow-[0_24px_60px_-20px_rgba(11,11,15,0.45)] ring-1 ring-black/5">
-            <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain p-2">{card}</nav>
+            {/* The menu's account (top) and theme/Yan row (bottom) stay put; only the sections scroll. */}
+            {mode === "menu" && head && <div className="shrink-0 border-b border-g-line px-4 pt-3 pb-2">{head}</div>}
+            <nav className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">{card}</nav>
+            {mode === "menu" && foot && <div className="shrink-0 border-t border-g-line px-4 pt-3 pb-3">{foot}</div>}
           </div>
         </div>
       )}

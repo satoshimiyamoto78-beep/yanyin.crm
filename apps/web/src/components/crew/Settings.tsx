@@ -232,7 +232,7 @@ export function ProfilePage({
             <ChevronRight size={18} className="text-g-faint" />
           </Row>
           <Row icon={Info} label={tr("App version")}>
-            <span className="text-[15px] text-g-muted">yanyin crew 0.8 · demo</span>
+            <span className="text-[15px] text-g-muted">yanyin crew 0.9</span>
           </Row>
         </Group>
 
@@ -548,6 +548,108 @@ export function PersonalInfoPage({ me, onSave, onClose }: { me: Me; onSave: (m: 
         </div>
         <p className="mt-4 text-[13px] text-g-muted">{tr("Your role and venue are set by the manager.")}</p>
       </div>
+    </Sheet>
+  );
+}
+
+/**
+ * "My profile" for the consoles (hq owner/admin, core founder), opened from the avatar:
+ * the same page shape as the waiter's profile without the shift and game blocks.
+ * `extra` holds the console's own rows (venue settings, platform settings).
+ */
+export function AccountPage({
+  pic,
+  name,
+  handle,
+  role,
+  app,
+  extra,
+  dark,
+  onTheme,
+  onRoles,
+  onNotify,
+  onClose,
+}: {
+  pic: ReactNode;
+  name: string;
+  handle?: string;
+  role: string;
+  /** App name for the version row: "hq", "core". */
+  app: string;
+  extra?: { icon: LucideIcon; label: string; hint?: string; onClick: () => void }[];
+  dark: boolean;
+  onTheme: () => void;
+  onRoles?: () => void;
+  onNotify: (title: string, text?: string) => void;
+  onClose: () => void;
+}) {
+  const { prefs, set, tr } = usePrefs();
+  const [sub, setSub] = useState<Sub>(null);
+  return (
+    <Sheet open onClose={onClose} label={tr("Profile")}>
+      <div className="px-5 pb-6">
+        <div className="flex flex-col items-center pt-2 text-center">
+          <span className="blue-grad relative grid size-[104px] place-items-center overflow-hidden rounded-full text-[40px] font-bold">{pic}</span>
+          <p className="mt-4 text-[24px] leading-tight font-bold tracking-[-0.02em]">{name}</p>
+          {handle && <span className="mt-1 rounded-full bg-g-tint-blue px-3 py-1 text-[15px] font-semibold text-g-blue">@{handle}</span>}
+          <p className="mt-1 text-[15px] text-g-muted">{role}</p>
+        </div>
+
+        {!!extra?.length && (
+          <Group title={tr("Work")}>
+            {extra.map((r) => (
+              <Row key={r.label} icon={r.icon} label={r.label} hint={r.hint} onClick={() => (haptic("light"), r.onClick())}>
+                <ChevronRight size={18} className="text-g-faint" />
+              </Row>
+            ))}
+          </Group>
+        )}
+
+        <Group title={tr("Account")}>
+          <Row icon={Languages} label={tr("Language")} onClick={() => setSub("language")}>
+            <span className="flex items-center gap-1 text-[15px] text-g-muted">
+              {CREW_LANGS[prefs.lang]} <ChevronRight size={18} className="text-g-faint" />
+            </span>
+          </Row>
+        </Group>
+
+        <Group title={tr("Appearance")}>
+          <Row icon={Moon} label={tr("Dark theme")}>
+            <Switch on={dark} onChange={onTheme} label={tr("Dark theme")} />
+          </Row>
+          <Row icon={Type} label={tr("Text size")}>
+            <Segmented value={prefs.text} options={["default", "large"]} render={(v) => (v === "default" ? tr("Default") : tr("Large"))} onChange={(v) => set({ text: v })} />
+          </Row>
+        </Group>
+
+        <Group title={tr("Security")}>
+          <Row icon={Lock} label={tr("PIN on open")}>
+            <Switch on={prefs.pin} onChange={() => set({ pin: !prefs.pin })} label={tr("PIN on open")} />
+          </Row>
+          <Row icon={ScanFace} label="Face ID">
+            <Switch on={prefs.faceId} onChange={() => set({ faceId: !prefs.faceId })} label="Face ID" />
+          </Row>
+        </Group>
+
+        <Group title={tr("About")}>
+          <Row icon={LifeBuoy} label={tr("Help and support")} onClick={() => onNotify(tr("Support"), tr("Write to us in Zalo or Telegram"))}>
+            <ChevronRight size={18} className="text-g-faint" />
+          </Row>
+          <Row icon={Info} label={tr("App version")}>
+            <span className="text-[15px] text-g-muted">yanyin {app} 0.9</span>
+          </Row>
+        </Group>
+
+        {onRoles && (
+          <button onClick={onRoles} className="press mt-8 h-14 w-full rounded-full bg-g-fill text-[16px] font-semibold">
+            {tr("Switch role")}
+          </button>
+        )}
+        <a href={go("login")} className="press mt-3 flex h-14 w-full items-center justify-center rounded-full bg-g-fill text-[16px] font-semibold text-[#e5484d]">
+          {tr("Sign out")}
+        </a>
+      </div>
+      {sub === "language" && <LanguagePage onClose={() => setSub(null)} />}
     </Sheet>
   );
 }

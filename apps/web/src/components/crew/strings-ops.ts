@@ -1,5 +1,7 @@
 /* Interface text for the screens added on the way to launch (login, onboarding, admin, platform), in Russian and Vietnamese, keyed by the English source. */
 export const RU_OPS: Record<string, string> = {
+  "Venue settings": "Настройки заведения",
+  "Work": "Работа",
   "Close the shift": "Закрыть смену",
   "Shift opened · the team sees it": "Смена открыта · команда это видит",
   "Open the shift": "Открыть смену",
@@ -2432,7 +2434,7 @@ export const RU_OPS: Record<string, string> = {
   "Profile and settings": "Профиль и настройки",
   "Search orders, dishes, guests": "Поиск: заказы, блюда, гости",
   "Table {n} · the waiter is told": "Стол {n} · официант уже знает",
-  "The admin gives roles in the team; each role adds its sections. In the demo, tap to try.": "Роли выдаёт админ в команде; каждая роль добавляет свои разделы. В демо можно нажать и попробовать.",
+  "Roles are given by the admin in Team.": "Роли выдаёт администратор в разделе «Команда».",
   "The queue is empty": "Очередь пуста",
   "The table asked for the bill: finish their dishes first": "Стол попросил счёт: доделайте их блюда первыми",
   "Waiter called to the pass": "Официант вызван на раздачу",
@@ -2495,6 +2497,8 @@ export const RU_OPS: Record<string, string> = {
   "@linh label and date the prepped herbs before the rush": "@linh подпишите и датируйте заготовленную зелень до пика",
 };
 export const VI_OPS: Record<string, string> = {
+  "Venue settings": "Cài đặt quán",
+  "Work": "Công việc",
   "You are invited to {venue}": "Bạn được mời vào {venue}",
   "Your phone or email": "Số điện thoại hoặc email",
   "Enter the code": "Nhập mã",
@@ -4530,7 +4534,7 @@ export const VI_OPS: Record<string, string> = {
   "Profile and settings": "Hồ sơ và cài đặt",
   "Search orders, dishes, guests": "Tìm đơn, món, khách",
   "Table {n} · the waiter is told": "Bàn {n} · đã báo phục vụ",
-  "The admin gives roles in the team; each role adds its sections. In the demo, tap to try.": "Quản lý giao vai trò trong đội; mỗi vai trò thêm các mục riêng. Trong bản demo, chạm để thử.",
+  "Roles are given by the admin in Team.": "Quản lý giao vai trò trong mục Đội.",
   "The queue is empty": "Hàng chờ trống",
   "The table asked for the bill: finish their dishes first": "Bàn đã gọi thanh toán: làm món của họ trước",
   "Waiter called to the pass": "Đã gọi phục vụ ra quầy",

@@ -92,6 +92,7 @@ import {
   type FindItem,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { AccountPage } from "@/components/crew/Settings";
 import { MenuAdmin } from "./MenuAdmin";
 import { FloorAdmin, OrdersAdmin } from "./OpsAdmin";
 import { ReportsAdmin } from "./ReportsAdmin";
@@ -182,6 +183,7 @@ function Console({ menu }: { menu: Menu }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [sub, setSub] = useState<Section | null>(null);
   const [roles, setRoles] = useState(false);
+  const [profileOpen, setAccount] = useState(false);
   // Owner or admin: the same console, the owner also sees money (hq.html?as=owner).
   const owner = useSyncExternalStore(
     noop,
@@ -260,6 +262,7 @@ function Console({ menu }: { menu: Menu }) {
     startLoading(420); // every section opens with its data blurring into focus
     setSub(null);
     setRoles(false);
+    setAccount(false);
     setQuick(false);
     setInviting(false);
     setPerson(null);
@@ -762,7 +765,7 @@ function Console({ menu }: { menu: Menu }) {
   const account = (
           <button
             type="button"
-            onClick={() => setRoles(true)}
+            onClick={() => (haptic("light"), setAccount(true))}
             className="press flex w-full items-center gap-3 rounded-full p-1.5 text-left"
           >
             <span className="blue-grad relative grid size-10 shrink-0 place-items-center rounded-full text-[16px] font-bold">
@@ -843,7 +846,7 @@ function Console({ menu }: { menu: Menu }) {
                 <div className="flex items-center gap-2 px-5">
                   <button
                     aria-label={tr("Profile")}
-                    onClick={() => setRoles(true)}
+                    onClick={() => (haptic("light"), setAccount(true))}
                     className="press relative grid size-10 shrink-0 place-items-center rounded-full bg-[#fff] text-[16px] font-bold text-[#0b0b0f]"
                   >
                     <PersonPic p={me} />
@@ -1138,6 +1141,24 @@ function Console({ menu }: { menu: Menu }) {
         >
           {sectionPage(sub, false)}
         </Sheet>
+      )}
+      {profileOpen && (
+        <AccountPage
+          pic={<PersonPic p={me} />}
+          name={me.name}
+          handle={me.handle}
+          role={`${tr(owner ? "Owner" : "Admin")} · ${floor.venue.name}`}
+          app="hq"
+          extra={[
+            { icon: Settings2, label: tr("Venue settings"), onClick: () => (setAccount(false), open("settings")) },
+            { icon: Users, label: tr("Team"), onClick: () => (setAccount(false), open("team")) },
+          ]}
+          dark={scheme.dark}
+          onTheme={scheme.toggle}
+          onRoles={() => setRoles(true)}
+          onNotify={(t) => say(t)}
+          onClose={() => setAccount(false)}
+        />
       )}
       {roles && (
         <RoleSwitch

@@ -54,7 +54,7 @@ import { useStopList } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
-import { crewRolesStore, CREW_ROLES, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, seesMoney, stationRoles, type CrewRole } from "@/lib/crew-roles";
+import { crewRolesStore, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, seesMoney, stationRoles } from "@/lib/crew-roles";
 import { PACK_ART, PACK_QUEUE, StationQueue, StopListView, type Pack } from "./StationQueue";
 import { haptic } from "@/lib/haptics";
 import { ScrollLock } from "@/lib/scroll-lock";
@@ -506,15 +506,6 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     const t = setTimeout(() => stationPing.current(), 7000);
     return () => clearTimeout(t);
   }, []);
-  const toggleRole = (r: CrewRole) => {
-    haptic("tick");
-    const next = roles.includes(r) ? roles.filter((x) => x !== r) : [...roles, r];
-    if (!next.length) return;
-    crewRolesStore.set(CREW_ROLES.filter((x) => next.includes(x)));
-    const st = stationRoles(next);
-    if (st.length && !st.some((x) => ROLE_PACKS[x].station === pack)) setPack(ROLE_PACKS[st[0]!].station as Pack);
-    if (!sectionsOf(next).has(tab)) go("me");
-  };
   // Find: sections (from the menu), then tables, people and actions.
   const findItems: FindItem[] = [
     ...(shows.has("tables") ? tables.map((x) => ({ id: `t${x.no}`, label: tr("Table {n}", { n: x.no }), sub: tr(x.status === "free" ? "free" : x.status === "bill" ? "wants the bill" : x.status === "reserved" ? "reserved" : "busy"), icon: Armchair, group: tr("Tables"), keys: `table стол bàn ${x.no}`, onPick: () => setOpen(x.no) })) : []),
@@ -702,7 +693,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
         onPick={pickNav}
         items={findItems}
         head={
-          <div className="flex items-center gap-3 px-1 pt-1">
+          <button type="button" onClick={() => (haptic("light"), setProfile("profile"))} className="press flex w-full items-center gap-3 rounded-full px-1 pt-1 text-left">
             {/* eslint-disable-next-line @next/next/no-img-element -- a small local avatar */}
             <img src={me.photo} alt="" className="size-11 shrink-0 rounded-full object-cover" />
             <span className="min-w-0 flex-1">
@@ -711,29 +702,20 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               </span>
               <span className="block truncate text-[12.5px] text-g-muted">{roleLine}</span>
             </span>
-          </div>
+            <ChevronRight size={18} className="shrink-0 text-g-faint" />
+          </button>
         }
         foot={
           <div>
             <p className="px-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{tr("My roles")}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {CREW_ROLES.map((r) => {
-                const on = roles.includes(r);
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleRole(r)}
-                    className={`press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold ${on ? "chip-blue" : "bg-g-fill text-g-muted"}`}
-                  >
-                    {on && <Check size={14} strokeWidth={3} />}
-                    {tr(ROLE_PACKS[r].name)}
-                  </button>
-                );
-              })}
+              {roles.map((r) => (
+                <span key={r} className="chip-blue flex h-8 items-center rounded-full px-3 text-[13px] font-semibold">
+                  {tr(ROLE_PACKS[r].name)}
+                </span>
+              ))}
             </div>
-            <p className="mt-2 px-1 text-[12px] leading-snug text-g-faint">{tr("The admin gives roles in the team; each role adds its sections. In the demo, tap to try.")}</p>
+            <p className="mt-2 px-1 text-[12px] leading-snug text-g-faint">{tr("Roles are given by the admin in Team.")}</p>
           </div>
         }
         action={shows.has("hall") ? { icon: ScanLine, label: tr("Scan table QR"), onClick: () => setScan(true) } : undefined}
