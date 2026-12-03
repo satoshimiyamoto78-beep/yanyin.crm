@@ -8,16 +8,20 @@ import {
   CircleDollarSign,
   Flag,
   Globe2,
+  Megaphone,
+  ShieldCheck,
+  SlidersHorizontal,
+  Tags,
+  Users,
   HeartPulse,
   LayoutDashboard,
   LifeBuoy,
-  LogIn,
   ScrollText,
   Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
-import { createStore } from "@/lib/store";
+import { VENUES, type Venue } from "@/lib/platform";
 import {
   CountMoney,
   Island,
@@ -26,21 +30,16 @@ import {
   ToTop,
   type IslandNotice,
 } from "@/components/guest/motion";
-import { Sheet } from "@/components/guest/ui";
 import { YanOrb } from "@/components/guest/YanSheet";
-import { ArtScene } from "@/components/system/Art";
 import { NorthSky } from "@/components/system/NorthSky";
 import { useScheme } from "@/components/system/scheme";
 import { ThemeToggle } from "@/components/system/ThemeToggle";
 import {
   DataTable,
   EmptyState,
-  Group,
   ListRow,
   OfflineBar,
-  Row,
   Sidebar,
-  Switch,
   TabCapsule,
   Toolbar,
 } from "@/components/system/Kit";
@@ -49,7 +48,18 @@ import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { CountriesView, HealthView, IncidentsView, MoreList } from "./CoreMore";
-import { go } from "@/lib/surfaces";
+import {
+  AnnounceView,
+  AuditView,
+  CommandStrip,
+  DataView,
+  FeaturesView,
+  PlansView,
+  SettingsView,
+  TeamView,
+  VenueControl,
+  YanView,
+} from "./Control";
 
 /*
  * yanyin.core: the founder's console (docs/09, wave 4), computer first. The
@@ -70,108 +80,12 @@ type Section =
   | "health"
   | "countries"
   | "incidents"
+  | "plans"
+  | "announce"
+  | "settings"
+  | "team"
+  | "data"
   | "more";
-type Venue = {
-  id: string;
-  name: string;
-  city: string;
-  country: string;
-  plan: "Free" | "Starter" | "Pro" | "Ultimate";
-  status: "live" | "trial" | "setup" | "paused";
-  mrr: number;
-  gmv: number;
-  ai: number;
-  active: string;
-  staff: number;
-};
-
-const VENUES: Venue[] = [
-  {
-    id: "samarkand",
-    name: "Samarkand",
-    city: "Da Nang",
-    country: "VN",
-    plan: "Pro",
-    status: "live",
-    mrr: 1_490_000,
-    gmv: 322_500_000,
-    ai: 410_000,
-    active: "now",
-    staff: 9,
-  },
-  {
-    id: "zabey",
-    name: "Zabey Community",
-    city: "Da Nang",
-    country: "VN",
-    plan: "Pro",
-    status: "live",
-    mrr: 1_490_000,
-    gmv: 211_800_000,
-    ai: 265_000,
-    active: "now",
-    staff: 7,
-  },
-  {
-    id: "pho-an",
-    name: "Phở An",
-    city: "Da Nang",
-    country: "VN",
-    plan: "Starter",
-    status: "trial",
-    mrr: 0,
-    gmv: 48_200_000,
-    ai: 52_000,
-    active: "12 min ago",
-    staff: 4,
-  },
-  {
-    id: "the-deck",
-    name: "The Deck",
-    city: "Hoi An",
-    country: "VN",
-    plan: "Ultimate",
-    status: "setup",
-    mrr: 0,
-    gmv: 0,
-    ai: 18_000,
-    active: "yesterday",
-    staff: 2,
-  },
-  {
-    id: "chaikhana",
-    name: "Chaikhana No.1",
-    city: "Tashkent",
-    country: "UZ",
-    plan: "Free",
-    status: "live",
-    mrr: 0,
-    gmv: 0,
-    ai: 4_000,
-    active: "3 days ago",
-    staff: 1,
-  },
-];
-const flagStore = createStore<Record<string, Record<string, boolean>>>(
-  "yanyin:flags",
-  {
-    roulette: { Free: false, Starter: true, Pro: true, Ultimate: true },
-    quests: { Free: false, Starter: false, Pro: true, Ultimate: true },
-    yanGuest: { Free: false, Starter: false, Pro: true, Ultimate: true },
-    yanManager: { Free: false, Starter: false, Pro: false, Ultimate: true },
-    einvoice: { Free: false, Starter: true, Pro: true, Ultimate: true },
-    multiVenue: { Free: false, Starter: false, Pro: false, Ultimate: true },
-  },
-);
-const FLAG_NAMES: Record<string, string> = {
-  roulette: "Food Roulette and Mystery dish",
-  quests: "Quests, XP and badges",
-  yanGuest: "Yan for guests",
-  yanManager: "Yan for the manager",
-  einvoice: "E-invoices",
-  multiVenue: "Several venues",
-};
-const PLANS = ["Free", "Starter", "Pro", "Ultimate"] as const;
 
 export function CoreApp() {
   return (
@@ -224,10 +138,15 @@ function Core() {
       }),
     ],
     billing: [tr("Subscriptions"), tr("Plans, trials, invoices")],
-    ai: [tr("Yan's usage"), tr("Requests, cost and limits per venue")],
-    flags: [tr("Features"), tr("What each plan includes")],
+    ai: [tr("Yan"), tr("Models, rules, budget and spend per venue")],
+    flags: [tr("Features"), tr("Rollout, plans and the off switch")],
+    plans: [tr("Plans and prices"), tr("Prices per country, limits, promo codes")],
+    announce: [tr("Announcements"), tr("A message at the top of every app")],
+    settings: [tr("Platform settings"), tr("Maintenance, sign-ups, trial, versions")],
+    team: [tr("Team and access"), tr("Who works on the platform and what they may do")],
+    data: [tr("Data and privacy"), tr("What is kept, how long, who sees it")],
     support: [tr("Support"), tr("Questions from venues")],
-    journal: [tr("Journal"), tr("Who did what on the platform")],
+    journal: [tr("Journal"), tr("Every change on the platform, nobody can edit it")],
     health: [tr("Venue health"), tr("Who is slipping away, before they cancel")],
     countries: [tr("Countries"), tr("What each country pack switches on")],
     incidents: [tr("Incidents"), tr("What is down, who is affected")],
@@ -236,14 +155,42 @@ function Core() {
   const nav = [
     { id: "overview", label: tr("Overview"), icon: LayoutDashboard },
     { id: "venues", label: tr("Venues"), icon: Building2 },
-    { id: "billing", label: tr("Subscriptions"), icon: CircleDollarSign },
-    { id: "ai", label: tr("Yan's usage"), icon: Sparkles },
-    { id: "flags", label: tr("Features"), icon: Flag },
+    { id: "ai", label: tr("Yan"), icon: Sparkles },
     { id: "support", label: tr("Support"), icon: LifeBuoy, badge: 2 },
-    { id: "health", label: tr("Venue health"), icon: HeartPulse },
-    { id: "countries", label: tr("Countries"), icon: Globe2 },
-    { id: "incidents", label: tr("Incidents"), icon: Activity },
-    { id: "journal", label: tr("Journal"), icon: ScrollText },
+  ];
+  const groups = [
+    { items: nav },
+    {
+      title: tr("Money"),
+      items: [
+        { id: "billing", label: tr("Subscriptions"), icon: CircleDollarSign },
+        { id: "plans", label: tr("Plans and prices"), icon: Tags },
+      ],
+    },
+    {
+      title: tr("Product"),
+      items: [
+        { id: "flags", label: tr("Features"), icon: Flag },
+        { id: "countries", label: tr("Countries"), icon: Globe2 },
+        { id: "announce", label: tr("Announcements"), icon: Megaphone },
+        { id: "settings", label: tr("Platform settings"), icon: SlidersHorizontal },
+      ],
+    },
+    {
+      title: tr("Reliability"),
+      items: [
+        { id: "health", label: tr("Venue health"), icon: HeartPulse },
+        { id: "incidents", label: tr("Incidents"), icon: Activity },
+      ],
+    },
+    {
+      title: tr("Control"),
+      items: [
+        { id: "journal", label: tr("Journal"), icon: ScrollText },
+        { id: "team", label: tr("Team and access"), icon: Users },
+        { id: "data", label: tr("Data and privacy"), icon: ShieldCheck },
+      ],
+    },
   ];
 
   return (
@@ -255,7 +202,7 @@ function Core() {
       <Sidebar
         active={sec}
         onPick={(id) => go(id as Section)}
-        groups={[{ items: nav }]}
+        groups={groups}
         head={
           <button
             type="button"
@@ -327,10 +274,15 @@ function Core() {
             <Reveal key={sec} className="animate-tab mt-6">
               {sec === "venues" && venuesView()}
               {sec === "billing" && <Billing />}
-              {sec === "ai" && aiView()}
-              {sec === "flags" && <Flags say={say} />}
+              {sec === "ai" && <YanView say={say} />}
+              {sec === "flags" && <FeaturesView say={say} />}
+              {sec === "plans" && <PlansView say={say} />}
+              {sec === "announce" && <AnnounceView say={say} />}
+              {sec === "settings" && <SettingsView say={say} />}
+              {sec === "team" && <TeamView say={say} />}
+              {sec === "data" && <DataView say={say} />}
               {sec === "support" && <Support say={say} />}
-              {sec === "journal" && <Journal />}
+              {sec === "journal" && <AuditView />}
               {sec === "health" && (
                 <HealthView
                   venues={VENUES.map((v, k) => ({
@@ -354,14 +306,20 @@ function Core() {
                 <MoreList
                   onPick={(id) => go(id as Section)}
                   items={[
+                    { id: "ai", label: tr("Yan"), sub: tr("Models, rules, budget"), art: "trophy" },
                     { id: "billing", label: tr("Subscriptions"), sub: tr("Plans, trials, invoices"), art: "cards" },
+                    { id: "plans", label: tr("Plans and prices"), sub: tr("Prices, limits, promo codes"), art: "sales" },
+                    { id: "flags", label: tr("Features"), sub: tr("Rollout and the off switch"), art: "menu" },
+                    { id: "announce", label: tr("Announcements"), sub: tr("A message to every app"), art: "bell" },
+                    { id: "settings", label: tr("Platform settings"), sub: tr("Maintenance, sign-ups, trial"), art: "router" },
                     { id: "health", label: tr("Venue health"), sub: tr("Who is slipping away"), art: "guests" },
-                    { id: "flags", label: tr("Features"), sub: tr("What each plan includes"), art: "menu" },
-                    { id: "support", label: tr("Support"), sub: tr("Questions from venues"), art: "bell" },
                     { id: "countries", label: tr("Countries"), sub: tr("Country packs"), art: "pin" },
                     { id: "incidents", label: tr("Incidents"), sub: tr("Status and timeline"), art: "router" },
-                    { id: "journal", label: tr("Journal"), sub: tr("Who did what"), art: "checklist" },
+                    { id: "journal", label: tr("Journal"), sub: tr("Every change, nobody can edit it"), art: "checklist" },
+                    { id: "team", label: tr("Team and access"), sub: tr("Platform roles and rights"), art: "guests" },
+                    { id: "data", label: tr("Data and privacy"), sub: tr("What is kept and who sees it"), art: "checklist" },
                   ]}
+
                 />
               )}
             </Reveal>
@@ -370,7 +328,7 @@ function Core() {
       </div>
       <TabCapsule
         label={tr("Sections")}
-        active={["overview", "venues", "ai"].includes(sec) ? sec : "more"}
+        active={["overview", "venues", "support"].includes(sec) ? sec : "more"}
         onPick={(id) => go(id as Section)}
         items={[
           nav[0]!,
@@ -380,7 +338,7 @@ function Core() {
         ]}
       />
       {venue && (
-        <VenuePage
+        <VenueControl
           v={VENUES.find((x) => x.id === venue)!}
           onClose={() => setVenue(null)}
           say={say}
@@ -397,6 +355,7 @@ function Core() {
   function overview() {
     return (
       <div className="grid gap-4">
+        <CommandStrip say={say} onGo={(s) => go(s as Section)} />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <IconStat
             art="tables"
@@ -472,45 +431,6 @@ function Core() {
     return <Venues onOpen={setVenue} />;
   }
 
-  function aiView() {
-    const limit = (v: Venue) =>
-      v.plan === "Ultimate" ? 1_000_000 : v.plan === "Pro" ? 600_000 : 100_000;
-    return (
-      <div className="grid gap-3">
-        {VENUES.map((v) => {
-          const pct = Math.min(100, Math.round((v.ai / limit(v)) * 100));
-          return (
-            <div key={v.id} className="rounded-[22px] bg-g-fill p-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-[16px] font-bold">
-                  {v.name}
-                </span>
-                <span className="shrink-0 text-[14px] font-semibold tabular-nums">
-                  {compactMoney(v.ai)}{" "}
-                  <span className="text-g-muted">
-                    / {compactMoney(limit(v))}
-                  </span>
-                </span>
-              </div>
-              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-g-card">
-                <span
-                  className={`block h-full rounded-full ${pct > 80 ? "bg-g-orange" : "bg-g-blue"}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <p className="mt-2 text-[12.5px] text-g-muted">
-                {tr("{n} requests · plan {p} · {pct}% of the limit", {
-                  n: Math.round(v.ai / 220),
-                  p: v.plan,
-                  pct,
-                })}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
 }
 
 function Mrr() {
@@ -669,131 +589,6 @@ function Venues({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function VenuePage({
-  v,
-  onClose,
-  say,
-}: {
-  v: Venue;
-  onClose: () => void;
-  say: (t: string) => void;
-}) {
-  const tr = useTr();
-  const s = statusOf(v, tr);
-  return (
-    <Sheet
-      open
-      wide
-      onClose={onClose}
-      label={v.name}
-      footer={
-        <a
-          href={go("hq")}
-          onClick={() => haptic("success")}
-          className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
-        >
-          <LogIn size={18} strokeWidth={2.2} />{" "}
-          {tr("Open as this venue (support)")}
-        </a>
-      }
-    >
-      <div className="grid gap-5 px-5 pt-2 pb-10 md:grid-cols-2 md:items-start">
-        <div className="grid gap-4">
-          <ArtScene
-            name="tables"
-            layout="row"
-            focal={52}
-            className="rounded-[26px] p-5"
-            footer={
-              <p className="mt-3 text-[13px] text-g-muted">
-                {tr("{n} staff · last active {t}", {
-                  n: v.staff,
-                  t: tr(v.active),
-                })}
-              </p>
-            }
-          >
-            <p className="text-[13px] font-semibold text-g-muted">
-              {v.city} · {v.country}
-            </p>
-            <p className="text-[26px] leading-tight font-bold tracking-[-0.02em]">
-              {v.name}
-            </p>
-            <span
-              className={`mt-1 inline-block rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${s.c}`}
-            >
-              {s.t}
-            </span>
-          </ArtScene>
-          <div className="grid grid-cols-2 gap-3">
-            <IconStat
-              art="sales"
-              title="GMV"
-              value={compactMoney(v.gmv)}
-              sub={tr("this month")}
-            />
-            <IconStat
-              art="check"
-              title="MRR"
-              value={v.mrr ? compactMoney(v.mrr) : "—"}
-              sub={`${tr("Plan")} ${v.plan}`}
-            />
-          </div>
-        </div>
-        <div className="grid gap-4">
-          <Group title={tr("Plan")}>
-            {PLANS.map((p) => (
-              <Row
-                key={p}
-                title={p}
-                sub={p === v.plan ? tr("Current") : undefined}
-                right={
-                  p === v.plan ? (
-                    <span className="blue-grad grid size-7 place-items-center rounded-full">
-                      <Check size={14} strokeWidth={3} />
-                    </span>
-                  ) : undefined
-                }
-                onClick={
-                  p === v.plan
-                    ? undefined
-                    : () =>
-                        say(
-                          tr("{v} moves to {p} from the next month", {
-                            v: v.name,
-                            p,
-                          }),
-                        )
-                }
-              />
-            ))}
-          </Group>
-          <Group title={tr("Setup")}>
-            {[
-              [tr("Menu"), v.status !== "setup"],
-              [tr("Tables and QR"), v.status !== "setup"],
-              [tr("Team invited"), v.staff > 2],
-              [tr("E-invoices"), v.plan !== "Free" && v.status === "live"],
-            ].map(([t, ok]) => (
-              <Row
-                key={t as string}
-                title={t as string}
-                right={
-                  <span
-                    className={`grid size-7 place-items-center rounded-full ${ok ? "chip-green" : "chip-orange"}`}
-                  >
-                    {ok ? <Check size={14} strokeWidth={3} /> : "!"}
-                  </span>
-                }
-              />
-            ))}
-          </Group>
-        </div>
-      </div>
-    </Sheet>
-  );
-}
-
 function Billing() {
   const tr = useTr();
   const rows = [
@@ -917,56 +712,6 @@ function Billing() {
   );
 }
 
-function Flags({ say }: { say: (t: string) => void }) {
-  const tr = useTr();
-  const flags = flagStore.use();
-  return (
-    <div className="no-scrollbar -mx-5 overflow-x-auto px-5">
-      <div
-        className="grid min-w-[640px] gap-1.5"
-        style={{ gridTemplateColumns: "minmax(220px,1fr) repeat(4, 110px)" }}
-      >
-        <span />
-        {PLANS.map((p) => (
-          <span
-            key={p}
-            className="py-1 text-center text-[13px] font-semibold text-g-muted"
-          >
-            {p}
-          </span>
-        ))}
-        {Object.keys(flags).map((k) => (
-          <div key={k} className="contents">
-            <span className="flex items-center rounded-l-[18px] bg-g-fill px-4 py-3 text-[15px] font-semibold">
-              {tr(FLAG_NAMES[k] ?? k)}
-            </span>
-            {PLANS.map((p, i) => (
-              <span
-                key={p}
-                className={`grid place-items-center bg-g-fill ${i === 3 ? "rounded-r-[18px]" : ""}`}
-              >
-                <Switch
-                  on={!!flags[k]![p]}
-                  onChange={(v) => {
-                    flagStore.set({ ...flags, [k]: { ...flags[k], [p]: v } });
-                    say(
-                      tr("{f}: {p} updated for every venue on it", {
-                        f: tr(FLAG_NAMES[k] ?? k),
-                        p,
-                      }),
-                    );
-                  }}
-                  label={`${tr(FLAG_NAMES[k] ?? k)} · ${p}`}
-                />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Support({ say }: { say: (t: string) => void }) {
   const tr = useTr();
   const [done, setDone] = useState<string[]>([]);
@@ -1036,44 +781,6 @@ function Support({ say }: { say: (t: string) => void }) {
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function Journal() {
-  const tr = useTr();
-  const rows = [
-    ["12:46", "@huong", "Samarkand", "Changed the price of Tom Yum"],
-    ["12:31", "@linh", "Samarkand", "Refund 130k on bill #1041"],
-    ["11:58", "founder", "Phở An", "Opened the console as the venue (support)"],
-    [
-      "10:12",
-      "@zabey_admin",
-      "Zabey Community",
-      "Invited @an_bar as bartender",
-    ],
-    ["09:52", "@huong", "Samarkand", "Opened the shift"],
-  ];
-  return (
-    <div className="grid gap-2">
-      {rows.map(([at, who, where, what]) => (
-        <div
-          key={at + what}
-          className="flex items-center gap-3 rounded-full bg-g-fill px-5 py-3"
-        >
-          <span className="w-12 shrink-0 text-[13px] font-semibold text-g-muted tabular-nums">
-            {at}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-medium">
-              {tr(what!)}
-            </span>
-            <span className="block truncate text-[12.5px] text-g-muted">
-              <span className="text-g-blue">{who}</span> · {where}
-            </span>
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
