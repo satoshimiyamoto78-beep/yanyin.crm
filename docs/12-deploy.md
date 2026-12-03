@@ -9,6 +9,7 @@
 | `yanyin-kitchen` | Экран кухни и бара | yanyin-kitchen.satoshi-miyamoto78.workers.dev | kitchen.<домен> |
 | `yanyin-hq` | Кабинет владельца, новое заведение | yanyin-hq.satoshi-miyamoto78.workers.dev | hq.<домен> |
 | `yanyin-core` | Панель платформы | yanyin-core.satoshi-miyamoto78.workers.dev | core.<домен> |
+| `yanyin-site` | Сайт продукта (`apps/site`, статичный, без сборки) | yanyin-site.satoshi-miyamoto78.workers.dev | <домен> и www.<домен> |
 
 ## Создать проект (один раз на каждую поверхность)
 
@@ -23,6 +24,17 @@ Cloudflare → Compute (Workers & Pages) → Create → Import a repository → 
 - **Ветка:** в настройках проекта → Build → Branch: рабочая ветка (пока `claude/brave-heisenberg-sc94ur`, потом `main`).
 
 Адрес сайта: `https://yanyin-crew.satoshi-miyamoto78.workers.dev`. Если аккаунт Cloudflare сменится, адреса задаются переменной `NEXT_PUBLIC_WORKERS_HOST`.
+
+## Сайт продукта (`yanyin-site`)
+
+Сайт — один статичный файл `apps/site/index.html` и картинки в `apps/site/assets`, сборки нет. Проект создаётся так же, как остальные, с отличиями:
+
+- **Project name:** `yanyin-site`
+- **Build command:** пусто (или `true`)
+- **Deploy command:** `npx wrangler deploy --assets=apps/site --name=yanyin-site --compatibility-date=2026-11-01`
+- После покупки домена подключить корень домена и `www`.
+
+Экраны на сайте — снимки демо. Когда интерфейс заметно изменится, их пересняли и положили в `apps/site/assets/screens` (webp, ширина 600 px для телефона, 1600 px для планшета и компьютера).
 
 ## Когда купим домен
 
