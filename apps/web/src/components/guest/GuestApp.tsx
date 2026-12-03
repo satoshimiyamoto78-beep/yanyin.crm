@@ -60,6 +60,7 @@ import {
 } from "./sheets";
 import Image from "next/image";
 import { useStopList, withoutStopped } from "@/lib/stoplist";
+import { applyLive, fetchLive, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { MysterySheet } from "./MysterySheet";
 import { OfflineBar } from "@/components/system/Kit";
@@ -106,12 +107,32 @@ type Notice = IslandNotice;
 export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   // The admin's published menu edits (prices, names, hidden and new dishes) apply at once.
   const edits = menuEdits(seedMenu.venue.slug).use();
+  // The live layer (ADR-030): prices and sold-out dishes from the database, refreshed every minute.
+  const [live, setLive] = useState<LiveOverlay | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const pull = () => void fetchLive(seedMenu).then((l) => alive && l && setLive(l));
+    pull();
+    const t = setInterval(pull, 60_000);
+    const onShow = () => document.visibilityState === "visible" && pull();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [seedMenu]);
+  const liveMenu = useMemo(() => applyLive(seedMenu, live), [seedMenu, live]);
   const fullMenu = useMemo(
-    () => applyEdits(seedMenu, edits),
-    [seedMenu, edits],
+    () => applyEdits(liveMenu.menu, edits),
+    [liveMenu.menu, edits],
   );
   // Dishes a station marked as run out disappear at once (the full menu still resolves cart lines).
-  const stop = useStopList();
+  const localStop = useStopList();
+  const stop = useMemo(
+    () => (liveMenu.soldOut.length ? [...new Set([...localStop, ...liveMenu.soldOut])] : localStop),
+    [localStop, liveMenu.soldOut],
+  );
   const menu = useMemo(() => withoutStopped(fullMenu, stop), [fullMenu, stop]);
   const brand = venueBrand(menu.venue);
   const { currency } = menu.venue;
@@ -782,6 +803,9 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
           // The order lands on the table for the waiter and goes to the stations (live chain).
           if (table && /^\d+$/.test(table) && menu.venue.name === "Samarkand")
             guestOrdered(menu, Number(table), lines);
+          // A table QR with a token sends the order to the database too.
+          const token = new URLSearchParams(window.location.search).get("t");
+          if (token) void sendLiveOrder(token, lines, live);
           setOrders((o) => [
             ...o,
             { id: o.length + 1, lines, total, note, placedAt: Date.now() },

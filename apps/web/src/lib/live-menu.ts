@@ -1,0 +1,127 @@
+import type { CartLine, Menu } from "@yanyin/domain";
+
+/*
+ * The live layer for the guest menu (ADR-030). The menu ships static, so it
+ * opens instantly from a QR code; once on screen it asks Supabase for the
+ * venue's live menu (prices, sold-out dishes) and lays that over the static
+ * one. A table QR with a token (?t=…) sends the order to the database, where
+ * the stations and the waiter pick it up. Any failure keeps the static menu.
+ */
+
+const BASE = "https://jsakozxrtxoekbyuufcv.supabase.co/rest/v1/rpc";
+const KEY = "sb_publishable_E16DoK8cDJZVDR8EvYZLUQ_oePz2uoj";
+
+/** Venues already in the database; the slug is the same as the app's. */
+const IN_DB = new Set(["samarkand-danang"]);
+
+type Named = { id: string; name: { en?: string }; price: number };
+type LiveItem = Named & { soldOut: boolean; variants: Named[]; modifierGroups: { options: Named[] }[] };
+type LiveMenu = { categories: { name: { en?: string }; items: LiveItem[] }[] };
+
+/** One static dish matched to its database row. */
+export type LiveDish = {
+  dbId: string;
+  price: number;
+  soldOut: boolean;
+  variants: Map<string, { dbId: string; price: number }>;
+  options: Map<string, string>;
+};
+export type LiveOverlay = Map<string, LiveDish>;
+
+const norm = (s?: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promise<T | null> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${BASE}/${fn}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: KEY },
+      body: JSON.stringify(body),
+      signal: ctl.signal,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Matches the database menu to the static one by English names (category + dish). */
+export function matchLive(seed: Menu, live: LiveMenu): LiveOverlay {
+  const byName = new Map<string, LiveItem>();
+  for (const c of live.categories) for (const i of c.items) byName.set(`${norm(c.name.en)}|${norm(i.name.en)}`, i);
+  const loose = new Map<string, LiveItem>();
+  for (const c of live.categories) for (const i of c.items) if (!loose.has(norm(i.name.en))) loose.set(norm(i.name.en), i);
+  const out: LiveOverlay = new Map();
+  for (const c of seed.categories)
+    for (const i of c.items) {
+      const l = byName.get(`${norm(c.name.en)}|${norm(i.name.en)}`) ?? loose.get(norm(i.name.en));
+      if (!l) continue;
+      const lv = new Map(l.variants.map((v) => [norm(v.name.en), v]));
+      const variants = new Map<string, { dbId: string; price: number }>();
+      for (const v of i.variants) {
+        const m = lv.get(norm(v.name.en));
+        if (m) variants.set(v.id, { dbId: m.id, price: m.price });
+      }
+      const lo = new Map(l.modifierGroups.flatMap((g) => g.options).map((o) => [norm(o.name.en), o.id]));
+      const options = new Map<string, string>();
+      for (const g of i.modifierGroups)
+        for (const o of g.options) {
+          const m = lo.get(norm(o.name.en));
+          if (m) options.set(o.id, m);
+        }
+      out.set(i.id, { dbId: l.id, price: l.price, soldOut: l.soldOut, variants, options });
+    }
+  return out;
+}
+
+/** The live overlay for a venue, or null when it has no database menu or the network fails. */
+export async function fetchLive(seed: Menu): Promise<LiveOverlay | null> {
+  if (!IN_DB.has(seed.venue.slug)) return null;
+  const live = await rpc<LiveMenu | null>("guest_menu", { venue_slug: seed.venue.slug });
+  if (!live?.categories?.length) return null;
+  return matchLive(seed, live);
+}
+
+/** The static menu with live prices. Sold-out dishes are returned separately for the stop-list. */
+export function applyLive(menu: Menu, live: LiveOverlay | null): { menu: Menu; soldOut: string[] } {
+  if (!live?.size) return { menu, soldOut: [] };
+  const soldOut: string[] = [];
+  const categories = menu.categories.map((c) => ({
+    ...c,
+    items: c.items.map((i) => {
+      const l = live.get(i.id);
+      if (!l) return i;
+      if (l.soldOut) soldOut.push(i.id);
+      const variants = i.variants.map((v) => {
+        const lv = l.variants.get(v.id);
+        return lv && lv.price !== v.price ? { ...v, price: lv.price } : v;
+      });
+      const price = l.price;
+      return price === i.price && variants.every((v, k) => v === i.variants[k]) ? i : { ...i, price, variants };
+    }),
+  }));
+  return { menu: { ...menu, categories }, soldOut };
+}
+
+/**
+ * Sends the cart to the database for the table behind `token`. Returns the
+ * order id, or null when a line has no database match or the call fails.
+ */
+export async function sendLiveOrder(token: string, lines: CartLine[], live: LiveOverlay | null): Promise<string | null> {
+  if (!live?.size || !/^[a-f0-9]{16,64}$/i.test(token)) return null;
+  const out = [];
+  for (const l of lines) {
+    const d = live.get(l.itemId);
+    if (!d) return null;
+    const variantId = l.variantId ? d.variants.get(l.variantId)?.dbId : undefined;
+    if (l.variantId && !variantId) return null;
+    const optionIds = l.optionIds.map((o) => d.options.get(o)).filter((x): x is string => !!x);
+    out.push({ itemId: d.dbId, variantId: variantId ?? null, optionIds, qty: l.qty, note: l.note ?? null });
+  }
+  return rpc<string>("guest_place_order", { table_token: token, lines: out });
+}
