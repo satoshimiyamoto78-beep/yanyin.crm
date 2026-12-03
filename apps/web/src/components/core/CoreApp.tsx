@@ -12,9 +12,10 @@ import {
   SlidersHorizontal,
   Tags,
   Users,
+  UserPlus,
+  Wrench,
   HeartPulse,
   LayoutDashboard,
-  LayoutGrid,
   LifeBuoy,
   ScrollText,
   Sparkles,
@@ -38,10 +39,9 @@ import {
   DataTable,
   EmptyState,
   ListRow,
-  MoreSheet,
+  NavDock,
   OfflineBar,
   Sidebar,
-  TabCapsule,
   Toolbar,
 } from "@/components/system/Kit";
 import { DaysCompareWidget, IconStat } from "@/components/system/Widgets";
@@ -102,7 +102,6 @@ function Core() {
   const [sec, setSec] = useState<Section>("overview");
   const [venue, setVenue] = useState<string | null>(null);
   const [roles, setRoles] = useState(false);
-  const [more, setMore] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
   useEffect(() => {
     document.documentElement.dataset.console = "1";
@@ -123,7 +122,6 @@ function Core() {
     haptic("light");
     startLoading(420); // every section opens with its data blurring into focus
     setRoles(false);
-    setMore(false);
     setVenue(null);
     setSec(s);
     window.scrollTo({ top: 0 });
@@ -312,15 +310,45 @@ function Core() {
           </div>
         )}
       </div>
-      <TabCapsule
-        label={tr("Sections")}
-        active={more ? "more" : ["overview", "venues", "support"].includes(sec) ? sec : "more"}
-        onPick={(id) => (id === "more" ? setMore(true) : go(id as Section))}
+      <NavDock
+        label={tr("All sections")}
+        find={tr("Find")}
+        empty={tr("Nothing found")}
+        sectionsLabel={tr("Sections")}
+        groups={groups}
+        active={sec}
+        onPick={(id) => go(id as Section)}
+        head={account}
+        foot={footer}
         items={[
-          nav[0]!,
-          nav[1]!,
-          nav[3]!,
-          { id: "more", label: tr("More"), icon: LayoutGrid },
+          ...VENUES.map((v) => ({
+            id: `v:${v.id}`,
+            label: v.name,
+            sub: `${v.city} · ${v.plan} · ${v.owner}`,
+            icon: Building2,
+            group: tr("Venues"),
+            keys: `${v.id} ${v.country}`,
+            onPick: () => setVenue(v.id),
+          })),
+          ...(
+            [
+              ["Maintenance mode", "settings", Wrench, "техработы maintenance"],
+              ["Pause Yan", "ai", Sparkles, "yan ян пауза model модель"],
+              ["New code", "plans", Tags, "promo промокод price цена"],
+              ["New announcement", "announce", Megaphone, "объявление news"],
+              ["Invite", "team", UserPlus, "команда team access"],
+              ["Data requests", "data", ShieldCheck, "privacy данные удалить export"],
+              ["Support access", "journal", ScrollText, "доступ журнал audit"],
+            ] as const
+          ).map(([t, sec2, icon, keys]) => ({
+            id: `a:${t}`,
+            label: tr(t),
+            sub: titles[sec2][0],
+            icon,
+            group: tr("Actions"),
+            keys,
+            onPick: () => go(sec2),
+          })),
         ]}
       />
       {venue && (
@@ -328,17 +356,6 @@ function Core() {
           v={VENUES.find((x) => x.id === venue)!}
           onClose={() => setVenue(null)}
           say={say}
-        />
-      )}
-      {more && (
-        <MoreSheet
-          label={tr("All sections")}
-          groups={groups}
-          active={sec}
-          onPick={(id) => go(id as Section)}
-          onClose={() => setMore(false)}
-          head={account}
-          foot={footer}
         />
       )}
       {roles && <RoleSwitch current="core" onClose={() => setRoles(false)} />}

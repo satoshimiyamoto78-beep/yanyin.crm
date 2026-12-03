@@ -2260,6 +2260,9 @@ export const RU_OPS: Record<string, string> = {
   "E-invoice provider maintenance on Sunday 02:00–03:00.": "Техработы у провайдера e-invoice в воскресенье 02:00–03:00.",
   "Models, rules, budget": "Модели, правила, бюджет",
   "All sections": "Все разделы",
+  "Find a section": "Найти раздел",
+  "Find": "Найти",
+  "Pause Yan": "Приостановить Яна",
 };
 export const VI_OPS: Record<string, string> = {
   "You are invited to {venue}": "Bạn được mời vào {venue}",
@@ -4125,4 +4128,7 @@ export const VI_OPS: Record<string, string> = {
   "E-invoice provider maintenance on Sunday 02:00–03:00.": "Nhà cung cấp hóa đơn điện tử bảo trì Chủ nhật 02:00–03:00.",
   "Models, rules, budget": "Mô hình, quy tắc, ngân sách",
   "All sections": "Tất cả mục",
+  "Find a section": "Tìm mục",
+  "Find": "Tìm",
+  "Pause Yan": "Tạm dừng Yan",
 };

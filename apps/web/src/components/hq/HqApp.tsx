@@ -88,8 +88,7 @@ import { ArtTile, type ArtName } from "@/components/system/Art";
 import {
   OfflineBar,
   Sidebar,
-  TabCapsule,
-  MoreSheet,
+  NavDock,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { MenuAdmin } from "./MenuAdmin";
@@ -179,7 +178,6 @@ function Console({ menu }: { menu: Menu }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [sub, setSub] = useState<Section | null>(null);
   const [roles, setRoles] = useState(false);
-  const [more, setMore] = useState(false);
   // Owner or admin: the same console, the owner also sees money (hq.html?as=owner).
   const owner = useSyncExternalStore(
     noop,
@@ -257,7 +255,6 @@ function Console({ menu }: { menu: Menu }) {
     startLoading(420); // every section opens with its data blurring into focus
     setSub(null);
     setRoles(false);
-    setMore(false);
     setQuick(false);
     setInviting(false);
     setPerson(null);
@@ -1037,20 +1034,42 @@ function Console({ menu }: { menu: Menu }) {
       </div>
 
       {/* Phones: the waiter's capsule (four tabs), the round "+" for quick actions, Yan above it. Computers: the sidebar. */}
-      <TabCapsule
-        label={tr("Sections")}
-        active={more ? "more" : (sub ?? tab)}
-        onPick={(id) => (id === "more" ? setMore(true) : go(id as Tab))}
+      <NavDock
+        label={tr("All sections")}
+        find={tr("Find")}
+        empty={tr("Nothing found")}
+        sectionsLabel={tr("Sections")}
+        groups={navGroups}
+        active={sub ?? tab}
+        onPick={(id) => (id === "overview" ? go("overview") : open(id as Section))}
+        head={account}
+        foot={footer}
         items={[
-          {
-            id: "overview",
-            label: tr("Overview"),
-            icon: LayoutDashboard,
-            badge: attention.length,
-          },
-          { id: "menu", label: tr("Menu"), icon: UtensilsCrossed },
-          { id: "team", label: tr("Team"), icon: Users },
-          { id: "more", label: tr("More"), icon: LayoutGrid, badge: flaggedN },
+          ...team.map((p) => ({
+            id: `p:${p.id}`,
+            label: p.name,
+            sub: `@${p.handle} · ${roleLabel(p)}`,
+            icon: Users,
+            group: tr("People"),
+            keys: p.handle,
+            onPick: () => setPerson(p.id),
+          })),
+          ...(
+            [
+              ["Invite", UserPlus, "команда team новый", () => setInviting(true)],
+              ["Stop-list", UtensilsCrossed, "стоп меню menu stop", () => open("menu")],
+              ["Shifts", CalendarDays, "смена открыть open shift", () => open("shifts")],
+              ["News and tasks", Megaphone, "задача новость task @", () => open("news")],
+              ["Checklists", ClipboardCheck, "чек-лист checklist", () => open("checklists")],
+            ] as const
+          ).map(([t, icon, keys, run]) => ({
+            id: `a:${t}`,
+            label: tr(t),
+            icon,
+            group: tr("Actions"),
+            keys,
+            onPick: run,
+          })),
         ]}
         action={{
           icon: Plus,
@@ -1085,21 +1104,6 @@ function Console({ menu }: { menu: Menu }) {
         >
           {sectionPage(sub, false)}
         </Sheet>
-      )}
-      {more && (
-        <MoreSheet
-          label={tr("All sections")}
-          groups={navGroups}
-          active={sub ?? tab}
-          onPick={(id) => {
-            setMore(false);
-            if (id === "overview") go("overview");
-            else open(id as Section);
-          }}
-          onClose={() => setMore(false)}
-          head={account}
-          foot={footer}
-        />
       )}
       {roles && (
         <RoleSwitch

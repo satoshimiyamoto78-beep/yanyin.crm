@@ -8,7 +8,7 @@
  * active state and the main action, haptics on every meaningful tap.
  */
 
-import { Check, ChevronRight, ImagePlus, Search, WifiOff, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ImagePlus, Menu, Search, WifiOff, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import qrcode from "qrcode-generator";
 import { haptic } from "@/lib/haptics";
@@ -519,62 +519,164 @@ export function TabCapsule({ items, active, onPick, action, yan, label }: { item
   );
 }
 
+/** Something Find can open besides a section: a venue, a person, an action. */
+export type FindItem = { id: string; label: string; sub?: string; icon: LucideIcon; group: string; keys?: string; onPick: () => void };
+
 /**
- * Phones: the last tab of the capsule ("More") opens this sheet from the bottom
- * with every section of the sidebar, in the same groups. One tap opens a
- * section and closes the sheet; a tap outside, Esc or the cross closes it.
+ * Phones, in the consoles (founder, owner, admin): one floating pill at the
+ * bottom, "Find | ≡", like Vercel. Find searches everything at once: sections,
+ * venues or people, and actions; Enter opens the first hit. ≡ opens every
+ * section of the sidebar in the same groups and turns into ×. The card with
+ * results or sections rises above the pill; a tap outside, × or Esc closes it.
  */
-export function MoreSheet({ groups, active, onPick, onClose, head, foot, label }: { groups: { title?: string; items: NavItem[] }[]; active: string; onPick: (id: string) => void; onClose: () => void; head?: ReactNode; foot?: ReactNode; label: string }) {
-  useScrollLock(true);
+export function NavDock({
+  groups,
+  active,
+  onPick,
+  label,
+  find = "Find",
+  empty = "Nothing found",
+  sectionsLabel = "Sections",
+  items = [],
+  head,
+  foot,
+  action,
+  yan,
+}: {
+  groups: { title?: string; items: NavItem[] }[];
+  active: string;
+  onPick: (id: string) => void;
+  label: string;
+  find?: string;
+  empty?: string;
+  sectionsLabel?: string;
+  /** Extra things to find: venues, people, actions. */
+  items?: FindItem[];
+  head?: ReactNode;
+  foot?: ReactNode;
+  action?: { icon: LucideIcon; label: string; onClick: () => void };
+  yan?: ReactNode;
+}) {
+  const [mode, setMode] = useState<null | "menu" | "find">(null);
+  const [q, setQ] = useState("");
+  useScrollLock(mode !== null);
+  const close = () => {
+    setMode(null);
+    setQ("");
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (setMode(null), setQ(""));
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [mode]);
+
+  const needle = q.trim().toLowerCase();
+  const sections: FindItem[] = groups.flatMap((g) => g.items.map((it) => ({ id: `s:${it.id}`, label: it.label, sub: g.title, icon: it.icon, group: sectionsLabel, onPick: () => onPick(it.id) })));
+  const hits = needle ? [...sections, ...items].filter((it) => `${it.label} ${it.sub ?? ""} ${it.keys ?? ""}`.toLowerCase().includes(needle)) : [];
+  const hitGroups = [...new Set(hits.map((h) => h.group))].map((g) => ({ title: g, rows: hits.filter((h) => h.group === g).slice(0, 8) }));
+  const pick = (f: () => void) => {
+    haptic("light");
+    close();
+    f();
+  };
+
+  const row = (key: string, Icon: LucideIcon, text: string, on: boolean, onClick: () => void, sub?: string, badge?: number) => (
+    <button key={key} type="button" onClick={onClick} aria-current={on ? "page" : undefined} className={`press flex min-h-12 w-full items-center gap-3.5 rounded-[16px] px-3 py-1.5 text-left ${on ? "bg-g-fill text-g-ink" : "text-g-ink-2"}`}>
+      <Icon size={20} strokeWidth={on ? 2.2 : 1.9} className={on ? "shrink-0 text-g-blue" : "shrink-0 text-g-muted"} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-semibold">{text}</span>
+        {sub && <span className="block truncate text-[12.5px] text-g-muted">{sub}</span>}
+      </span>
+      {!!badge && <span className="blue-grad grid h-6 min-w-6 place-items-center rounded-full px-2 text-[12px] font-bold">{badge}</span>}
+    </button>
+  );
+
+  const card =
+    mode === "menu" ? (
+      <>
+        {head && <div className="px-2 pt-1 pb-2">{head}</div>}
+        {groups.map((g, gi) => (
+          <div key={gi} className={gi || head ? "mt-1 border-t border-g-line pt-1" : ""}>
+            {g.title && <p className="px-3 pt-2.5 pb-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{g.title}</p>}
+            {g.items.map((it) => row(it.id, it.icon, it.label, it.id === active, () => pick(() => onPick(it.id)), undefined, it.badge))}
+          </div>
+        ))}
+        {foot && <div className="mt-1 border-t border-g-line px-2 pt-3 pb-1">{foot}</div>}
+      </>
+    ) : needle ? (
+      hitGroups.length ? (
+        hitGroups.map((g, gi) => (
+          <div key={g.title} className={gi ? "mt-1 border-t border-g-line pt-1" : ""}>
+            <p className="px-3 pt-2.5 pb-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{g.title}</p>
+            {g.rows.map((h) => row(h.id, h.icon, h.label, false, () => pick(h.onPick), h.sub))}
+          </div>
+        ))
+      ) : (
+        <p className="px-3 py-8 text-center text-[14.5px] text-g-muted">{empty}</p>
+      )
+    ) : (
+      <>
+        <p className="px-3 pt-2.5 pb-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{sectionsLabel}</p>
+        {(groups[0]?.items ?? []).map((it) => row(it.id, it.icon, it.label, it.id === active, () => pick(() => onPick(it.id)), undefined, it.badge))}
+        {items.filter((i) => i.group === items[0]?.group).slice(0, 4).length > 0 && (
+          <div className="mt-1 border-t border-g-line pt-1">
+            <p className="px-3 pt-2.5 pb-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{items[0]!.group}</p>
+            {items
+              .filter((i) => i.group === items[0]!.group)
+              .slice(0, 4)
+              .map((h) => row(h.id, h.icon, h.label, false, () => pick(h.onPick), h.sub))}
+          </div>
+        )}
+      </>
+    );
+
   return (
-    <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" aria-label={label} onClick={onClose} className="animate-fade absolute inset-0 bg-black/30" />
-      <div className="absolute inset-x-0 bottom-0 flex max-h-[86dvh] animate-[sheet-up_0.42s_cubic-bezier(0.22,1,0.36,1)] flex-col rounded-t-[30px] bg-g-bg shadow-[0_-20px_50px_-20px_rgba(11,11,15,0.35)]">
-        <div className="flex items-center gap-3 px-4 pt-2.5">
-          <span aria-hidden className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-g-line" />
-          <div className="min-w-0 flex-1 pt-3">{head}</div>
-          <button type="button" aria-label="Close" onClick={onClose} className="press mt-3 grid size-10 shrink-0 place-items-center rounded-full bg-g-fill">
-            <X size={18} strokeWidth={2.2} />
-          </button>
+    <div className="lg:hidden">
+      {mode && (
+        <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={label}>
+          <button type="button" aria-label={label} onClick={close} className="animate-fade absolute inset-0 bg-black/25 backdrop-blur-[2px]" />
+          <div key={mode} className="absolute inset-x-3 bottom-[calc(max(10px,env(safe-area-inset-bottom))+66px)] flex max-h-[calc(100dvh-130px)] origin-bottom animate-[more-in_0.32s_cubic-bezier(0.22,1,0.36,1)] flex-col overflow-hidden rounded-[28px] bg-g-bg shadow-[0_24px_60px_-20px_rgba(11,11,15,0.45)] ring-1 ring-black/5">
+            <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain p-2">{card}</nav>
+          </div>
         </div>
-        <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-3">
-          {groups.map((g, gi) => (
-            <div key={gi} className={gi ? "mt-4" : ""}>
-              {g.title && <p className="mb-1.5 px-2 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{g.title}</p>}
-              <div className="grid grid-cols-2 gap-2">
-                {g.items.map((it) => {
-                  const on = it.id === active;
-                  return (
-                    <button
-                      key={it.id}
-                      type="button"
-                      onClick={() => {
-                        haptic("light");
-                        onPick(it.id);
-                      }}
-                      aria-current={on ? "page" : undefined}
-                      className={`press relative flex h-[54px] items-center gap-2 rounded-[18px] px-2.5 text-left text-[14px] leading-tight font-semibold ${on ? "bg-g-card text-g-ink ring-1 ring-g-blue/40" : "bg-g-fill text-g-ink"}`}
-                    >
-                      <span className={`grid size-8 shrink-0 place-items-center rounded-full ${on ? "blue-grad" : "bg-g-card text-g-blue"}`}>
-                        <it.icon size={16} strokeWidth={2.1} />
-                      </span>
-                      <span className="line-clamp-2 min-w-0 flex-1">{it.label}</span>
-                      {!!it.badge && <span className="blue-grad grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold">{it.badge}</span>}
-                    </button>
-                  );
-                })}
-              </div>
+      )}
+      <nav aria-label={label} className={`fixed inset-x-0 bottom-0 ${mode ? "z-[61]" : "z-40"} px-4 pb-[max(10px,env(safe-area-inset-bottom))]`}>
+        <div className="mx-auto flex max-w-[440px] items-center gap-2.5">
+          <div className="flex h-[56px] min-w-0 flex-1 items-center rounded-full bg-white/95 pl-5 ring-1 ring-black/5 [[data-scheme=dark]_&]:bg-[#1c1c22]/95 [[data-scheme=dark]_&]:ring-white/10">
+            <Search size={19} strokeWidth={2} className="shrink-0 text-g-muted" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onFocus={() => setMode("find")}
+              onKeyDown={(e) => e.key === "Enter" && hits[0] && pick(hits[0].onPick)}
+              placeholder={find}
+              aria-label={find}
+              enterKeyHint="go"
+              className="h-full min-w-0 flex-1 bg-transparent px-3 text-[16px] outline-none placeholder:text-g-muted"
+            />
+            <span aria-hidden className="h-7 w-px bg-g-line" />
+            <button
+              type="button"
+              aria-label={mode ? "Close" : label}
+              aria-expanded={mode === "menu"}
+              onClick={() => (haptic("light"), mode ? close() : setMode("menu"))}
+              className="press grid h-full w-[60px] shrink-0 place-items-center rounded-r-full"
+            >
+              {mode ? <X size={21} strokeWidth={2.2} /> : <Menu size={21} strokeWidth={2.2} />}
+            </button>
+          </div>
+          {action && !mode && (
+            <div className="relative shrink-0">
+              {yan && <div className="absolute bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2">{yan}</div>}
+              <button type="button" aria-label={action.label} onClick={action.onClick} className="blue-grad press grid size-[52px] place-items-center rounded-full">
+                <action.icon size={21} strokeWidth={2} />
+              </button>
             </div>
-          ))}
-        </nav>
-        {foot && <div className="border-t border-g-line px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{foot}</div>}
-        {!foot && <div className="pb-[max(14px,env(safe-area-inset-bottom))]" />}
-      </div>
+          )}
+        </div>
+      </nav>
     </div>
   );
 }
