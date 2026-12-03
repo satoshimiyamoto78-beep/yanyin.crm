@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__cloudflare",
+      "mcp__Supabase",
+      "mcp__supabase"
+    ]
+  }
+}
