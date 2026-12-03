@@ -19,7 +19,7 @@ done
 psql -f "$here/lint.sql" 2>&1 | sed -n "s/^.*NOTICE:  //p; /FAIL/p; /ERROR/p"
 psql -f "$here/rls_isolation.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /PASSED/p; /FAIL/p; /ERROR/p'
 echo "seed"
-psql -f "$here/../supabase/seed.sql"
+psql -At -f "$here/../supabase/seed.sql" | grep -v "^CREATE\|^REVOKE"
 psql -f "$here/../supabase/seed.sql"   # twice: the seed must be safe to re-run
 psql -At -c "select 'guest menu samarkand: ' || jsonb_array_length(m -> 'categories') || ' categories, ' || (select sum(jsonb_array_length(c -> 'items')) from jsonb_array_elements(m -> 'categories') c) || ' dishes' from (select public.guest_menu('samarkand-danang') m) x"
 psql -At -c "select 'guest menu zabey: ' || (select sum(jsonb_array_length(c -> 'items')) from jsonb_array_elements(public.guest_menu('zabey-danang') -> 'categories') c) || ' dishes, ' || (select count(*) from public.dining_tables) || ' tables in total'"

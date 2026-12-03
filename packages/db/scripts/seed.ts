@@ -1,113 +1,174 @@
 /*
  * Builds supabase/seed.sql from the pilot menus in packages/seed (Samarkand and
- * Zabey, Da Nang): each venue as its own organization with its categories,
- * dishes, sizes, modifier library and tables. Ids are stable (derived from the
- * menu ids), so running the seed twice changes nothing.
+ * Zabey, Da Nang). The file holds a loader function and one compact JSON per
+ * venue: the loader lays the venue out into organizations, venues, categories,
+ * dishes, sizes, the modifier library, zones, tables and a team link. Ids are
+ * md5 of stable keys, so running the seed twice changes nothing.
  *
  * Run: npx tsx packages/db/scripts/seed.ts > packages/db/supabase/seed.sql
  */
-import { createHash } from "node:crypto";
 import { stationFor, type Menu } from "../../domain/src/index";
 import { getMenu, venueSlugs } from "../../seed/src/index";
 
-const uuid = (key: string) => {
-  const h = createHash("md5").update(key).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-};
-const q = (s: string | undefined | null) => (s == null ? "null" : `'${s.replace(/'/g, "''")}'`);
-const j = (v: unknown) => (v == null ? "null" : `${q(JSON.stringify(v))}::jsonb`);
-const arr = (xs: string[]) => `array[${xs.map(q).join(",")}]::text[]`;
 /** Our three stations: hookah goes to the bar, pastry to the cold kitchen, grill to the hot kitchen (as the venue screens do). */
 const station = (role: string) => {
   const s = stationFor(role);
   return s === "hookah" ? "bar" : s === "pastry" ? "cold" : s === "grill" ? "hot" : s;
 };
-
-const TABLES: Record<string, { hall: number; terrace: number }> = {
-  "samarkand-danang": { hall: 8, terrace: 4 },
-  "zabey-danang": { hall: 10, terrace: 6 },
+const TABLES: Record<string, [number, number]> = {
+  "samarkand-danang": [8, 4],
+  "zabey-danang": [10, 6],
 };
 
-function venue(menu: Menu): string {
+function compact(menu: Menu) {
   const v = menu.venue;
-  const org = uuid(`org:${v.slug}`);
-  const loc = uuid(`loc:${v.slug}`);
-  const out: string[] = [];
-  out.push(`-- ${v.name} (${v.city})`);
-  out.push(
-    `insert into public.organizations (id, name, slug, country, currency) values (${q(org)}, ${q(v.name)}, ${q(v.slug.replace(/-danang$/, ""))}, 'VN', ${q(v.currency)}) on conflict (id) do nothing;`,
-  );
-  out.push(
-    `insert into public.locations (id, organization_id, name, slug, kind, city, timezone, languages, service_bp) values (${q(loc)}, ${q(org)}, ${q(v.name)}, ${q(v.slug)}, ${q(v.type)}, ${q(v.city)}, ${q(v.timezone ?? "Asia/Ho_Chi_Minh")}, ${arr(v.languages ?? ["en", "vi"])}, ${Math.round((v.serviceRate ?? 0.05) * 10000)}) on conflict (id) do nothing;`,
-  );
-  const groups = new Map<string, Menu["categories"][number]["items"][number]["modifierGroups"][number]>();
-  menu.categories.forEach((c, ci) => {
-    const cid = uuid(`cat:${v.slug}:${c.id}`);
-    out.push(
-      `insert into public.menu_categories (id, organization_id, location_id, name, role, station, position, age_restricted) values (${q(cid)}, ${q(org)}, ${q(loc)}, ${j(c.name)}, ${q(c.role)}, ${q(station(c.role))}, ${ci}, ${c.ageRestricted ? "true" : "false"}) on conflict (id) do nothing;`,
-    );
-    c.items.forEach((it, ii) => {
-      const iid = uuid(`item:${v.slug}:${it.id}`);
-      const photos = it.photo ? [it.photo] : [];
-      out.push(
-        `insert into public.menu_items (id, organization_id, location_id, category_id, slug, name, description, price, photos, tags, status, position, builder, cover) values (${q(iid)}, ${q(org)}, ${q(loc)}, ${q(cid)}, ${q(it.id)}, ${j(it.name)}, ${j(it.description ?? null)}, ${it.price}, ${arr(photos)}, ${arr(it.tags)}, ${it.status === "hidden" ? "'hidden'" : "'published'"}, ${ii}, ${q(it.builder ?? null)}, ${q(it.cover ?? null)}) on conflict (id) do nothing;`,
-      );
-      it.variants.forEach((va, vi) =>
-        out.push(
-          `insert into public.menu_variants (id, organization_id, item_id, name, price, position) values (${q(uuid(`var:${v.slug}:${it.id}:${va.id}`))}, ${q(org)}, ${q(iid)}, ${j(va.name)}, ${va.price}, ${vi}) on conflict (id) do nothing;`,
-        ),
-      );
-      it.modifierGroups.forEach((g, gi) => {
-        groups.set(g.id, g);
-        out.push(
-          `insert into public.item_modifier_groups (organization_id, item_id, group_id, position) values (${q(org)}, ${q(iid)}, ${q(uuid(`grp:${v.slug}:${g.id}`))}, ${gi}) on conflict do nothing;`,
-        );
-      });
-    });
-  });
-  // The library first in the file order does not matter for Postgres: wrap in deferred insert below.
-  const lib: string[] = [];
-  for (const g of groups.values()) {
-    const gid = uuid(`grp:${v.slug}:${g.id}`);
-    lib.push(
-      `insert into public.modifier_groups (id, organization_id, location_id, name, required, min_pick, max_pick, display, default_option_id) values (${q(gid)}, ${q(org)}, ${q(loc)}, ${j(g.name)}, ${g.required}, ${g.required ? 1 : 0}, ${Math.max(1, g.max)}, ${q(g.display)}, ${g.defaultOptionId ? q(uuid(`opt:${v.slug}:${g.id}:${g.defaultOptionId}`)) : "null"}) on conflict (id) do nothing;`,
-    );
-    g.options.forEach((o, oi) =>
-      lib.push(
-        `insert into public.modifier_options (id, organization_id, group_id, name, price, position, note, logo, color) values (${q(uuid(`opt:${v.slug}:${g.id}:${o.id}`))}, ${q(org)}, ${q(gid)}, ${j(o.name)}, ${o.price}, ${oi}, ${j(o.note ?? null)}, ${q(o.logo ?? null)}, ${q((o as { color?: string }).color ?? null)}) on conflict (id) do nothing;`,
-      ),
-    );
-  }
-  // Groups must exist before dishes link to them.
-  const firstLink = out.findIndex((l) => l.startsWith("insert into public.item_modifier_groups"));
-  if (firstLink >= 0) out.splice(firstLink, 0, ...lib);
-  else out.push(...lib);
-
-  const t = TABLES[v.slug] ?? { hall: 8, terrace: 0 };
-  const zones = [
-    ["Hall", t.hall],
-    ["Terrace", t.terrace],
-  ] as const;
-  let n = 0;
-  zones.forEach(([name, count], zi) => {
-    if (!count) return;
-    const zid = uuid(`zone:${v.slug}:${name}`);
-    out.push(`insert into public.zones (id, organization_id, location_id, name, position) values (${q(zid)}, ${q(org)}, ${q(loc)}, ${q(name)}, ${zi}) on conflict (id) do nothing;`);
-    for (let i = 0; i < count; i++) {
-      n++;
-      out.push(
-        `insert into public.dining_tables (id, organization_id, location_id, zone_id, number, seats, x, y) values (${q(uuid(`table:${v.slug}:${n}`))}, ${q(org)}, ${q(loc)}, ${q(zid)}, ${n}, ${n % 5 === 0 ? 6 : n % 3 === 0 ? 2 : 4}, ${14 + (i % 4) * 24}, ${18 + Math.floor(i / 4) * 30}) on conflict (id) do nothing;`,
-      );
-    }
-  });
-  out.push(
-    `insert into public.join_links (id, organization_id, location_id, code) values (${q(uuid(`join:${v.slug}`))}, ${q(org)}, ${q(loc)}, ${q(v.slug.slice(0, 3).toUpperCase() + "TEAM")}) on conflict (id) do nothing;`,
-  );
-  return out.join("\n");
+  const groups = new Map<string, unknown>();
+  const cats = menu.categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    role: c.role,
+    station: station(c.role),
+    age: !!c.ageRestricted,
+    items: c.items.map((it) => {
+      for (const g of it.modifierGroups)
+        groups.set(g.id, {
+          id: g.id,
+          name: g.name,
+          required: g.required,
+          max: Math.max(1, g.max),
+          display: g.display,
+          def: g.defaultOptionId ?? null,
+          options: g.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            price: o.price,
+            note: o.note ?? null,
+            logo: o.logo ?? null,
+            color: (o as { color?: string }).color ?? null,
+          })),
+        });
+      return {
+        id: it.id,
+        name: it.name,
+        desc: it.description ?? null,
+        price: it.price,
+        photos: it.photo ? [it.photo] : [],
+        tags: it.tags,
+        status: it.status === "hidden" ? "hidden" : "published",
+        builder: it.builder ?? null,
+        cover: it.cover ?? null,
+        variants: it.variants.map((x) => ({ id: x.id, name: x.name, price: x.price })),
+        groups: it.modifierGroups.map((g) => g.id),
+      };
+    }),
+  }));
+  return {
+    slug: v.slug,
+    org: v.slug.replace(/-danang$/, ""),
+    name: v.name,
+    kind: v.type,
+    city: v.city,
+    currency: v.currency,
+    tz: v.timezone ?? "Asia/Ho_Chi_Minh",
+    langs: v.languages ?? ["en", "vi"],
+    service_bp: Math.round((v.serviceRate ?? 0.05) * 10000),
+    tables: TABLES[v.slug] ?? [8, 0],
+    groups: [...groups.values()],
+    cats,
+  };
 }
 
-const head = `-- yanyin.crm seed: the pilot venues and their real menus (generated by packages/db/scripts/seed.ts; do not edit by hand).
--- Safe to run more than once.
-begin;
+const LOADER = `-- yanyin.crm seed: the pilot venues and their real menus.
+-- Generated by packages/db/scripts/seed.ts from packages/seed; do not edit by hand. Safe to run more than once.
+
+create or replace function private.seed_venue(d jsonb) returns text
+language plpgsql set search_path = '' as $fn$
+declare
+  s text := d ->> 'slug';
+  org uuid := md5('org:' || s)::uuid;
+  loc uuid := md5('loc:' || s)::uuid;
+  c jsonb; i jsonb; x jsonb; g jsonb; o jsonb;
+  ci int := 0; ii int; xi int; n int := 0; z int;
+  zid uuid;
+  zn text;
+begin
+  insert into public.organizations (id, name, slug, country, currency)
+  values (org, d ->> 'name', d ->> 'org', 'VN', d ->> 'currency') on conflict (id) do nothing;
+  insert into public.locations (id, organization_id, name, slug, kind, city, timezone, languages, service_bp)
+  values (loc, org, d ->> 'name', s, d ->> 'kind', d ->> 'city', d ->> 'tz',
+          array(select jsonb_array_elements_text(d -> 'langs')), (d ->> 'service_bp')::int)
+  on conflict (id) do nothing;
+
+  for g in select * from jsonb_array_elements(d -> 'groups') loop
+    insert into public.modifier_groups (id, organization_id, location_id, name, required, min_pick, max_pick, display, default_option_id)
+    values (md5('grp:' || s || ':' || (g ->> 'id'))::uuid, org, loc, g -> 'name', (g ->> 'required')::boolean,
+            case when (g ->> 'required')::boolean then 1 else 0 end, (g ->> 'max')::int, g ->> 'display',
+            case when g ->> 'def' is null then null else md5('opt:' || s || ':' || (g ->> 'id') || ':' || (g ->> 'def'))::uuid end)
+    on conflict (id) do nothing;
+    xi := 0;
+    for o in select * from jsonb_array_elements(g -> 'options') loop
+      insert into public.modifier_options (id, organization_id, group_id, name, price, position, note, logo, color)
+      values (md5('opt:' || s || ':' || (g ->> 'id') || ':' || (o ->> 'id'))::uuid, org, md5('grp:' || s || ':' || (g ->> 'id'))::uuid,
+              o -> 'name', (o ->> 'price')::bigint, xi, nullif(o -> 'note', 'null'::jsonb), o ->> 'logo', o ->> 'color')
+      on conflict (id) do nothing;
+      xi := xi + 1;
+    end loop;
+  end loop;
+
+  for c in select * from jsonb_array_elements(d -> 'cats') loop
+    insert into public.menu_categories (id, organization_id, location_id, name, role, station, position, age_restricted)
+    values (md5('cat:' || s || ':' || (c ->> 'id'))::uuid, org, loc, c -> 'name', c ->> 'role', c ->> 'station', ci, (c ->> 'age')::boolean)
+    on conflict (id) do nothing;
+    ii := 0;
+    for i in select * from jsonb_array_elements(c -> 'items') loop
+      insert into public.menu_items (id, organization_id, location_id, category_id, slug, name, description, price, photos, tags, status, position, builder, cover)
+      values (md5('item:' || s || ':' || (i ->> 'id'))::uuid, org, loc, md5('cat:' || s || ':' || (c ->> 'id'))::uuid, i ->> 'id',
+              i -> 'name', nullif(i -> 'desc', 'null'::jsonb), (i ->> 'price')::bigint,
+              array(select jsonb_array_elements_text(i -> 'photos')), array(select jsonb_array_elements_text(i -> 'tags')),
+              i ->> 'status', ii, i ->> 'builder', i ->> 'cover')
+      on conflict (id) do nothing;
+      xi := 0;
+      for x in select * from jsonb_array_elements(i -> 'variants') loop
+        insert into public.menu_variants (id, organization_id, item_id, name, price, position)
+        values (md5('var:' || s || ':' || (i ->> 'id') || ':' || (x ->> 'id'))::uuid, org, md5('item:' || s || ':' || (i ->> 'id'))::uuid,
+                x -> 'name', (x ->> 'price')::bigint, xi)
+        on conflict (id) do nothing;
+        xi := xi + 1;
+      end loop;
+      xi := 0;
+      for x in select * from jsonb_array_elements(i -> 'groups') loop
+        insert into public.item_modifier_groups (organization_id, item_id, group_id, position)
+        values (org, md5('item:' || s || ':' || (i ->> 'id'))::uuid, md5('grp:' || s || ':' || (x #>> '{}'))::uuid, xi)
+        on conflict do nothing;
+        xi := xi + 1;
+      end loop;
+      ii := ii + 1;
+    end loop;
+    ci := ci + 1;
+  end loop;
+
+  for z in 0 .. 1 loop
+    zn := case z when 0 then 'Hall' else 'Terrace' end;
+    continue when ((d -> 'tables') ->> z)::int = 0;
+    zid := md5('zone:' || s || ':' || zn)::uuid;
+    insert into public.zones (id, organization_id, location_id, name, position) values (zid, org, loc, zn, z) on conflict (id) do nothing;
+    for xi in 0 .. ((d -> 'tables') ->> z)::int - 1 loop
+      n := n + 1;
+      insert into public.dining_tables (id, organization_id, location_id, zone_id, number, seats, x, y)
+      values (md5('table:' || s || ':' || n)::uuid, org, loc, zid, n,
+              case when n % 5 = 0 then 6 when n % 3 = 0 then 2 else 4 end, 14 + (xi % 4) * 24, 18 + (xi / 4) * 30)
+      on conflict (id) do nothing;
+    end loop;
+  end loop;
+  insert into public.join_links (id, organization_id, location_id, code)
+  values (md5('join:' || s)::uuid, org, loc, upper(left(s, 3)) || 'TEAM') on conflict (id) do nothing;
+  return s || ': ' || (select count(*) from public.menu_items where location_id = loc) || ' dishes, ' || n || ' tables';
+end $fn$;
+revoke execute on function private.seed_venue(jsonb) from public, anon, authenticated;
 `;
-console.log(head + venueSlugs().map((s) => venue(getMenu(s)!)).join("\n\n") + "\ncommit;");
+
+const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const calls = venueSlugs()
+  .map((s) => `select private.seed_venue(${q(JSON.stringify(compact(getMenu(s)!)))}::jsonb);`)
+  .join("\n");
+console.log(LOADER + "\n" + calls);
