@@ -11,6 +11,8 @@
 | `yanyin-core` | Панель платформы | yanyin-core.satoshi-miyamoto78.workers.dev | core.<домен> |
 | `yanyin-site` | Сайт продукта (`apps/site`, статичный, без сборки) | yanyin-site.satoshi-miyamoto78.workers.dev | <домен> и www.<домен> |
 
+**Статус (3 декабря 2026):** все шесть проектов созданы в аккаунте Cloudflare и подключены к репозиторию (ветка `claude/brave-heisenberg-sc94ur`). Сайты приложений пересобираются, когда push меняет `apps/web`, `packages` или файлы pnpm; сайт продукта — когда меняется `apps/site`; правки `docs/` ничего не пересобирают (Build watch paths). Сборки идут по очереди, новая заменяет ждущую в очереди (статус «skipped»). Claude управляет ими через коннектор Cloudflare (Workers Builds API): создать проект, запустить сборку, прочитать логи.
+
 ## Создать проект (один раз на каждую поверхность)
 
 Cloudflare → Compute (Workers & Pages) → Create → Import a repository → `yanyin.crm`. Пример для `crew`, для остальных меняется только слово `crew`:
