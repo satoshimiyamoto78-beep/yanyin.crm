@@ -39,6 +39,7 @@ export const ROLE_NAMES: Record<StaffRole, string> = {
   waiter: "Waiter",
   bartender: "Bartender",
   cook: "Cook",
+  hookah: "Hookah master",
   host: "Host",
   runner: "Runner",
   accountant: "Accountant",

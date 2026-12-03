@@ -1,7 +1,7 @@
 "use client";
 
 import { formatMoney, levelFromXp, questPercent } from "@yanyin/domain";
-import { Bell, CakeSlice, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
+import { Bell, CakeSlice, ChefHat, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CrewData, CrewQuest } from "@/lib/demo-crew";
 import { haptic } from "@/lib/haptics";
@@ -22,6 +22,7 @@ import { useHandles, withHandles } from "@/lib/handles";
 import { CHECKLIST_OWNER, TEAM, WAITER_CHECKLIST, WAITER_RUN } from "@/lib/demo-team";
 import { NorthSky } from "@/components/system/NorthSky";
 import { Strip, StripBig, StripSquare } from "@/components/system/Strip";
+import type { ArtName } from "@/components/system/Art";
 import { ThemeToggle } from "@/components/system/ThemeToggle";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -109,6 +110,7 @@ export function CrewBoard({
   data,
   embedded,
   hot,
+  station,
   onGo,
   onNotify,
   onScan,
@@ -127,11 +129,13 @@ export function CrewBoard({
   embedded?: boolean;
   /** Live counters for the hot buttons (tables, orders, bookings). */
   hot?: CrewHot;
+  /** A cook or bartender without the hall pack: the big tile shows their station queue instead of the tables (ADR-027). */
+  station?: { art: ArtName; title: string; sub: string; hot: boolean; onOpen: () => void };
   onGo?: (tab: "tables" | "orders" | "bookings" | "settings") => void;
   onNotify?: (title: string, text?: string) => void;
   onScan?: () => void;
   /** Open a page at once (the quests, from the cabinet); closing it calls onStartPageClose. */
-  startPage?: "yours";
+  startPage?: "yours" | "chat";
   onStartPageClose?: () => void;
   dark?: boolean;
   onTheme?: () => void;
@@ -199,6 +203,11 @@ export function CrewBoard({
   const [goalInfo, setGoalInfo] = useState(false);
   const tr = useTr();
   const [page, setPage] = useState<"yours" | "board" | "badges" | "checklist" | "chat" | null>(startPage ?? null);
+  // The menu can open a home page (chat, quests) while home is already on screen.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow a page asked for from the nav
+    if (startPage) setPage(startPage);
+  }, [startPage]);
   const [stripEdit, setStripEdit] = useState(false);
   const holdStrip = useHoldToEdit(() => setStripEdit(true));
   const handles = useHandles();
@@ -229,7 +238,9 @@ export function CrewBoard({
       </button>
     ) : undefined;
   const tiles: Record<StripTile, React.ReactNode> = {
-    tables: (
+    tables: station ? (
+      <StripBig art={station.art} onClick={station.onOpen} icon={<ChefHat size={19} strokeWidth={2} />} title={station.title} sub={station.sub} tone={station.hot ? "orange" : "muted"} />
+    ) : (
       <StripBig
         art="tables"
         onClick={() => onGo?.("tables")}
@@ -463,7 +474,16 @@ export function CrewBoard({
         <p className="mt-6 text-center text-[13px] text-g-faint">{tr("Progress counts automatically from orders · leaderboards can be turned off by the venue")}</p>
       </div>
 
-      {page === "chat" && <ChatPage me={data.staff.id} team={team} onClose={() => setPage(null)} />}
+      {page === "chat" && (
+        <ChatPage
+          me={data.staff.id}
+          team={team}
+          onClose={() => {
+            setPage(null);
+            if (startPage) onStartPageClose?.();
+          }}
+        />
+      )}
       {(page === "yours" || page === "board") && (
         <QuestsPage
           tab={page}

@@ -9,7 +9,7 @@
  */
 
 /** What a person does. One person can hold several roles (a manager who also tends the bar). */
-export type StaffRole = "owner" | "admin" | "manager" | "waiter" | "bartender" | "cook" | "host" | "runner" | "accountant";
+export type StaffRole = "owner" | "admin" | "manager" | "waiter" | "bartender" | "cook" | "hookah" | "host" | "runner" | "accountant";
 
 /** Where work is done. Several people can share one station; tickets go to the station, not to a person. */
 export type Station = "hall" | "bar" | "hot" | "cold" | "grill" | "pastry" | "hookah";
@@ -48,6 +48,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   waiter: ["orders.take", "payments.take"],
   bartender: ["orders.take", "payments.take", "kds.bump", "stoplist.edit"],
   cook: ["kds.bump", "stoplist.edit"],
+  hookah: ["orders.take", "kds.bump", "stoplist.edit"],
   host: ["orders.take"],
   runner: ["kds.bump"],
   accountant: ["reports.view"],

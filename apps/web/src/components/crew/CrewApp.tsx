@@ -39,6 +39,13 @@ import {
   UserRound,
   Wallet,
   type LucideIcon,
+  MessagesSquare,
+  CalendarDays,
+  Wine,
+  Flame,
+  Sparkles,
+  Bell,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CrewData } from "@/lib/demo-crew";
@@ -46,7 +53,9 @@ import { bookingsStore, setterOf, tablesStore, ticketTotal, type Booking, type C
 import { useStopList } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
-import { OfflineBar } from "@/components/system/Kit";
+import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
+import { crewRolesStore, CREW_ROLES, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, stationRoles, type CrewRole } from "@/lib/crew-roles";
+import { PACK_ART, PACK_QUEUE, StationQueue, StopListView, type Pack } from "./StationQueue";
 import { haptic } from "@/lib/haptics";
 import { ScrollLock } from "@/lib/scroll-lock";
 import { Island, loadIfChanged, markShown, PeekCard, Reveal, useLongPress, type IslandNotice } from "@/components/guest/motion";
@@ -77,7 +86,7 @@ import { BadgesPage } from "./Collections";
 import { levelFromXp } from "@yanyin/domain";
 import { go } from "@/lib/surfaces";
 
-type Tab = "me" | "hall" | "tables" | "orders" | "bookings" | "cabinet";
+type Tab = "me" | "hall" | "tables" | "orders" | "bookings" | "cabinet" | "queue" | "stop";
 type HallSeg = "tables" | "orders" | "bookings";
 
 /** The last five days of takings, today last (earlier days are demo until the backend). */
@@ -211,7 +220,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     setMounted(true);
   }, []);
   const [pickHandle, setPickHandle] = useState(false);
-  const [roles, setRoles] = useState(false);
+  const [roleSwitch, setRoleSwitch] = useState(false);
   // News that mention me (or my station, or @all), from the admin console.
   const news = useNews();
   const myNews = useMemo(() => news.filter((p) => p.to.includes(ME_ID)), [news, ME_ID]);
@@ -219,7 +228,13 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const unread = inbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const [cabBadges, setCabBadges] = useState(false);
   // Quests opened from the cabinet: they live on the home tab, and closing them returns to the cabinet.
-  const [questsFromCabinet, setQuestsFromCabinet] = useState(false);
+  const [homePage, setHomePage] = useState<"yours" | "chat" | null>(null);
+  // Roles add up: each role adds its pack of sections to the common core (ADR-027).
+  const roles = crewRolesStore.use();
+  const shows = useMemo(() => sectionsOf(roles), [roles]);
+  const packs = stationRoles(roles).map((r) => ROLE_PACKS[r].station!) as Pack[];
+  const [pack, setPack] = useState<Pack>("kitchen");
+  const roleLine = `${roles.map((r) => tr(ROLE_PACKS[r].name)).join(" + ")} · Samarkand`;
   // Tables are one live state with the kitchen, the guest menu and the admin console.
   const tStore = tablesStore(floor);
   const tables = tStore.use();
@@ -376,10 +391,17 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   // A link can open a section directly (the host's seat opens Bookings: crew.html?tab=bookings).
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time deep link on mount
+    const linked = rolesFromLink(window.location.search);
+    if (linked) crewRolesStore.set(linked);
+    const rs = linked ?? crewRolesStore.get();
+    const st = stationRoles(rs);
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time deep link on mount */
+    if (st.length) setPack(ROLE_PACKS[st[0]!].station as Pack);
     if (t === "hall" || t === "tables" || t === "orders" || t === "bookings" || t === "cabinet") setTab(t);
+    // A cook or a bartender only (no hall pack) starts at their station's queue.
+    else if (st.length && !rs.some((r) => ROLE_PACKS[r].sections.includes("hall"))) setTab("queue");
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
-  const inHall = tab !== "me" && tab !== "cabinet";
   const go = (t: Tab) => {
     haptic("tick");
     setTab(t);
@@ -406,6 +428,78 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     nextBooking: todays[0]?.time,
   };
 
+  // Navigation: the common core, then one group per role pack (ADR-027).
+  const navGroups: { title?: string; items: NavItem[] }[] = [
+    {
+      items: [
+        { id: "me", label: tr("Home"), icon: House },
+        { id: "chat", label: tr("Chat"), icon: MessagesSquare },
+        { id: "cabinet", label: tr("Cabinet"), icon: BriefcaseBusiness },
+      ],
+    },
+    ...(shows.has("hall")
+      ? [
+          {
+            title: tr("Hall"),
+            items: (
+              [
+                { id: "hall", label: tr("Hall"), icon: LayoutGrid, badge: billCount },
+                { id: "tables", label: tr("Tables"), icon: Armchair },
+                { id: "orders", label: tr("Orders"), icon: ReceiptText },
+                { id: "bookings", label: tr("Bookings"), icon: CalendarDays },
+                { id: "bills", label: tr("Till"), icon: Wallet, badge: billCount },
+                { id: "kitchen", label: tr("Kitchen"), icon: ChefHat },
+              ] as NavItem[]
+            ).filter((it) => shows.has(it.id as Tab)),
+          },
+        ]
+      : []),
+    ...packs.map((pk) => ({
+      title: tr(pk === "bar" ? "Bar" : pk === "hookah" ? "Hookah" : "Kitchen"),
+      items: [
+        { id: `queue:${pk}`, label: tr(PACK_QUEUE[pk]), icon: pk === "bar" ? Wine : pk === "hookah" ? Flame : CookingPot },
+        { id: `stop:${pk}`, label: tr("Stop-list"), icon: Ban },
+      ] as NavItem[],
+    })),
+  ];
+  const navActive = tab === "queue" || tab === "stop" ? `${tab}:${pack}` : homePage === "chat" && tab === "me" ? "chat" : tab;
+  const pickNav = (id: string) => {
+    const [t, pk] = id.split(":") as [string, Pack | undefined];
+    if (pk) setPack(pk);
+    if (t === "chat") {
+      setHomePage("chat");
+      if (tab !== "me") go("me");
+      return;
+    }
+    if (t === "bills" || t === "kitchen") {
+      if (tab !== "hall") go("hall");
+      setHallPage(t);
+      return;
+    }
+    go(t as Tab);
+  };
+  const toggleRole = (r: CrewRole) => {
+    haptic("tick");
+    const next = roles.includes(r) ? roles.filter((x) => x !== r) : [...roles, r];
+    if (!next.length) return;
+    crewRolesStore.set(CREW_ROLES.filter((x) => next.includes(x)));
+    const st = stationRoles(next);
+    if (st.length && !st.some((x) => ROLE_PACKS[x].station === pack)) setPack(ROLE_PACKS[st[0]!].station as Pack);
+    if (!sectionsOf(next).has(tab)) go("me");
+  };
+  // Find: sections (from the menu), then tables, people and actions.
+  const findItems: FindItem[] = [
+    ...(shows.has("tables") ? tables.map((x) => ({ id: `t${x.no}`, label: tr("Table {n}", { n: x.no }), sub: tr(x.status === "free" ? "free" : x.status === "bill" ? "wants the bill" : x.status === "reserved" ? "reserved" : "busy"), icon: Armchair, group: tr("Tables"), keys: `table стол bàn ${x.no}`, onPick: () => setOpen(x.no) })) : []),
+    ...team.filter((p) => p.id !== ME_ID).map((p) => ({ id: `p${p.id}`, label: p.name, sub: `@${p.handle}`, icon: UserRound, group: tr("Team"), keys: p.roles.join(" "), onPick: () => pickNav("chat") })),
+    ...[
+      ...(shows.has("hall") ? [{ id: "a-scan", label: tr("Scan table QR"), icon: ScanLine, onPick: () => setScan(true) }, { id: "a-book", label: tr("New booking"), icon: CalendarPlus, onPick: () => setNewBooking(true) }] : []),
+      { id: "a-yan", label: tr("Ask Yan"), icon: Sparkles, onPick: () => setYan({}) },
+      { id: "a-inbox", label: tr("Notifications"), icon: Bell, onPick: () => setInboxOpen(true) },
+      { id: "a-profile", label: tr("Profile and settings"), icon: SettingsIcon, onPick: () => setProfile("profile") },
+      { id: "a-search", label: tr("Search orders, dishes, guests"), icon: Search, onPick: () => setSearching(true) },
+    ].map((a) => ({ ...a, group: tr("Actions") })),
+  ];
+
   return (
     <div className="app-column-page min-h-dvh bg-white text-g-ink">
       <OfflineBar text={tr("No internet · orders are saved and go out when it is back")} />
@@ -419,6 +513,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               { id: "bills", title: tr("Till"), value: compactMoney(tables.reduce((n, x) => n + (x.status !== "free" && x.status !== "reserved" ? plusService(ticketTotal(x.lines)) : 0), 0)).replace(/(\.\d)\d(M)/, "$1$2"), sub: hot.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("still to pay"), hot: hot.bills > 0, art: "check" },
               { id: "kitchen", title: tr("Kitchen"), value: String(hot.inKitchen), sub: tr("dish in work|dishes in work", { n: hot.inKitchen }), art: "kitchen" },
             ]}
+            only={shows}
             onOpen={(id) => (id === "bills" || id === "kitchen" ? setHallPage(id) : go(id))}
             actions={[
               { icon: ScanLine, label: tr("Scan"), onClick: () => setScan(true) },
@@ -494,6 +589,20 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             }}
           />
         )}
+        {tab === "queue" && (
+          <StationQueue
+            pack={pack}
+            tables={tables}
+            menu={menu}
+            itemById={itemById}
+            onState={(no, l, st) => {
+              patch(no, (x) => ({ ...x, lines: x.lines.map((y) => (y.id === l.id ? { ...y, state: st } : y)) }));
+              if (st === "ready") notify({ title: tr("{dish} is ready", { dish: dish(itemById.get(l.itemId)?.name) }), text: tr("Table {n} · the waiter is told", { n: no }) });
+            }}
+            onCallWaiter={(no) => notify({ title: tr("Waiter called to the pass"), text: tr("Table {n}", { n: no }) })}
+          />
+        )}
+        {tab === "stop" && <StopListView pack={pack} menu={menu} />}
         {tab === "cabinet" && (
           <CabinetView
             data={data}
@@ -503,7 +612,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             onReceipt={setReceipt}
             onBadges={() => setCabBadges(true)}
             onQuests={() => {
-              setQuestsFromCabinet(true);
+              setHomePage("yours");
               go("me");
             }}
           />
@@ -513,13 +622,29 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             data={data}
             embedded
             hot={hot}
+            station={
+              !shows.has("hall") && packs.length
+                ? (() => {
+                    const pk = packs.includes(pack) ? pack : packs[0]!;
+                    const q = tables.flatMap((x) => x.lines.filter((l) => !l.cancelled && !l.held && l.state !== "served" && l.state !== "ready" && itemById.get(l.itemId) && packStationOf(menu, itemById.get(l.itemId)!) === pk));
+                    return {
+                      art: PACK_ART[pk],
+                      title: tr("{n} in the queue", { n: q.reduce((n, l) => n + l.qty, 0) }),
+                      sub: tr(PACK_QUEUE[pk]),
+                      hot: q.some((l) => l.state === "new"),
+                      onOpen: () => pickNav(`queue:${pk}`),
+                    };
+                  })()
+                : undefined
+            }
             onGo={(t) => (t === "settings" ? setProfile("profile") : go(t))}
             onNotify={(title, text) => notify({ title, text })}
             onScan={() => setScan(true)}
-            startPage={questsFromCabinet ? "yours" : undefined}
+            startPage={homePage ?? undefined}
             onStartPageClose={() => {
-              setQuestsFromCabinet(false);
-              go("cabinet");
+              const from = homePage;
+              setHomePage(null);
+              if (from === "yours") go("cabinet");
             }}
             dark={scheme.dark}
             onTheme={scheme.toggle}
@@ -533,59 +658,71 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
         )}
       </div>
 
-      {/* Tab bar: a floating capsule (Home, Hall) and a separate round scan button, iOS 26 style. */}
-      <nav aria-label={tr("Sections")} className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(10px,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-[440px] items-center gap-2.5">
-          <div className="relative grid h-[56px] flex-1 grid-cols-3 rounded-full bg-white/95 p-1 ring-1 ring-black/5">
-            <span
-              aria-hidden
-              className="absolute top-1 bottom-1 left-1 rounded-full bg-g-fill transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ width: "calc((100% - 8px) / 3)", transform: `translateX(${(tab === "me" ? 0 : tab === "cabinet" ? 2 : 1) * 100}%)` }}
-            />
-            {(
-              [
-                ["me", tr("Home"), House, 0],
-                ["hall", tr("Hall"), LayoutGrid, billCount],
-                ["cabinet", tr("Cabinet"), BriefcaseBusiness, 0],
-              ] as const
-            ).map(([id, label, Icon, badge], i) => {
-              const on = i === 0 ? tab === "me" : i === 1 ? inHall : tab === "cabinet";
-              return (
-                <button
-                  key={label}
-                  onClick={() => go(id)}
-                  aria-current={on ? "page" : undefined}
-                  className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${on ? "text-g-ink" : "text-g-faint"}`}
-                >
-                  <Icon size={19} strokeWidth={on ? 2.1 : 1.8} />
-                  {label}
-                  {badge > 0 && <span className="blue-grad absolute top-1 left-[calc(50%+6px)] grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold">{badge}</span>}
-                </button>
-              );
-            })}
+      {/* The same navigation as the consoles: Find | ≡ at the bottom, Yan beside it (ADR-027). */}
+      <NavDock
+        always
+        label={tr("All sections")}
+        find={tr("Find")}
+        empty={tr("Nothing found")}
+        sectionsLabel={tr("Sections")}
+        groups={navGroups}
+        active={navActive}
+        onPick={pickNav}
+        items={findItems}
+        head={
+          <div className="flex items-center gap-3 px-1 pt-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a small local avatar */}
+            <img src={me.photo} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[16px] font-bold">
+                {me.first} {me.last}
+              </span>
+              <span className="block truncate text-[12.5px] text-g-muted">{roleLine}</span>
+            </span>
           </div>
-          {/* Yan sits right above the scan button: one tap to the shift assistant. */}
-          <div className="relative shrink-0">
-            <button
-              aria-label={tr("Ask Yan")}
-              onClick={() => {
-                haptic("light");
-                setYan({});
-              }}
-              className="press absolute bottom-[calc(100%+10px)] left-1/2 grid -translate-x-1/2 place-items-center rounded-full shadow-[0_8px_24px_-8px_rgba(47,91,255,0.55)] ring-4 ring-[var(--g-bg)]"
-            >
-              <YanOrb size={44} />
-            </button>
-            <button aria-label={tr("Scan table QR")} onClick={() => setScan(true)} className="blue-grad press grid size-[52px] place-items-center rounded-full">
-              <ScanLine size={21} strokeWidth={2} />
-            </button>
+        }
+        foot={
+          <div>
+            <p className="px-1 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{tr("My roles")}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {CREW_ROLES.map((r) => {
+                const on = roles.includes(r);
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleRole(r)}
+                    className={`press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold ${on ? "chip-blue" : "bg-g-fill text-g-muted"}`}
+                  >
+                    {on && <Check size={14} strokeWidth={3} />}
+                    {tr(ROLE_PACKS[r].name)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 px-1 text-[12px] leading-snug text-g-faint">{tr("The admin gives roles in the team; each role adds its sections. In the demo, tap to try.")}</p>
           </div>
-        </div>
-      </nav>
+        }
+        action={shows.has("hall") ? { icon: ScanLine, label: tr("Scan table QR"), onClick: () => setScan(true) } : undefined}
+        yan={
+          <button
+            type="button"
+            aria-label={tr("Ask Yan")}
+            onClick={() => {
+              haptic("light");
+              setYan({});
+            }}
+            className={`press grid place-items-center rounded-full shadow-[0_8px_24px_-8px_rgba(47,91,255,0.55)] ${shows.has("hall") ? "ring-4 ring-[var(--g-bg)]" : ""}`}
+          >
+            <YanOrb size={shows.has("hall") ? 44 : 52} />
+          </button>
+        }
+      />
 
       {profile === "profile" && (
         <ProfilePage
-          me={me}
+          me={{ ...me, role: roleLine }}
           level={levelFromXp(data.staff.xp)}
           badges={data.badges}
           onPersonal={() => setProfile("personal")}
@@ -596,10 +733,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           onTheme={scheme.toggle}
           handle={myHandle}
           onHandle={() => setPickHandle(true)}
-          onRoles={() => setRoles(true)}
+          onRoles={() => setRoleSwitch(true)}
         />
       )}
-      {roles && <RoleSwitch current="crew" onClose={() => setRoles(false)} />}
+      {roleSwitch && <RoleSwitch current="crew" onClose={() => setRoleSwitch(false)} />}
       {profile === "personal" && (
         <PersonalInfoPage
           me={me}
@@ -2207,15 +2344,19 @@ export function ShiftMoney({ history }: { history: ClosedOrder[] }) {
  * (tables, orders, bookings), each opening its own page; quick services below.
  */
 function HallHome({
-  sections,
+  sections: all,
+  only,
   onOpen,
   actions,
 }: {
   sections: HallSection[];
+  /** Sections the person's roles show (a host has no till or kitchen). */
+  only?: Set<string>;
   onOpen: (s: HallSection["id"]) => void;
   actions: { icon: LucideIcon; label: string; onClick: () => void }[];
 }) {
   const tr = useTr();
+  const sections = only ? all.filter((s) => only.has(s.id)) : all;
   const [first, ...rest] = sections;
   return (
     <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">

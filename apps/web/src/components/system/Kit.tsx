@@ -542,6 +542,7 @@ export function NavDock({
   foot,
   action,
   yan,
+  always,
 }: {
   groups: { title?: string; items: NavItem[] }[];
   active: string;
@@ -556,6 +557,8 @@ export function NavDock({
   foot?: ReactNode;
   action?: { icon: LucideIcon; label: string; onClick: () => void };
   yan?: ReactNode;
+  /** Phone-first apps (crew) keep the dock on every screen size; the consoles get a sidebar from 1024 px. */
+  always?: boolean;
 }) {
   const [mode, setMode] = useState<null | "menu" | "find">(null);
   const [q, setQ] = useState("");
@@ -633,7 +636,7 @@ export function NavDock({
     );
 
   return (
-    <div className="lg:hidden">
+    <div className={always ? "" : "lg:hidden"}>
       {mode && (
         <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={label}>
           <button type="button" aria-label={label} onClick={close} className="animate-fade absolute inset-0 bg-black/25 backdrop-blur-[2px]" />

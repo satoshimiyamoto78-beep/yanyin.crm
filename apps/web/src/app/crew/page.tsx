@@ -4,7 +4,7 @@ import { CrewApp } from "@/components/crew/CrewApp";
 import { demoCrew } from "@/lib/demo-crew";
 import { demoFloor } from "@/lib/demo-floor";
 
-export const metadata: Metadata = { title: "Waiter" };
+export const metadata: Metadata = { title: "Staff" };
 
 export default function CrewPage() {
   const menu = getMenu("samarkand-danang")!;
