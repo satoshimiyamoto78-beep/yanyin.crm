@@ -10,7 +10,8 @@
  * In the demo (one folder of flat .html files) every link stays relative.
  * In the split build (NEXT_PUBLIC_SPLIT=1) a link to another surface goes to
  * that surface's own site: https://<surface>.<domain> once NEXT_PUBLIC_DOMAIN is
- * set, otherwise the free https://yanyin-<surface>.pages.dev addresses.
+ * set, otherwise the free Cloudflare Workers addresses
+ * https://yanyin-<surface>.<account>.workers.dev (NEXT_PUBLIC_WORKERS_HOST overrides the account part).
  */
 
 import pages from "./surfaces.json";
@@ -25,8 +26,11 @@ const domain = process.env.NEXT_PUBLIC_DOMAIN;
 /** The surface this build serves; links to its own pages stay relative. */
 const self = process.env.NEXT_PUBLIC_SURFACE as Surface | undefined;
 
+/** The Cloudflare account's workers.dev subdomain, where the sites live until the domain is bought. */
+const workersHost = process.env.NEXT_PUBLIC_WORKERS_HOST ?? "satoshi-miyamoto78.workers.dev";
+
 export function surfaceOrigin(s: Surface): string {
-  return domain ? `https://${s}.${domain}` : `https://yanyin-${s}.pages.dev`;
+  return domain ? `https://${s}.${domain}` : `https://yanyin-${s}.${workersHost}`;
 }
 
 /** Which surface owns a page, from the viewer's side (login and join exist on several). */
