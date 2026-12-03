@@ -1044,24 +1044,38 @@ function YanMessage({
           </div>
         ) : null}
         {!streaming && m.facts?.length ? (
-          <div className="animate-rise mt-3 grid grid-cols-2 gap-2">
-            {m.facts.map((f) => (
-              <div
-                key={f.label}
-                className={`min-w-0 rounded-[16px] px-3 py-2.5 ${f.value.length > 26 ? "col-span-2" : ""} ${f.tone === "good" ? "bg-g-tint-green" : f.tone === "warn" || f.tone === "bad" ? "bg-g-tint-orange" : "bg-g-fill"}`}
-              >
-                <span className="block truncate text-[12px] text-g-muted">
-                  {f.label}
-                </span>
-                <span className="mt-0.5 block text-[15px] leading-snug font-semibold tabular-nums">
-                  {f.value}
-                </span>
-              </div>
-            ))}
+          // Figures as one quiet list: label left, value right; long text gets its own line.
+          <div className="animate-rise mt-2.5 divide-y divide-g-line overflow-hidden rounded-[16px] bg-g-fill">
+            {m.facts.map((f) => {
+              const long = f.value.length > 24;
+              const tone =
+                f.tone === "good"
+                  ? "text-g-green"
+                  : f.tone === "warn" || f.tone === "bad"
+                    ? "text-g-orange"
+                    : "";
+              return (
+                <div
+                  key={f.label}
+                  className={`px-3 py-2 ${long ? "" : "flex items-baseline justify-between gap-3"}`}
+                >
+                  <span
+                    className={`text-[13px] text-g-muted ${long ? "block" : "min-w-0 truncate"}`}
+                  >
+                    {f.label}
+                  </span>
+                  <span
+                    className={`text-[14px] font-semibold tabular-nums ${tone} ${long ? "mt-0.5 block leading-snug" : "shrink-0 text-right"}`}
+                  >
+                    {f.value}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         ) : null}
         {!streaming && m.acts?.length ? (
-          <div className="animate-rise mt-3 grid gap-2">
+          <div className="animate-rise mt-2.5 grid gap-1.5">
             {m.acts.map((a) => (
               <ActCard
                 key={a.cmd}
@@ -1099,69 +1113,81 @@ function ActCard({
 }) {
   const { tr } = usePrefs();
   const [armed, setArmed] = useState(false);
+  // Reads: one compact row, label and where it leads on one line.
   if (a.risk === "read")
     return (
       <button
         onClick={() => onAct("run")}
-        className="press flex items-center gap-3 rounded-[18px] bg-g-fill px-3.5 py-3 text-left"
+        className="press flex h-11 items-center gap-2 rounded-[14px] bg-g-fill pr-2.5 pl-3.5 text-left"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold">
-            {a.label}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">
+          {a.label}
           {a.sub && (
-            <span className="block truncate text-[12.5px] text-g-muted">
-              {a.sub}
-            </span>
+            <span className="ml-1.5 font-normal text-g-muted">{a.sub}</span>
           )}
         </span>
-        <ChevronRight size={18} className="shrink-0 text-g-faint" />
+        <ChevronRight size={17} className="shrink-0 text-g-faint" />
       </button>
     );
   const critical = a.risk === "critical";
+  // Cancelled or undone: one muted line, nothing to press.
+  if (st === "cancelled" || st === "undone")
+    return (
+      <p className="flex h-10 items-center gap-2 rounded-[14px] bg-g-fill px-3.5 text-[13.5px] text-g-muted">
+        <span className="min-w-0 flex-1 truncate line-through decoration-g-faint">
+          {a.label}
+        </span>
+        <span className="shrink-0">
+          {st === "cancelled" ? tr("Cancelled") : tr("Undone")}
+        </span>
+      </p>
+    );
+  const ok = st === "done";
   return (
     <div
-      className={`rounded-[20px] p-3.5 ${st === "done" ? "bg-g-tint-green" : "bg-g-fill"}`}
+      className={`rounded-[16px] p-2.5 pl-3 ${ok ? "bg-g-tint-green" : "bg-g-fill"}`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-2.5">
         <span
-          className={`grid size-9 shrink-0 place-items-center rounded-full ${st === "done" ? "bg-g-green text-white" : critical ? "bg-g-tint-orange text-g-orange" : "bg-g-tint-blue text-g-blue"}`}
+          className={`grid size-8 shrink-0 place-items-center rounded-full ${ok ? "bg-g-green text-white" : critical ? "bg-g-tint-orange text-g-orange" : "bg-g-tint-blue text-g-blue"}`}
         >
-          {st === "done" ? (
-            <Check size={17} strokeWidth={2.6} />
+          {ok ? (
+            <Check size={15} strokeWidth={2.8} />
           ) : critical ? (
-            <ShieldAlert size={17} strokeWidth={2.2} />
+            <ShieldAlert size={15} strokeWidth={2.3} />
           ) : (
-            <Sparkles size={17} strokeWidth={2.2} />
+            <Sparkles size={15} strokeWidth={2.3} />
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-snug font-semibold">
-            {a.label}
-          </span>
-          {a.sub && (
-            <span className="mt-0.5 block text-[12.5px] leading-snug text-g-muted">
-              {a.sub}
+          <span className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate text-[14.5px] leading-tight font-semibold">
+              {a.label}
             </span>
-          )}
-          <span className="mt-1 block text-[12px] text-g-muted">
-            {st === "done"
-              ? `${done ?? tr("Done")} · ${tr("in the journal, via Yan")}`
-              : st === "cancelled"
-                ? tr("Cancelled")
-                : st === "undone"
-                  ? tr("Undone · in the journal")
-                  : critical
-                    ? tr("Money, access or a mailing: confirm twice")
-                    : tr("Waits for your confirmation")}
+            {critical && !ok && (
+              <span className="shrink-0 rounded-full bg-g-tint-orange px-1.5 py-px text-[10.5px] font-bold text-g-orange">
+                {tr("2 steps")}
+              </span>
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-[12.5px] leading-tight text-g-muted">
+            {ok ? `${done ?? tr("Done")} · ${tr("in the journal")}` : a.sub}
           </span>
         </span>
+        {ok && canUndo && (
+          <button
+            onClick={() => onAct("undo")}
+            className="press h-8 shrink-0 rounded-full bg-g-card px-3 text-[13px] font-semibold"
+          >
+            {tr("Undo")}
+          </button>
+        )}
       </div>
       {!st && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-2.5 flex gap-1.5">
           <button
             onClick={() => onAct("cancel")}
-            className="press h-10 flex-1 rounded-full bg-g-card text-[14px] font-semibold"
+            className="press h-9 rounded-full bg-g-card px-4 text-[13.5px] font-semibold"
           >
             {tr("Cancel")}
           </button>
@@ -1174,19 +1200,11 @@ function ActCard({
               }
               onAct("run");
             }}
-            className={`press h-10 flex-[1.4] rounded-full text-[14px] font-semibold ${armed ? "bg-g-orange text-white" : "blue-grad"}`}
+            className={`press h-9 flex-1 rounded-full text-[13.5px] font-semibold ${armed ? "bg-g-orange text-white" : "blue-grad"}`}
           >
             {armed ? tr("Sure? Tap again") : tr("Confirm")}
           </button>
         </div>
-      )}
-      {st === "done" && canUndo && (
-        <button
-          onClick={() => onAct("undo")}
-          className="press mt-2 h-9 rounded-full bg-g-card px-4 text-[13.5px] font-semibold"
-        >
-          {tr("Undo")}
-        </button>
       )}
     </div>
   );

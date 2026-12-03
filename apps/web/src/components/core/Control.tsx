@@ -44,7 +44,6 @@ import {
   type AuditArea,
   type Override,
   type Plan,
-  type Stage,
   type TeamRole,
   type Venue,
 } from "@/lib/platform";
@@ -531,47 +530,51 @@ export function PlansView({ say }: { say: Say }) {
         <p className="text-[13.5px] text-g-muted">{tr("New prices apply to new venues at once and to current ones from their next invoice.")}</p>
         <Seg value={country} onPick={setCountry} options={Object.keys(CURRENCY).map((k) => ({ id: k, label: `${k} · ${CURRENCY[k]}` }))} />
       </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 md:grid-cols-2 md:gap-3">
         {PLANS.map((p) => {
           const s = plans[p];
-          const line = (label: string, value: number, key: "staff" | "venues" | "history", unlimited: string) => (
-            <label className="flex items-center justify-between gap-2 py-1.5 text-[14px]">
-              <span className="text-g-muted">{label}</span>
+          // Price on top, then the four limits in one row of small fields.
+          const mini = (label: string, value: number, key: "staff" | "venues" | "history" | "yan", unlimited: string) => (
+            <label className="min-w-0">
+              <span className="block truncate px-1 text-[11.5px] text-g-muted">{label}</span>
               <input
-                defaultValue={value || ""}
+                key={`${key}${value}`}
+                defaultValue={value ? (key === "yan" ? compactMoney(value).replace(/\s?₫/, "") : value) : ""}
                 placeholder={unlimited}
-                inputMode="numeric"
-                onBlur={(e) => num(e.target.value) !== value && setSpec(p, { [key]: num(e.target.value) }, `${label} ${num(e.target.value) || unlimited}`)}
-                className="w-20 rounded-full bg-g-card px-3 py-1.5 text-right font-semibold tabular-nums outline-none placeholder:text-g-faint"
+                inputMode={key === "yan" ? "text" : "numeric"}
+                onBlur={(e) => {
+                  const raw = e.target.value.trim().toLowerCase();
+                  const v = key === "yan" ? Math.round((parseFloat(raw) || 0) * (raw.endsWith("m") ? 1_000_000 : raw.endsWith("k") ? 1_000 : 1)) : num(raw);
+                  if (v !== value) setSpec(p, { [key]: v }, `${label} ${v || unlimited}`);
+                }}
+                className="mt-0.5 h-9 w-full rounded-[12px] bg-g-card px-2 text-center text-[14px] font-semibold tabular-nums outline-none placeholder:text-g-faint"
               />
             </label>
           );
           return (
-            <div key={p} className="rounded-[24px] bg-g-fill p-4">
-              <p className="text-[18px] font-bold">{p}</p>
-              <label className="mt-2 flex items-center gap-2 rounded-[16px] bg-g-card px-3 py-2">
+            <div key={p} className="rounded-[20px] bg-g-fill p-3">
+              <label className="flex items-center gap-2 rounded-[14px] bg-g-card py-1.5 pr-3 pl-3">
+                <span className="w-[72px] shrink-0 text-[15px] font-bold">{p}</span>
                 <input
                   key={country}
                   defaultValue={s.price[country] ? s.price[country]!.toLocaleString("en") : "0"}
                   inputMode="numeric"
+                  aria-label={`${p} · ${tr("price")}`}
                   onBlur={(e) => {
                     const v = num(e.target.value);
                     if (v === s.price[country]) return;
                     setSpec(p, { price: { ...s.price, [country]: v } }, `price ${country} ${v}`);
                     say(tr("{p}: new price in {c}", { p, c: country }));
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-[22px] font-bold tabular-nums outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-right text-[20px] font-bold tabular-nums outline-none"
                 />
-                <span className="text-[13px] text-g-muted">{CURRENCY[country]} / {tr("month")}</span>
+                <span className="shrink-0 text-[12px] text-g-muted">{CURRENCY[country]}/{tr("mo")}</span>
               </label>
-              <div className="mt-2 divide-y divide-g-line">
-                {line(tr("Staff"), s.staff, "staff", "∞")}
-                {line(tr("Venues"), s.venues, "venues", "∞")}
-                {line(tr("History, months"), s.history, "history", tr("all"))}
-                <label className="flex items-center justify-between gap-2 py-1.5 text-[14px]">
-                  <span className="text-g-muted">{tr("Yan, ₫ / month")}</span>
-                  <input defaultValue={s.yan.toLocaleString("en")} inputMode="numeric" onBlur={(e) => num(e.target.value) !== s.yan && setSpec(p, { yan: num(e.target.value) }, `Yan ${num(e.target.value)}`)} className="w-24 rounded-full bg-g-card px-3 py-1.5 text-right font-semibold tabular-nums outline-none" />
-                </label>
+              <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_1.25fr] gap-1.5">
+                {mini(tr("Staff"), s.staff, "staff", "∞")}
+                {mini(tr("Venues"), s.venues, "venues", "∞")}
+                {mini(tr("History, mo"), s.history, "history", tr("all"))}
+                {mini(tr("Yan, ₫"), s.yan, "yan", "0")}
               </div>
             </div>
           );
@@ -639,62 +642,85 @@ export function FeaturesView({ say }: { say: Say }) {
   const put = (id: string, f: (typeof all)[string]) => featureStore.set({ ...all, [id]: f });
   return (
     <div className="grid gap-3">
-      <p className="px-1 text-[13.5px] text-g-muted">{tr("Stage: Off — nobody has it; Beta — marked «Beta» for the plans below; On — for the plans below. Single venues can be switched in the venue's page.")}</p>
+      <p className="px-1 text-[13px] leading-snug text-g-muted">{tr("Stage: Off — nobody has it; Beta — marked «Beta» for the plans below; On — for the plans below. Single venues can be switched in the venue's page.")}</p>
+      <div className="grid gap-2 md:grid-cols-2 md:gap-3">
       {Object.entries(all).map(([id, f]) => {
         const custom = Object.values(venues).filter((c) => c.features?.[id] && c.features[id] !== "plan").length;
         return (
-          <div key={id} className={`rounded-[24px] p-4 ${f.killed ? "bg-g-tint-orange" : "bg-g-fill"}`}>
-            <div className="flex flex-wrap items-center gap-3">
+          <div key={id} className={`rounded-[20px] p-3 ${f.killed ? "bg-g-tint-orange" : "bg-g-fill"}`}>
+            {/* Name and state on one line, the emergency switch as a small round button. */}
+            <div className="flex items-center gap-2 pl-1">
               <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-bold">{tr(f.name)}</span>
-                <span className="block text-[12.5px] text-g-muted">
+                <span className="block truncate text-[15.5px] leading-tight font-bold">{tr(f.name)}</span>
+                <span className="mt-0.5 block truncate text-[12px] text-g-muted">
                   {f.killed ? tr("Switched off everywhere right now") : custom ? tr("{n} venues with their own setting", { n: custom }) : tr("Follows the plans")}
                 </span>
               </span>
-              <Seg
-                value={f.stage}
-                onPick={(s: Stage) => {
-                  put(id, { ...f, stage: s });
-                  audit("features", "{f}: stage {s}", { f: f.name, s });
-                  say(tr("{f}: {s}", { f: tr(f.name), s }));
-                }}
-                options={[
-                  { id: "off", label: tr("Off") },
-                  { id: "beta", label: tr("Beta"), tone: "chip-blue" },
-                  { id: "on", label: tr("On"), tone: "chip-green" },
-                ]}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  f.killed
-                    ? (put(id, { ...f, killed: false }), audit("features", "{f}: switched back on", { f: f.name }), say(tr("{f} is back", { f: tr(f.name) })))
-                    : setKill(id)
-                }
-                className={`press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold ${f.killed ? "blue-grad" : "chip-red"}`}
-              >
-                <Power size={14} /> {f.killed ? tr("Turn back on") : tr("Off everywhere")}
-              </button>
+              {f.killed ? (
+                <button
+                  type="button"
+                  onClick={() => (put(id, { ...f, killed: false }), audit("features", "{f}: switched back on", { f: f.name }), say(tr("{f} is back", { f: tr(f.name) })))}
+                  className="blue-grad press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold"
+                >
+                  <Power size={13} /> {tr("Turn back on")}
+                </button>
+              ) : (
+                <button type="button" aria-label={tr("Off everywhere")} title={tr("Off everywhere")} onClick={() => setKill(id)} className="press grid size-8 shrink-0 place-items-center rounded-full chip-red">
+                  <Power size={14} strokeWidth={2.4} />
+                </button>
+              )}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            {/* Stage: three equal parts of one bar. */}
+            <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-full bg-g-card p-1">
+              {(
+                [
+                  ["off", tr("Off"), "bg-g-fill-2 text-g-ink"],
+                  ["beta", tr("Beta"), "chip-blue"],
+                  ["on", tr("On"), "chip-green"],
+                ] as const
+              ).map(([st, label, tone]) => (
+                <button
+                  key={st}
+                  type="button"
+                  aria-pressed={f.stage === st}
+                  onClick={() => {
+                    haptic("tick");
+                    put(id, { ...f, stage: st });
+                    audit("features", "{f}: stage {s}", { f: f.name, s: st });
+                    say(tr("{f}: {s}", { f: tr(f.name), s: st }));
+                  }}
+                  className={`press h-8 rounded-full text-[13px] font-semibold ${f.stage === st ? tone : "text-g-muted"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {/* Plans: four chips in one row, blue when the plan has it. */}
+            <div className="mt-1.5 grid grid-cols-4 gap-1">
               {PLANS.map((p) => (
-                <label key={p} className="flex items-center gap-2 rounded-full bg-g-card py-1 pr-1 pl-3.5 text-[13.5px] font-semibold">
-                  {p}
-                  <Switch
-                    on={f.plans[p]}
-                    label={`${tr(f.name)} · ${p}`}
-                    onChange={(on) => {
-                      put(id, { ...f, plans: { ...f.plans, [p]: on } });
-                      audit("features", "{f} in {p}: {s}", { f: f.name, p, s: on ? "on" : "off" });
-                      say(tr("{f}: {p} updated for every venue on it", { f: tr(f.name), p }));
-                    }}
-                  />
-                </label>
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={f.plans[p]}
+                  aria-label={`${tr(f.name)} · ${p}`}
+                  onClick={() => {
+                    haptic("tick");
+                    const on = !f.plans[p];
+                    put(id, { ...f, plans: { ...f.plans, [p]: on } });
+                    audit("features", "{f} in {p}: {s}", { f: f.name, p, s: on ? "on" : "off" });
+                    say(tr("{f}: {p} updated for every venue on it", { f: tr(f.name), p }));
+                  }}
+                  className={`press flex h-8 min-w-0 items-center justify-center gap-1 rounded-full px-1 text-[12.5px] font-semibold ${f.plans[p] ? "chip-blue" : "bg-g-card text-g-faint line-through decoration-1"}`}
+                >
+                  {f.plans[p] && <Check size={12} strokeWidth={3} className="shrink-0" />}
+                  <span className="truncate">{p}</span>
+                </button>
               ))}
             </div>
           </div>
         );
       })}
+      </div>
       {kill && (
         <Confirm
           danger
@@ -731,13 +757,13 @@ export function YanView({ say }: { say: Say }) {
   const spent = VENUES.reduce((n, v) => n + v.ai, 0);
   return (
     <div className="grid gap-5">
-      <div className={`flex flex-wrap items-center gap-3 rounded-[24px] p-4 ${y.on ? "bg-g-fill" : "bg-g-tint-orange"}`}>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-bold">{y.on ? tr("Yan works for every venue") : tr("Yan is paused everywhere")}</span>
-          <span className="block text-[13px] text-g-muted">{tr("This month {a} · {p}% of MRR · alert at {x}%", { a: compactMoney(spent), p: Math.round((spent / mrr) * 100), x: y.alert })}</span>
+      <div className={`flex flex-col gap-3 rounded-[20px] p-3.5 sm:flex-row sm:items-center ${y.on ? "bg-g-fill" : "bg-g-tint-orange"}`}>
+        <span className="min-w-0 flex-1 pl-0.5">
+          <span className="block text-[16px] leading-tight font-bold">{y.on ? tr("Yan works for every venue") : tr("Yan is paused everywhere")}</span>
+          <span className="mt-0.5 block text-[13px] text-g-muted">{tr("This month {a} · {p}% of MRR · alert at {x}%", { a: compactMoney(spent), p: Math.round((spent / mrr) * 100), x: y.alert })}</span>
         </span>
-        <button type="button" onClick={() => (y.on ? setOff(true) : (put({ on: true }, "Yan switched back on"), say(tr("Yan is back"))))} className={`press flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-semibold ${y.on ? "chip-red" : "blue-grad"}`}>
-          <Power size={16} /> {y.on ? tr("Pause everywhere") : tr("Turn back on")}
+        <button type="button" onClick={() => (y.on ? setOff(true) : (put({ on: true }, "Yan switched back on"), say(tr("Yan is back"))))} className={`press flex h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold ${y.on ? "chip-red" : "blue-grad"}`}>
+          <Power size={15} /> {y.on ? tr("Pause everywhere") : tr("Turn back on")}
         </button>
       </div>
 
@@ -996,6 +1022,7 @@ export function TeamView({ say }: { say: Say }) {
   const team = teamStore.use();
   const [name, setName] = useState("");
   const [role, setRole] = useState<TeamRole>("support");
+  const [roleView, setRoleView] = useState<TeamRole>("support");
   return (
     <div className="grid gap-5">
       <div className="grid gap-2 md:grid-cols-2">
@@ -1046,7 +1073,22 @@ export function TeamView({ say }: { say: Say }) {
       </div>
       <section>
         <h3 className="mb-2 px-1 text-[20px] font-bold tracking-[-0.02em]">{tr("What each role can do")}</h3>
-        <div className="no-scrollbar -mx-5 overflow-x-auto px-5">
+        {/* Phones: pick a role, see what it may do. Computers: the full grid. */}
+        <div className="md:hidden">
+          <Seg value={roleView} onPick={setRoleView} options={(Object.keys(ROLE_CAN) as TeamRole[]).map((r) => ({ id: r, label: tr(ROLE_NAME[r]) }))} />
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            {Object.keys(CAN_NAME).map((k) => {
+              const yes = ROLE_CAN[roleView].includes(k);
+              return (
+                <span key={k} className={`flex h-10 min-w-0 items-center gap-2 rounded-[14px] px-3 text-[13.5px] font-semibold ${yes ? "bg-g-fill" : "bg-g-fill/50 text-g-faint"}`}>
+                  {yes ? <Check size={15} strokeWidth={3} className="shrink-0 text-g-green" /> : <span className="w-[15px] shrink-0 text-center">—</span>}
+                  <span className="truncate">{tr(CAN_NAME[k]!)}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        <div className="no-scrollbar -mx-5 hidden overflow-x-auto px-5 md:block">
           <div className="grid min-w-[620px] gap-1.5" style={{ gridTemplateColumns: "minmax(180px,1fr) repeat(4, 100px)" }}>
             <span />
             {(Object.keys(ROLE_CAN) as TeamRole[]).map((r) => (
@@ -1098,7 +1140,23 @@ export function DataView({ say }: { say: Say }) {
         </p>
         <p className="mt-1.5 text-[14px] leading-snug text-g-ink-2">{tr("You control the platform fully. A venue's own data (bills, guests, chats) stays in the database and is opened only through support access: with a reason, for a limited time, the owner is told and it is in the journal. This is what owners trust, and what the law asks.")}</p>
       </div>
-      <div className="no-scrollbar -mx-5 overflow-x-auto px-5">
+      {/* Phones: one card per kind of data, three short facts under its name. */}
+      <div className="grid gap-1.5 md:hidden">
+        {ROWS.map(([what, long, who, you]) => (
+          <div key={what} className="rounded-[16px] bg-g-fill px-3.5 py-3">
+            <p className="text-[14.5px] leading-snug font-semibold">{tr(what)}</p>
+            <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[13px] leading-snug">
+              <dt className="text-g-muted">{tr("How long")}</dt>
+              <dd>{tr(long)}</dd>
+              <dt className="text-g-muted">{tr("Who sees it")}</dt>
+              <dd>{tr(who)}</dd>
+              <dt className="text-g-muted">{tr("You")}</dt>
+              <dd>{tr(you)}</dd>
+            </dl>
+          </div>
+        ))}
+      </div>
+      <div className="no-scrollbar -mx-5 hidden overflow-x-auto px-5 md:block">
         <table className="w-full min-w-[760px] border-separate border-spacing-y-1.5 text-[14px]">
           <thead>
             <tr className="text-left text-[12px] font-semibold tracking-[0.06em] text-g-muted uppercase">

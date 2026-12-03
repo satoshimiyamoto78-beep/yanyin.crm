@@ -2412,6 +2412,12 @@ export const RU_OPS: Record<string, string> = {
   "Maintenance mode off · via Yan": "Техработы выключены · через Яна",
   "Announcement draft · via Yan": "Черновик объявления · через Яна",
   "{f}: stage {s} · via Yan": "{f}: стадия {s} · через Яна",
+  "2 steps": "2 шага",
+  "Undone": "Отменено",
+  "in the journal": "в журнале",
+  "History, mo": "История, мес",
+  "Yan, ₫": "Ян, ₫",
+  "mo": "мес",
 };
 export const VI_OPS: Record<string, string> = {
   "You are invited to {venue}": "Bạn được mời vào {venue}",
@@ -4429,4 +4435,10 @@ export const VI_OPS: Record<string, string> = {
   "Maintenance mode off · via Yan": "Tắt bảo trì · qua Yan",
   "Announcement draft · via Yan": "Bản nháp thông báo · qua Yan",
   "{f}: stage {s} · via Yan": "{f}: giai đoạn {s} · qua Yan",
+  "2 steps": "2 bước",
+  "Undone": "Đã hoàn tác",
+  "in the journal": "trong nhật ký",
+  "History, mo": "Lịch sử, th",
+  "Yan, ₫": "Yan, ₫",
+  "mo": "th",
 };
