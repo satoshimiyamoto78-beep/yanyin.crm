@@ -1,0 +1,7 @@
+{
+  "menu": { "home": "", "pages": ["m"], "name": "yanyin menu" },
+  "crew": { "home": "crew", "pages": ["crew", "join", "login"], "name": "yanyin crew" },
+  "kitchen": { "home": "kitchen", "pages": ["kitchen", "login"], "name": "yanyin kitchen" },
+  "hq": { "home": "hq", "pages": ["hq", "start", "login"], "name": "yanyin hq" },
+  "core": { "home": "core", "pages": ["core", "login"], "name": "yanyin core" }
+}

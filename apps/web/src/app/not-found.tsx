@@ -1,3 +1,5 @@
+import { go } from "@/lib/surfaces";
+
 /* A lost link: the sky, one line in three languages, the way back. */
 export default function NotFound() {
   return (
@@ -10,7 +12,7 @@ export default function NotFound() {
           <br />
           The link may be old, or the table QR has changed.
         </p>
-        <a href="login.html" className="blue-grad press mt-8 flex h-14 items-center justify-center rounded-full text-[16px] font-semibold">
+        <a href={go("login")} className="blue-grad press mt-8 flex h-14 items-center justify-center rounded-full text-[16px] font-semibold">
           Back to yanyin
         </a>
       </div>

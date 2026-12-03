@@ -40,6 +40,7 @@ import { Sheet } from "@/components/guest/ui";
 import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
 import { BadgeEmblem } from "./Emblems";
 import { CREW_LANGS, usePrefs, type CrewLang, type NotifyPrefs } from "./prefs";
+import { go } from "@/lib/surfaces";
 
 export type Me = { first: string; last: string; phone: string; email: string; photo?: string; role: string };
 
@@ -240,7 +241,7 @@ export function ProfilePage({
             {tr("Switch role")}
           </button>
         )}
-        <a href="login.html" className="press mt-3 flex h-14 w-full items-center justify-center rounded-full bg-g-fill text-[16px] font-semibold text-[#e5484d]">
+        <a href={go("login")} className="press mt-3 flex h-14 w-full items-center justify-center rounded-full bg-g-fill text-[16px] font-semibold text-[#e5484d]">
           {tr("Sign out")}
         </a>
         <p className="mt-6 mb-4 text-center text-[12px] text-g-faint">{tr("Settings save on this phone and sync with your account later.")}</p>

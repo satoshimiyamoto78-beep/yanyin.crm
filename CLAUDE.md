@@ -51,6 +51,7 @@ something like `yanyin.app` (not decided yet, see `docs/04-decisions.md`).
 - `docs/08-roles-ids-checklists.md`: roles and stations (tickets go to a station, the whole station works them, nobody claims), staff @IDs and mentions, shift checklists, the bar/kitchen/admin screens
 - `docs/09-ui-map.md`: map of every screen (done / missing), device targets and the build order up to launch
 - `docs/10-platform-architecture.md`: platform architecture (ADR-019): core and ports, country packs, integrations in three tiers, events with outbox and queue, region cells, offline, reliability and security
+- `docs/12-deploy.md`: hosting (ADR-022): one codebase, five Cloudflare Pages sites (menu, crew, kitchen, hq, core), installable on a phone; cross-surface links only via `src/lib/surfaces.ts`
 - `docs/05-pilot-vietnam.md`: first launch country (Vietnam, Da Nang), pilot venues Samarkand and Zabey, e-invoice and payments
 - Interactive architecture scheme: https://claude.ai/artifact/SG8DvbBNPCJQNdibfwJ7WQ
 - Interactive platform map (ADR-019): https://claude.ai/artifact/JHtzfu3FzYajVA31HJywU2
@@ -85,7 +86,7 @@ Our theme uses `data-scheme` on `<html>`, not `data-theme` (the artifact viewer 
 
 TypeScript everywhere · Next.js (App Router) + Tailwind + shadcn/ui · Supabase
 (Postgres, Auth, Realtime, Storage) with Row Level Security for multi-tenancy ·
-Claude API for Yan · pgvector · Vercel hosting · Sentry · GitHub Actions.
+Claude API for Yan · pgvector · Cloudflare Pages hosting (ADR-022) · Sentry · GitHub Actions.
 Monorepo layout is planned in `docs/02-architecture.md`.
 
 ## Git

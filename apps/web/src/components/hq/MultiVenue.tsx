@@ -5,6 +5,7 @@ import { haptic } from "@/lib/haptics";
 import { ReportTable } from "@/components/system/ReportTable";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { useTr } from "@/components/crew/prefs";
+import { go } from "@/lib/surfaces";
 
 /*
  * Several venues (docs/07 §98): the owner sees all of them together and each
@@ -28,8 +29,8 @@ type V = {
   open: boolean;
 };
 const VENUES: V[] = [
-  { id: "samarkand", name: "Samarkand", kind: "Uzbek restaurant", href: "hq.html?as=owner", today: 14_620_000, month: 322_500_000, last: 296_000_000, guests: 2_140, food: 31, labour: 24, open: true },
-  { id: "zabey", name: "Zabey", kind: "Hookah lounge and pizza", href: "hq.html?as=owner&venue=zabey", today: 9_850_000, month: 211_300_000, last: 224_900_000, guests: 1_180, food: 27, labour: 21, open: true },
+  { id: "samarkand", name: "Samarkand", kind: "Uzbek restaurant", href: go("hq", "?as=owner"), today: 14_620_000, month: 322_500_000, last: 296_000_000, guests: 2_140, food: 31, labour: 24, open: true },
+  { id: "zabey", name: "Zabey", kind: "Hookah lounge and pizza", href: go("hq", "?as=owner&venue=zabey"), today: 9_850_000, month: 211_300_000, last: 224_900_000, guests: 1_180, food: 27, labour: 21, open: true },
 ];
 
 export function MultiVenue({ notify }: { notify: (t: string) => void }) {

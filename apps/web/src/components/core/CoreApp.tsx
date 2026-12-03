@@ -49,6 +49,7 @@ import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { CountriesView, HealthView, IncidentsView, MoreList } from "./CoreMore";
+import { go } from "@/lib/surfaces";
 
 /*
  * yanyin.core: the founder's console (docs/09, wave 4), computer first. The
@@ -687,7 +688,7 @@ function VenuePage({
       label={v.name}
       footer={
         <a
-          href="hq.html"
+          href={go("hq")}
           onClick={() => haptic("success")}
           className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
         >

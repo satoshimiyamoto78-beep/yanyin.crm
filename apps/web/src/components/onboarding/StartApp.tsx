@@ -7,6 +7,7 @@ import { ArtScene, type ArtName } from "@/components/system/Art";
 import { NorthSky } from "@/components/system/NorthSky";
 import { BrandQr, Choice, Field, PhotoPick, Row, Switch, TextField, useStepHistory } from "@/components/system/Kit";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
+import { go as pageHref, menuHref } from "@/lib/surfaces";
 
 /*
  * Connecting a venue in one sitting (docs/09, wave 1): the venue → the menu
@@ -106,7 +107,7 @@ function Start() {
                 <ChevronLeft size={22} strokeWidth={2} />
               </button>
             ) : (
-              <a href="login.html" aria-label={tr("Close")} className="press grid size-10 shrink-0 place-items-center rounded-full bg-white/15">
+              <a href={pageHref("login")} aria-label={tr("Close")} className="press grid size-10 shrink-0 place-items-center rounded-full bg-white/15">
                 <X size={20} strokeWidth={2} />
               </a>
             )}
@@ -561,10 +562,10 @@ function Ready({ s, tables, onEdit }: { s: Setup; tables: number; onEdit: (step:
             <span className="text-[13px] font-semibold text-g-blue">{tr("Edit")}</span>
           </button>
         ))}
-        <a href="hq.html" onClick={() => haptic("success")} className="blue-grad press mt-4 flex h-14 items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+        <a href={pageHref("hq")} onClick={() => haptic("success")} className="blue-grad press mt-4 flex h-14 items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
           {tr("Open the admin console")} <ArrowRight size={18} strokeWidth={2.2} />
         </a>
-        <a href="samarkand.html?table=1" onClick={() => haptic("light")} className="press flex h-12 items-center justify-center rounded-full bg-g-fill text-[15px] font-semibold">
+        <a href={menuHref("samarkand-danang", "?table=1")} onClick={() => haptic("light")} className="press flex h-12 items-center justify-center rounded-full bg-g-fill text-[15px] font-semibold">
           {tr("See the menu as a guest")}
         </a>
       </div>

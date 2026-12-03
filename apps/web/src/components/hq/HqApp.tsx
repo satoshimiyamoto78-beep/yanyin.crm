@@ -126,6 +126,7 @@ import { SectionTitle } from "@/components/crew/CrewBoard";
 import { compactMoney, ShiftMoney } from "@/components/crew/CrewApp";
 import { YanChat } from "@/components/crew/YanChat";
 import { CrewPrefsProvider, useDish, useTr } from "@/components/crew/prefs";
+import { go } from "@/lib/surfaces";
 
 /*
  * yanyin.hq: the owner's and admin's console, phone first, built from the same
@@ -160,7 +161,7 @@ const noop = () => () => {};
 const OWNER_ONLY: Section[] = ["finance", "reports", "venues"];
 const NOW = "12:45";
 /** The station screen is its own page (a wall tablet); the console links to it. */
-const openStation = () => window.open("kitchen.html", "_self");
+const openStation = () => window.open(go("kitchen"), "_self");
 const total5 = (subtotal: number, tip: number) =>
   subtotal + Math.round(subtotal * 0.05) + tip;
 

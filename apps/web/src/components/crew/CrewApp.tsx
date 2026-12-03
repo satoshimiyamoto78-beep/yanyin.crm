@@ -75,6 +75,7 @@ import { saveHandle, useHandles, withHandles } from "@/lib/handles";
 import { markRead, useNews } from "@/lib/news";
 import { BadgesPage } from "./Collections";
 import { levelFromXp } from "@yanyin/domain";
+import { go } from "@/lib/surfaces";
 
 type Tab = "me" | "hall" | "tables" | "orders" | "bookings" | "cabinet";
 type HallSeg = "tables" | "orders" | "bookings";
@@ -176,7 +177,7 @@ function AccessGate({ id, venue, children }: { id: string; venue: string; childr
             </span>
           ))}
         </div>
-        <a href="login.html" className="blue-grad press mt-auto flex h-14 items-center justify-center rounded-full text-[16px] font-semibold">
+        <a href={go("login")} className="blue-grad press mt-auto flex h-14 items-center justify-center rounded-full text-[16px] font-semibold">
           {tr("Choose another venue")}
         </a>
       </div>

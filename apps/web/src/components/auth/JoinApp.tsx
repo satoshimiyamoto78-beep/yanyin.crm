@@ -11,6 +11,7 @@ import { TextField, useStepHistory } from "@/components/system/Kit";
 import { HandlePicker } from "@/components/crew/HandlePicker";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { AuthFrame, CodeStep, ContactStep } from "./LoginApp";
+import { go } from "@/lib/surfaces";
 
 /*
  * Joining a venue (docs/07 §93). Two doors, one flow:
@@ -24,7 +25,7 @@ import { AuthFrame, CodeStep, ContactStep } from "./LoginApp";
  */
 const noop = () => () => {};
 
-const INVITE = { venue: "Samarkand", city: "Da Nang", by: "huong", byName: "Hương", role: "Waiter", station: "Hall", href: "crew.html", id: "staff-new" };
+const INVITE = { venue: "Samarkand", city: "Da Nang", by: "huong", byName: "Hương", role: "Waiter", station: "Hall", href: go("crew"), id: "staff-new" };
 
 export function JoinApp() {
   return (
@@ -143,7 +144,7 @@ function Waiting({ name, declined, role }: { name: string; declined: boolean; ro
             : tr("The admin of {venue} sees you in Requests and picks your role (you asked as {role}). This screen opens your app the moment they approve.", { venue: INVITE.venue, role: role.toLowerCase() })}
         </p>
         {!declined && (
-          <a href="hq.html?as=owner" className="press mt-auto flex h-12 items-center justify-center rounded-full bg-g-fill text-[14px] font-semibold text-g-muted">
+          <a href={go("hq", "?as=owner")} className="press mt-auto flex h-12 items-center justify-center rounded-full bg-g-fill text-[14px] font-semibold text-g-muted">
             {tr("Demo: open the admin console to approve")}
           </a>
         )}

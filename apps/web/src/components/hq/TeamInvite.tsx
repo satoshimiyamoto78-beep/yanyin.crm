@@ -23,6 +23,7 @@ import {
 import { Sheet } from "@/components/guest/ui";
 import { BrandQr, Switch, TextField } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
+import { go } from "@/lib/surfaces";
 
 /*
  * Joining the team (docs/07 §93). One link for the whole venue: the person
@@ -197,7 +198,7 @@ export function InviteSheet({
             <div
               className={`card flex items-center gap-4 rounded-[26px] p-4 transition-opacity ${link.open ? "" : "opacity-45"}`}
             >
-              <a href="join.html?team=1" className="press shrink-0">
+              <a href={go("join", "?team=1")} className="press shrink-0">
                 <BrandQr value={url} size={112} label={tr("Invite QR code")} />
               </a>
               <span className="min-w-0">
