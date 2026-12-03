@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BellRing, Check, ChefHat, Clock, CookingPot, Hourglass, Layers, MessageSquareText, Search, TriangleAlert, Users } from "lucide-react";
+import { BellRing, BookOpen, Check, ChefHat, Clock, CookingPot, Hourglass, Layers, MessageSquareText, Search, TriangleAlert, Users } from "lucide-react";
 import type { Menu, MenuItem } from "@yanyin/domain";
 import type { FloorTable, LineState, TicketLine } from "@/lib/demo-floor";
 import { haptic } from "@/lib/haptics";
@@ -11,6 +11,9 @@ import { TEAM } from "@/lib/demo-team";
 import { Sheet } from "@/components/guest/ui";
 import { ArtScene, type ArtName } from "@/components/system/Art";
 import { useDish, useTr } from "./prefs";
+import { DishInfo } from "@/components/kitchen/KdsParts";
+import { venueStation, type KdsLine } from "@/lib/demo-kitchen";
+import { logAction } from "@/lib/demo-settings";
 
 /*
  * The station pack of the staff app (ADR-027): the cook, the bartender or the
@@ -58,6 +61,7 @@ export function StationQueue({
   const dish = useDish();
   const [filter, setFilter] = useState<Filter>("all");
   const [peek, setPeek] = useState<number | null>(null);
+  const [info, setInfo] = useState<TicketLine | null>(null);
   const mine = (l: TicketLine) => {
     const it = itemById.get(l.itemId);
     return !!it && !l.cancelled && l.state !== "served" && packStationOf(menu, it) === pack;
@@ -153,7 +157,7 @@ export function StationQueue({
                 </header>
                 <div className="mt-2.5 divide-y divide-g-line rounded-[16px] bg-g-card px-3">
                   {lines.map((l) => (
-                    <QueueLine key={l.id} line={l} item={itemById.get(l.itemId)} since={x.since} name={dish(itemById.get(l.itemId)?.name)} onState={(s) => onState(x.no, l, s)} />
+                    <QueueLine key={l.id} line={l} item={itemById.get(l.itemId)} since={x.since} name={dish(itemById.get(l.itemId)?.name)} onState={(s) => onState(x.no, l, s)} onInfo={() => (haptic("light"), setInfo(l))} />
                   ))}
                 </div>
               </section>
@@ -168,13 +172,48 @@ export function StationQueue({
         </div>
       )}
 
+      {info && itemById.get(info.itemId) && (
+        <TechCardPage item={itemById.get(info.itemId)!} menu={menu} line={info} onClose={() => setInfo(null)} />
+      )}
       {table && <TableContext table={table} menu={menu} itemById={itemById} pack={pack} onClose={() => setPeek(null)} />}
     </div>
   );
 }
 
+/**
+ * The station's reference for one dish on a phone: the same tech card as the
+ * wall screen (photos, grams or ml, the method, allergens, stop-list), read-only
+ * for prices. Opened from a queue line or from the station's dish list.
+ */
+function TechCardPage({ item, menu, line, onClose }: { item: MenuItem; menu: Menu; line?: TicketLine; onClose: () => void }) {
+  const stop = useStopList();
+  const out = stop.includes(item.id);
+  const kds: KdsLine = {
+    id: line?.id ?? `ref-${item.id}`,
+    itemId: item.id,
+    name: item.name,
+    qty: line?.qty ?? 1,
+    station: venueStation(menu, item),
+    state: line?.state === "cooking" ? "making" : line?.state === "ready" ? "ready" : "new",
+    note: line?.note,
+  };
+  return (
+    <DishInfo
+      line={kds}
+      item={item}
+      station={kds.station}
+      out={out}
+      onStop={() => {
+        saveStopList(out ? stop.filter((x) => x !== item.id) : [...stop, item.id]);
+        logAction("kitchen", out ? "Back on the menu: {dish}" : "Stop-list: {dish}", false, "staff-linh", { dish: item.name.en ?? "" });
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
 /** One dish of the queue: what, how many, the note and allergens, and the one next step. */
-function QueueLine({ line: l, item, since, name, onState }: { line: TicketLine; item?: MenuItem; since?: string; name: string; onState: (s: LineState) => void }) {
+function QueueLine({ line: l, item, since, name, onState, onInfo }: { line: TicketLine; item?: MenuItem; since?: string; name: string; onState: (s: LineState) => void; onInfo: () => void }) {
   const tr = useTr();
   const m = ago(l.at ?? since);
   const next: { to: LineState; label: string; cls: string } | null = l.held
@@ -187,8 +226,11 @@ function QueueLine({ line: l, item, since, name, onState }: { line: TicketLine; 
   return (
     <div className={`flex min-w-0 items-center gap-2.5 py-2.5 ${l.held ? "opacity-55" : ""}`}>
       <span className="grid w-8 shrink-0 place-items-center text-[17px] font-bold tabular-nums">{l.qty}×</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] leading-snug font-semibold">{name}</span>
+      <button type="button" onClick={onInfo} aria-label={`${name} · ${tr("Tech card")}`} className="min-w-0 flex-1 text-left">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[14.5px] leading-snug font-semibold">{name}</span>
+          <BookOpen size={13} strokeWidth={2.2} className="shrink-0 text-g-faint" />
+        </span>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-g-muted">
           {l.held ? (
             <span className="flex items-center gap-1">
@@ -210,7 +252,7 @@ function QueueLine({ line: l, item, since, name, onState }: { line: TicketLine; 
             </span>
           )}
         </span>
-      </span>
+      </button>
       {next ? (
         <button type="button" onClick={() => (haptic(next.to === "ready" ? "success" : "tick"), onState(next.to))} className={`press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${next.cls}`}>
           {next.label}
@@ -288,6 +330,7 @@ export function StopListView({ pack, menu }: { pack: Pack; menu: Menu }) {
   const dish = useDish();
   const stop = useStopList();
   const [q, setQ] = useState("");
+  const [card, setCard] = useState<MenuItem | null>(null);
   const cats = useMemo(
     () =>
       menu.categories
@@ -325,16 +368,22 @@ export function StopListView({ pack, menu }: { pack: Pack; menu: Menu }) {
               {rows.map((i) => {
                 const out = stop.includes(i.id);
                 return (
-                  <button key={i.id} type="button" role="switch" aria-checked={!out} onClick={() => toggle(i.id)} className="press flex min-h-12 w-full items-center gap-3 py-2 text-left">
-                    <span className={`min-w-0 flex-1 truncate text-[14.5px] font-semibold ${out ? "text-g-faint line-through" : ""}`}>{dish(i.name)}</span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${out ? "chip-orange" : "chip-green"}`}>{out ? tr("Ran out") : tr("Available")}</span>
-                  </button>
+                  <div key={i.id} className="flex min-h-12 items-center gap-2 py-1.5">
+                    <button type="button" onClick={() => (haptic("light"), setCard(i))} aria-label={`${dish(i.name)} · ${tr("Tech card")}`} className="press flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left">
+                      <span className={`truncate text-[14.5px] font-semibold ${out ? "text-g-faint line-through" : ""}`}>{dish(i.name)}</span>
+                      <BookOpen size={13} strokeWidth={2.2} className="shrink-0 text-g-faint" />
+                    </button>
+                    <button type="button" role="switch" aria-checked={!out} aria-label={dish(i.name)} onClick={() => toggle(i.id)} className={`press shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${out ? "chip-orange" : "chip-green"}`}>
+                      {out ? tr("Ran out") : tr("Available")}
+                    </button>
+                  </div>
                 );
               })}
             </div>
           </section>
         );
       })}
+      {card && <TechCardPage item={card} menu={menu} onClose={() => setCard(null)} />}
     </div>
   );
 }
