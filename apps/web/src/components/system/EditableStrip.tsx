@@ -1,7 +1,13 @@
 "use client";
 
 import { Check, Minus, Plus } from "lucide-react";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { haptic } from "@/lib/haptics";
 import type { Block } from "./BlockLayout";
@@ -21,7 +27,13 @@ type Drag = {
   dy: number;
   x: number;
   y: number;
+  /** Released: the clone glides into its slot, then disappears. */
+  drop?: boolean;
 };
+
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** Clock for spacing out moves; only read in pointer handlers. */
+const now = () => performance.now();
 
 export function EditableStrip<T extends string>({
   layout,
@@ -53,15 +65,52 @@ export function EditableStrip<T extends string>({
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const refs = useRef(new Map<T, HTMLDivElement>());
+  const rects = useRef(new Map<T, DOMRect>());
+  const quiet = useRef(0);
   const visible = layout.filter((b) => b.on);
   const hidden = layout.filter((b) => !b.on);
+  const order = layout.map((b) => `${b.id}${b.on ? "" : "-"}`).join(",");
+
+  // FLIP: after every reorder each tile starts where it was and glides to its
+  // new place, so the others visibly make room instead of jumping.
+  useLayoutEffect(() => {
+    const next = new Map<T, DOMRect>();
+    refs.current.forEach((el, id) => {
+      // Measure the real slot, without any move still in flight.
+      el.style.transition = "none";
+      el.style.transform = "";
+      const r = el.getBoundingClientRect();
+      next.set(id, r);
+      const was = rects.current.get(id);
+      if (!was || !editing) return;
+      const dx = was.left - r.left;
+      const dy = was.top - r.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      void el.offsetWidth;
+      el.style.transition = `transform 0.34s ${EASE}`;
+      el.style.transform = "";
+    });
+    rects.current = next;
+  }, [order, editing]);
 
   // Move the dragged button to the slot of whichever button is under the finger.
+  // The finger has to reach the middle of a tile, and moves are spaced out, so the
+  // row never flickers back and forth while tiles are still gliding.
   const over = (x: number, y: number, id: T) => {
+    if (now() < quiet.current) return;
     for (const b of visible) {
       if (b.id === id) continue;
-      const r = refs.current.get(b.id)?.getBoundingClientRect();
-      if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom)
+      const r = rects.current.get(b.id);
+      if (!r) continue;
+      const mx = r.width * 0.22;
+      const my = r.height * 0.22;
+      if (
+        x < r.left + mx ||
+        x > r.right - mx ||
+        y < r.top + my ||
+        y > r.bottom - my
+      )
         continue;
       const vis = visible.filter((v) => v.id !== id);
       const at = vis.findIndex((v) => v.id === b.id);
@@ -69,6 +118,7 @@ export function EditableStrip<T extends string>({
       const to = visible.findIndex((v) => v.id === b.id);
       vis.splice(from < to ? at + 1 : at, 0, visible[from]!);
       haptic("tick");
+      quiet.current = now() + 300;
       onChange([...vis, ...hidden]);
       return;
     }
@@ -94,12 +144,16 @@ export function EditableStrip<T extends string>({
                 if (el) refs.current.set(b.id, el);
                 else refs.current.delete(b.id);
               }}
-              className={`edit-tile relative ${big(b.id) ? "row-span-2" : ""} ${drag?.id === b.id ? "opacity-25" : ""}`}
+              className={`relative ${big(b.id) ? "row-span-2" : ""}`}
               style={{ touchAction: "none" }}
               onPointerDown={(e) => {
                 if ((e.target as HTMLElement).closest("[data-nodrag]")) return;
                 const r = e.currentTarget.getBoundingClientRect();
                 e.currentTarget.setPointerCapture(e.pointerId);
+                // Fresh slots: the strip may have scrolled since the last layout.
+                refs.current.forEach((el, id) =>
+                  rects.current.set(id, el.getBoundingClientRect()),
+                );
                 haptic("light");
                 setDrag({
                   id: b.id,
@@ -112,16 +166,36 @@ export function EditableStrip<T extends string>({
                 });
               }}
               onPointerMove={(e) => {
-                if (drag?.id !== b.id) return;
+                if (drag?.id !== b.id || drag.drop) return;
                 setDrag({ ...drag, x: e.clientX, y: e.clientY });
                 over(e.clientX, e.clientY, b.id);
               }}
-              onPointerUp={() => setDrag(null)}
+              onPointerUp={(e) => {
+                if (drag?.id !== b.id) return;
+                // Glide the lifted copy into the slot, then put the tile back.
+                const r = e.currentTarget.getBoundingClientRect();
+                haptic("light");
+                setDrag({
+                  ...drag,
+                  drop: true,
+                  x: r.left + drag.dx,
+                  y: r.top + drag.dy,
+                });
+                setTimeout(() => setDrag(null), 240);
+              }}
               onPointerCancel={() => setDrag(null)}
             >
-              <div className="pointer-events-none select-none">
+              <div
+                className={`edit-tile pointer-events-none select-none transition-opacity duration-200 ${drag?.id === b.id ? "opacity-0" : ""}`}
+              >
                 {tiles[b.id]}
               </div>
+              {drag?.id === b.id && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 rounded-[24px] bg-white/10 ring-1 ring-white/25 ring-inset"
+                />
+              )}
               <button
                 data-nodrag
                 aria-label={hideLabel(labels[b.id])}
@@ -164,12 +238,17 @@ export function EditableStrip<T extends string>({
         <>
           {drag && (
             <div
-              className="pointer-events-none fixed z-[70] scale-105 drop-shadow-xl"
+              className="pointer-events-none fixed top-0 left-0 z-[70]"
               style={{
-                left: drag.x - drag.dx,
-                top: drag.y - drag.dy,
                 width: drag.w,
                 height: drag.h,
+                transform: `translate3d(${drag.x - drag.dx}px, ${drag.y - drag.dy}px, 0) scale(${drag.drop ? 1 : 1.07})`,
+                transition: drag.drop
+                  ? `transform 0.24s ${EASE}, filter 0.24s ${EASE}`
+                  : "none",
+                filter: drag.drop
+                  ? "drop-shadow(0 0 0 rgba(0,0,0,0))"
+                  : "drop-shadow(0 18px 28px rgba(0,0,0,0.35))",
               }}
             >
               {tiles[drag.id as T]}

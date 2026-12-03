@@ -30,6 +30,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
+  // Android: the keyboard shrinks the page, so fields and buttons stay above it.
+  interactiveWidget: "resizes-content",
   themeColor: "#ffffff",
 };
 

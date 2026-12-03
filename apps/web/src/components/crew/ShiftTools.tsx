@@ -91,48 +91,61 @@ export function ClockCard({
   return (
     <>
       {on ? (
-        // Live: the card itself moves (a slow flowing gradient, a sheen, a pulsing dot) and the clock ticks.
+        // Live: the same card as before the shift, same size; only its content changes.
+        // Green light breathes slowly from the bottom and the clock ticks.
         <button
           type="button"
           onClick={openStep}
-          className="shift-live press relative mt-6 block w-full overflow-hidden rounded-[26px] p-5 text-left text-white"
+          className="press relative mt-6 block w-full text-left"
         >
-          <span
-            aria-hidden
-            className="shift-sheen pointer-events-none absolute inset-0"
-          />
-          <span className="relative flex items-center gap-2 text-[13px] font-semibold">
-            <span className="relative grid size-2.5 place-items-center">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-white/80" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-white" />
-            </span>
-            {tr("Shift is on")}
-            <span className="ml-auto rounded-full bg-white/18 px-2.5 py-1 text-[12px] tabular-nums">
-              {tr("since {t}", { t: c.in! })}
-            </span>
-          </span>
-          <span className="relative mt-3 block text-[44px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-            {clock(secondsSince(c.in!))}
-          </span>
-          <span className="relative mt-4 block h-1.5 overflow-hidden rounded-full bg-white/20">
-            <span
-              className="block h-full rounded-full bg-white transition-[width] duration-1000"
-              style={{
-                width: `${Math.min(100, (secondsSince(c.in!) / (SHIFT_HOURS * 3600)) * 100)}%`,
-              }}
-            />
-          </span>
-          <span className="relative mt-3 flex items-center justify-between gap-3 text-[13px] text-white/80">
-            <span className="truncate">
-              {tr(
-                "Tap to close the shift · {n} closing item|Tap to close the shift · {n} closing items",
-                { n: closeLeft },
-              )}
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {tr("{n} h plan", { n: SHIFT_HOURS })}
-            </span>
-          </span>
+          <ArtScene
+            name="shifts"
+            layout="row"
+            focal={52}
+            className="rounded-[26px] p-4"
+            footer={
+              <>
+                <span
+                  aria-hidden
+                  className="shift-wave pointer-events-none absolute inset-x-[-10%] bottom-[-18px] -z-[5] h-[78%]"
+                >
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <p className="mt-3 flex items-center gap-3 pr-6 text-[13px] text-g-ink-2">
+                  <span className="truncate">
+                    {tr(
+                      "Tap to close the shift · {n} closing item|Tap to close the shift · {n} closing items",
+                      { n: closeLeft },
+                    )}
+                  </span>
+                </p>
+                <span className="absolute inset-x-4 bottom-[7px] h-[3px] overflow-hidden rounded-full bg-g-card/60">
+                  <span
+                    className="block h-full rounded-full bg-g-green transition-[width] duration-1000"
+                    style={{
+                      width: `${Math.min(100, (secondsSince(c.in!) / (SHIFT_HOURS * 3600)) * 100)}%`,
+                    }}
+                  />
+                </span>
+              </>
+            }
+          >
+            <p className="flex items-center gap-2 truncate text-[14px] leading-tight font-semibold text-g-ink-2">
+              <span className="live-dot size-2 shrink-0 rounded-full bg-g-green text-g-green" />
+              {tr("Shift is on")}
+              <span className="font-medium text-g-muted tabular-nums">
+                · {tr("since {t}", { t: c.in! })}
+              </span>
+            </p>
+            <p className="mt-1 text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums">
+              {clock(secondsSince(c.in!))}
+            </p>
+          </ArtScene>
         </button>
       ) : (
         <button

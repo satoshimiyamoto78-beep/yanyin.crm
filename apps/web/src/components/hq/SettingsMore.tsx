@@ -6,6 +6,7 @@ import {
   Cable,
   CalendarDays,
   ChefHat,
+  ListChecks,
   Coins,
   FileText,
   Gift,
@@ -187,7 +188,10 @@ const sub = "mb-2 px-1 text-[14px] font-semibold text-g-ink-2";
 
 /* ------------------------------------------------------------ Printers */
 
-const CONN: Record<PrinterDef["conn"], { label: string; icon: typeof Network }> = {
+const CONN: Record<
+  PrinterDef["conn"],
+  { label: string; icon: typeof Network }
+> = {
   lan: { label: "Network", icon: Network },
   usb: { label: "USB", icon: Cable },
   bt: { label: "Bluetooth", icon: Bluetooth },
@@ -284,7 +288,9 @@ export function PrintersPage({
         <PrinterSheet
           p={edit}
           onClose={() => setEdit(null)}
-          onTest={() => notify(tr("Test page sent to {name}", { name: tr(edit.name) }))}
+          onTest={() =>
+            notify(tr("Test page sent to {name}", { name: tr(edit.name) }))
+          }
           onRemove={
             list.some((x) => x.id === edit.id)
               ? () => {
@@ -343,7 +349,10 @@ function PrinterSheet({
     >
       <div className="grid gap-5 px-5 pt-1 pb-10">
         <Field label={tr("Name")}>
-          <TextField value={tr(d.name)} onChange={(v) => setD({ ...d, name: v })} />
+          <TextField
+            value={tr(d.name)}
+            onChange={(v) => setD({ ...d, name: v })}
+          />
         </Field>
         <div>
           <p className={sub}>{tr("Connection")}</p>
@@ -360,7 +369,9 @@ function PrinterSheet({
           label={d.conn === "lan" ? tr("IP address") : tr("Device")}
           hint={
             d.conn === "lan"
-              ? tr("Found on the Wi-Fi; type it only if search does not see it.")
+              ? tr(
+                  "Found on the Wi-Fi; type it only if search does not see it.",
+                )
               : tr("Through a station tablet: it must stay on.")
           }
         >
@@ -451,8 +462,7 @@ export function MoneyRulesPage({
 }) {
   const tr = useTr();
   const r = moneyRulesStore.use();
-  const put = (p: Partial<typeof r>) =>
-    moneyRulesStore.set({ ...r, ...p });
+  const put = (p: Partial<typeof r>) => moneyRulesStore.set({ ...r, ...p });
   // A worked example so the owner sees what the guest pays.
   const food = 500_000;
   const net = r.vatIncluded ? food / (1 + r.vat / 100) : food;
@@ -488,7 +498,11 @@ export function MoneyRulesPage({
           <Row
             icon={Receipt}
             title={tr("Prices in the menu include VAT")}
-            sub={tr(r.vatIncluded ? "The guest pays the menu price" : "VAT is added to the bill")}
+            sub={tr(
+              r.vatIncluded
+                ? "The guest pays the menu price"
+                : "VAT is added to the bill",
+            )}
             right={
               <Switch
                 on={r.vatIncluded}
@@ -554,7 +568,12 @@ export function MoneyRulesPage({
               value={r.tips.map(String)}
               onChange={(v) =>
                 v.length &&
-                put({ tips: v.map(Number).sort((a, b) => a - b).slice(0, 3) })
+                put({
+                  tips: v
+                    .map(Number)
+                    .sort((a, b) => a - b)
+                    .slice(0, 3),
+                })
               }
               options={["3", "5", "8", "10", "15", "20"].map((p) => ({
                 id: p,
@@ -591,10 +610,18 @@ export function MoneyRulesPage({
         </p>
         {[
           [tr("Food and drinks"), food],
-          [r.vatIncluded ? tr("of which VAT {n}%", { n: r.vat }) : tr("VAT {n}%", { n: r.vat }), vat],
+          [
+            r.vatIncluded
+              ? tr("of which VAT {n}%", { n: r.vat })
+              : tr("VAT {n}%", { n: r.vat }),
+            vat,
+          ],
           [tr("Service {n}%", { n: r.service }), service],
         ].map(([k, v]) => (
-          <p key={k as string} className="mt-1 flex justify-between text-[14px]">
+          <p
+            key={k as string}
+            className="mt-1 flex justify-between text-[14px]"
+          >
             <span className="text-g-muted">{k}</span>
             <span className="font-semibold tabular-nums">
               {Math.round(v as number).toLocaleString("en-US")} ₫
@@ -603,7 +630,9 @@ export function MoneyRulesPage({
         ))}
         <p className="mt-2 flex justify-between border-t border-g-line pt-2 text-[17px] font-bold">
           <span>{tr("The guest pays")}</span>
-          <span className="tabular-nums">{total.toLocaleString("en-US")} ₫</span>
+          <span className="tabular-nums">
+            {total.toLocaleString("en-US")} ₫
+          </span>
         </p>
       </div>
     </Page>
@@ -632,7 +661,11 @@ export function DiscountsPage({
         ? `−${compactMoney(d.value)}`
         : tr("free");
   return (
-    <Page label={tr("Discounts and promotions")} onClose={onClose} onDone={() => {}}>
+    <Page
+      label={tr("Discounts and promotions")}
+      onClose={onClose}
+      onDone={() => {}}
+    >
       <p className="px-1 text-[13px] text-g-muted">
         {tr(
           "Waiters pick a discount from this list, never a free number. A role that may not give it asks a manager to confirm on their phone.",
@@ -650,7 +683,9 @@ export function DiscountsPage({
               <Switch
                 on={d.on}
                 onChange={(on) =>
-                  discountsStore.set(list.map((x) => (x.id === d.id ? { ...x, on } : x)))
+                  discountsStore.set(
+                    list.map((x) => (x.id === d.id ? { ...x, on } : x)),
+                  )
                 }
                 label={tr(d.name)}
               />
@@ -688,7 +723,9 @@ export function DiscountsPage({
               <Switch
                 on={p.on}
                 onChange={(on) =>
-                  promosStore.set(promos.map((x) => (x.id === p.id ? { ...x, on } : x)))
+                  promosStore.set(
+                    promos.map((x) => (x.id === p.id ? { ...x, on } : x)),
+                  )
                 }
                 label={tr(p.name)}
               />
@@ -735,7 +772,11 @@ export function DiscountsPage({
                     ? list.map((x) => (x.id === edit.id ? edit : x))
                     : [...list, edit],
                 );
-                logAction("money", `Discount «${edit.name}» ${label(edit)}`, true);
+                logAction(
+                  "money",
+                  `Discount «${edit.name}» ${label(edit)}`,
+                  true,
+                );
                 haptic("success");
                 notify(tr("Saved"));
                 setEdit(null);
@@ -820,7 +861,10 @@ export function DiscountsPage({
                     ? promos.map((x) => (x.id === promo.id ? promo : x))
                     : [...promos, promo],
                 );
-                logAction("money", `Promotion «${promo.name}» ${promo.from}–${promo.to}`);
+                logAction(
+                  "money",
+                  `Promotion «${promo.name}» ${promo.from}–${promo.to}`,
+                );
                 haptic("success");
                 notify(tr("Saved"));
                 setPromo(null);
@@ -833,10 +877,18 @@ export function DiscountsPage({
         >
           <div className="grid gap-5 px-5 pt-1 pb-10">
             <Field label={tr("Name")}>
-              <TextField value={tr(promo.name)} onChange={(name) => setPromo({ ...promo, name })} placeholder={tr("Happy hour")} />
+              <TextField
+                value={tr(promo.name)}
+                onChange={(name) => setPromo({ ...promo, name })}
+                placeholder={tr("Happy hour")}
+              />
             </Field>
             <Field label={tr("What the guest gets")}>
-              <TextField value={tr(promo.text)} onChange={(text) => setPromo({ ...promo, text })} placeholder={tr("−20% on lemonades and beer")} />
+              <TextField
+                value={tr(promo.text)}
+                onChange={(text) => setPromo({ ...promo, text })}
+                placeholder={tr("−20% on lemonades and beer")}
+              />
             </Field>
             <div>
               <p className={sub}>{tr("Days")}</p>
@@ -852,7 +904,9 @@ export function DiscountsPage({
                         haptic("tick"),
                         setPromo({
                           ...promo,
-                          days: on ? promo.days.filter((x) => x !== i) : [...promo.days, i].sort(),
+                          days: on
+                            ? promo.days.filter((x) => x !== i)
+                            : [...promo.days, i].sort(),
                         })
                       )}
                       className={`press size-11 rounded-full text-[13.5px] font-semibold ${on ? "blue-grad" : "bg-g-fill text-g-ink-2"}`}
@@ -866,9 +920,17 @@ export function DiscountsPage({
             <p className="flex items-center justify-between gap-2 rounded-full bg-g-fill py-1.5 pr-1.5 pl-4 text-[14px] font-semibold">
               {tr("Time")}
               <span className="flex items-center gap-1.5">
-                <TimeChip value={promo.from} onChange={(from) => setPromo({ ...promo, from })} label={tr("From")} />
+                <TimeChip
+                  value={promo.from}
+                  onChange={(from) => setPromo({ ...promo, from })}
+                  label={tr("From")}
+                />
                 –
-                <TimeChip value={promo.to} onChange={(to) => setPromo({ ...promo, to })} label={tr("To")} />
+                <TimeChip
+                  value={promo.to}
+                  onChange={(to) => setPromo({ ...promo, to })}
+                  label={tr("To")}
+                />
               </span>
             </p>
           </div>
@@ -897,22 +959,44 @@ export function HoursPage({
     <Page
       label={tr("Opening hours")}
       onClose={onClose}
-      onDone={() => (logAction("settings", "Opening hours changed"), notify(tr("Saved")))}
+      onDone={() => (
+        logAction("settings", "Opening hours changed"),
+        notify(tr("Saved"))
+      )}
     >
       <Group>
         {h.week.map((d, i) => (
-          <div key={i} className="flex min-h-14 items-center gap-3 px-2.5 py-1.5">
-            <span className="w-10 shrink-0 text-[15px] font-semibold">{tr(DAYS[i]!)}</span>
+          <div
+            key={i}
+            className="flex min-h-14 items-center gap-3 px-2.5 py-1.5"
+          >
+            <span className="w-10 shrink-0 text-[15px] font-semibold">
+              {tr(DAYS[i]!)}
+            </span>
             {d.open ? (
               <span className="flex flex-1 items-center gap-1.5">
-                <TimeChip value={d.from} onChange={(from) => setDay(i, { from })} label={tr("From")} />
+                <TimeChip
+                  value={d.from}
+                  onChange={(from) => setDay(i, { from })}
+                  label={tr("From")}
+                />
                 –
-                <TimeChip value={d.to} onChange={(to) => setDay(i, { to })} label={tr("To")} />
+                <TimeChip
+                  value={d.to}
+                  onChange={(to) => setDay(i, { to })}
+                  label={tr("To")}
+                />
               </span>
             ) : (
-              <span className="flex-1 text-[14px] text-g-muted">{tr("Closed")}</span>
+              <span className="flex-1 text-[14px] text-g-muted">
+                {tr("Closed")}
+              </span>
             )}
-            <Switch on={d.open} onChange={(open) => setDay(i, { open })} label={tr(DAYS[i]!)} />
+            <Switch
+              on={d.open}
+              onChange={(open) => setDay(i, { open })}
+              label={tr(DAYS[i]!)}
+            />
           </div>
         ))}
       </Group>
@@ -941,7 +1025,9 @@ export function HoursPage({
               <button
                 type="button"
                 aria-label={tr("Remove")}
-                onClick={() => put({ holidays: h.holidays.filter((y) => y.id !== x.id) })}
+                onClick={() =>
+                  put({ holidays: h.holidays.filter((y) => y.id !== x.id) })
+                }
                 className="press grid size-9 place-items-center rounded-full bg-g-card text-[#e5484d]"
               >
                 <Trash2 size={15} />
@@ -971,7 +1057,12 @@ export function HoursPage({
             put({
               holidays: [
                 ...h.holidays,
-                { id: `h${h.holidays.length + 1}`, date: newDay.date.trim(), label: newDay.label.trim(), closed: true },
+                {
+                  id: `h${h.holidays.length + 1}`,
+                  date: newDay.date.trim(),
+                  label: newDay.label.trim(),
+                  closed: true,
+                },
               ],
             }),
             setNewDay({ date: "", label: "" }),
@@ -1009,16 +1100,34 @@ export function RegionalPage({
     <Page
       label={tr("Company and region")}
       onClose={onClose}
-      onDone={() => (logAction("settings", "Company details changed", true), notify(tr("Saved")))}
+      onDone={() => (
+        logAction("settings", "Company details changed", true),
+        notify(tr("Saved"))
+      )}
     >
-      <Field label={tr("Legal name")} hint={tr("Printed on receipts and e-invoices")}>
-        <TextField value={r.legal} onChange={(legal) => put({ legal })} prefix={<Store size={17} />} />
+      <Field
+        label={tr("Legal name")}
+        hint={tr("Printed on receipts and e-invoices")}
+      >
+        <TextField
+          value={r.legal}
+          onChange={(legal) => put({ legal })}
+          prefix={<Store size={17} />}
+        />
       </Field>
       <Group>
         <Row icon={ShieldCheck} title={tr("Tax code")} sub={tax} />
-        <Row icon={FileText} title={tr("E-invoice series")} sub={r.invoiceSeries} />
+        <Row
+          icon={FileText}
+          title={tr("E-invoice series")}
+          sub={r.invoiceSeries}
+        />
         <Row icon={Coins} title={tr("Currency")} sub="VND · ₫" />
-        <Row icon={CalendarDays} title={tr("Time zone")} sub="Asia/Ho_Chi_Minh · GMT+7" />
+        <Row
+          icon={CalendarDays}
+          title={tr("Time zone")}
+          sub="Asia/Ho_Chi_Minh · GMT+7"
+        />
       </Group>
       <div>
         <p className={sub}>{tr("Staff apps language")}</p>
@@ -1033,7 +1142,10 @@ export function RegionalPage({
         />
       </div>
       <Field label={tr("Line at the bottom of the receipt")}>
-        <TextField value={r.receiptFooter} onChange={(receiptFooter) => put({ receiptFooter })} />
+        <TextField
+          value={r.receiptFooter}
+          onChange={(receiptFooter) => put({ receiptFooter })}
+        />
       </Field>
       <p className="px-1 text-[12.5px] text-g-muted">
         {tr(
@@ -1046,13 +1158,19 @@ export function RegionalPage({
 
 /* ------------------------------------------------------------ Action journal */
 
-const AREAS: { id: JournalArea | "all" | "sensitive"; label: string; icon: typeof Tag }[] = [
+const AREAS: {
+  id: JournalArea | "all" | "sensitive";
+  label: string;
+  icon: typeof Tag;
+}[] = [
   { id: "all", label: "All", icon: FileText },
   { id: "sensitive", label: "Money and access", icon: Wallet },
   { id: "orders", label: "Orders", icon: Receipt },
   { id: "menu", label: "Menu", icon: Tag },
   { id: "team", label: "Team", icon: Users },
   { id: "shift", label: "Shifts", icon: CalendarDays },
+  { id: "kitchen", label: "Kitchen", icon: ChefHat },
+  { id: "checklist", label: "Checklists", icon: ListChecks },
   { id: "stock", label: "Stock", icon: Store },
   { id: "settings", label: "Settings", icon: ShieldCheck },
 ];
@@ -1064,15 +1182,26 @@ export function JournalPage({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState("");
   const shown = rows.filter(
     (r) =>
-      (area === "all" || (area === "sensitive" ? r.sensitive : r.area === area)) &&
-      (!q || r.text.toLowerCase().includes(q.toLowerCase())),
+      (area === "all" ||
+        (area === "sensitive" ? r.sensitive : r.area === area)) &&
+      (!q ||
+        `${r.text} ${Object.values(r.vars ?? {}).join(" ")}`
+          .toLowerCase()
+          .includes(q.toLowerCase())),
   );
   const days = [...new Set(shown.map((r) => r.day))];
   const who = (id: string) => TEAM.find((p) => p.id === id);
   return (
-    <Page label={tr("Action journal")} onClose={onClose} onDone={() => {}} done={tr("Close")}>
+    <Page
+      label={tr("Action journal")}
+      onClose={onClose}
+      onDone={() => {}}
+      done={tr("Close")}
+    >
       <p className="-mt-3 px-1 text-[13px] text-g-muted">
-        {tr("Who changed what and when. Nobody can edit or delete it, the owner included.")}
+        {tr(
+          "Who changed what and when. Nobody can edit or delete it, the owner included.",
+        )}
       </p>
       <input
         value={q}
@@ -1095,25 +1224,44 @@ export function JournalPage({ onClose }: { onClose: () => void }) {
       </div>
       {days.map((d) => (
         <div key={d}>
-          <p className={sub}>{tr(d === "today" ? "Today" : d === "yesterday" ? "Yesterday" : d)}</p>
+          <p className={sub}>
+            {tr(d === "today" ? "Today" : d === "yesterday" ? "Yesterday" : d)}
+          </p>
           <div className="stagger grid gap-1.5">
             {shown
               .filter((r) => r.day === d)
               .map((r) => {
                 const p = who(r.who);
                 return (
-                  <div key={r.id} className="flex items-start gap-3 rounded-[20px] bg-g-fill p-3">
+                  <div
+                    key={r.id}
+                    className="flex items-start gap-3 rounded-[20px] bg-g-fill p-3"
+                  >
                     <span className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-g-card text-[13px] font-bold">
                       {p ? <PersonPic p={p} /> : tr("You").slice(0, 1)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] leading-snug">{tr(r.text)}</span>
+                      <span className="block text-[14px] leading-snug">
+                        {tr(
+                          r.text,
+                          r.vars &&
+                            Object.fromEntries(
+                              Object.entries(r.vars).map(([k, v]) => [
+                                k,
+                                typeof v === "string" ? tr(v) : v,
+                              ]),
+                            ),
+                        )}
+                      </span>
                       <span className="mt-0.5 block text-[12px] text-g-muted">
                         {p?.name ?? tr("Owner")} · {r.at}
                       </span>
                     </span>
                     {r.sensitive && (
-                      <Wallet size={14} className="mt-1 shrink-0 text-g-orange" />
+                      <Wallet
+                        size={14}
+                        className="mt-1 shrink-0 text-g-orange"
+                      />
                     )}
                   </div>
                 );
@@ -1122,7 +1270,9 @@ export function JournalPage({ onClose }: { onClose: () => void }) {
         </div>
       ))}
       {!shown.length && (
-        <p className="rounded-[20px] bg-g-fill p-4 text-[14px] text-g-muted">{tr("Nothing found")}</p>
+        <p className="rounded-[20px] bg-g-fill p-4 text-[14px] text-g-muted">
+          {tr("Nothing found")}
+        </p>
       )}
     </Page>
   );

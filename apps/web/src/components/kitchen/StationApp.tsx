@@ -172,7 +172,6 @@ function chime() {
 
 /* ---------------------------------------------------------------- App */
 
-
 /** Tickets finished earlier in the shift (demo): table, waiter, in, out, dishes. */
 const HISTORY = [
   { table: 3, waiter: "linh", at: "10:42", done: "10:51", n: 4, voided: 0 },
@@ -200,7 +199,9 @@ function Screen({ menu }: { menu: Menu }) {
   const [dark, setDark] = useState(true);
   const [sound, setSound] = useState(true);
   const stop = useStopList();
-  const [sheet, setSheet] = useState<"stop" | "checklist" | "history" | null>(null);
+  const [sheet, setSheet] = useState<"stop" | "checklist" | "history" | null>(
+    null,
+  );
   const [runs, setRuns] = useState<Record<string, ChecklistRun>>({
     bar: BAR_RUN,
     kitchen: KITCHEN_RUN,
@@ -547,7 +548,10 @@ function Screen({ menu }: { menu: Menu }) {
             >
               <Ban size={19} strokeWidth={2} />
             </ToolButton>
-            <ToolButton label={tr("Shift history")} onClick={() => setSheet("history")}>
+            <ToolButton
+              label={tr("Shift history")}
+              onClick={() => setSheet("history")}
+            >
               <History size={19} strokeWidth={2} />
             </ToolButton>
             <ToolButton
@@ -682,25 +686,49 @@ function Screen({ menu }: { menu: Menu }) {
           item={itemOf(infoLine.itemId)}
           station={station}
           out={stop.includes(infoLine.itemId)}
-          onStop={() =>
+          onStop={() => {
+            const off = stop.includes(infoLine.itemId);
             saveStopList(
-              stop.includes(infoLine.itemId)
+              off
                 ? stop.filter((x) => x !== infoLine.itemId)
                 : [...stop, infoLine.itemId],
-            )
-          }
+            );
+            logAction(
+              "kitchen",
+              off ? "Back on the menu: {dish}" : "Stop-list: {dish}",
+              false,
+              "staff-dima",
+              { dish: infoLine.name.en ?? "" },
+            );
+          }}
           onVoid={(reason) => {
-            const o = all.find((x) => x.lines.some((l) => l.id === infoLine.id));
+            const o = all.find((x) =>
+              x.lines.some((l) => l.id === infoLine.id),
+            );
             if (!o) return;
             commit(o, {
               ...o,
               lines: o.lines.map((l) =>
-                l.id === infoLine.id ? { ...l, voided: { reason, at: hhmm(now) } } : l,
+                l.id === infoLine.id
+                  ? { ...l, voided: { reason, at: hhmm(now) } }
+                  : l,
               ),
             });
-            logAction("orders", `Kitchen cancelled ${infoLine.name.en} ×${infoLine.qty} on table ${o.table} · ${reason}`, false, "staff-dima");
+            logAction(
+              "kitchen",
+              "Cannot make {dish} · {reason}",
+              false,
+              "staff-dima",
+              {
+                dish: `${infoLine.name.en} ×${infoLine.qty} · ${tr("Table {n}", { n: o.table })}`,
+                reason,
+              },
+            );
             notify({
-              title: tr("@{h} is told: {dish} cancelled", { h: o.waiter, dish: dish(infoLine.name) }),
+              title: tr("@{h} is told: {dish} cancelled", {
+                h: o.waiter,
+                dish: dish(infoLine.name),
+              }),
               text: tr(reason),
               tone: "orange",
             });
@@ -710,22 +738,45 @@ function Screen({ menu }: { menu: Menu }) {
         />
       )}
       {sheet === "history" && (
-        <Sheet open onClose={() => setSheet(null)} label={tr("Shift history")} title={false}>
+        <Sheet
+          open
+          onClose={() => setSheet(null)}
+          label={tr("Shift history")}
+          title={false}
+        >
           <div className="grid gap-4 px-5 pt-1 pb-10">
             <h2 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">
               {tr("Shift history")}
             </h2>
             {(() => {
               const mins = (a: string, b: string) =>
-                Number(b.slice(0, 2)) * 60 + Number(b.slice(3)) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
+                Number(b.slice(0, 2)) * 60 +
+                Number(b.slice(3)) -
+                (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
               const past = [
                 ...HISTORY,
                 ...orders
                   .filter((o) => doneAt[o.id])
-                  .map((o) => ({ table: o.table, waiter: o.waiter, at: o.at, done: doneAt[o.id]!, n: o.lines.filter(mine).reduce((q, l) => q + l.qty, 0), voided: o.lines.filter((l) => l.voided && l.station === station).length })),
+                  .map((o) => ({
+                    table: o.table,
+                    waiter: o.waiter,
+                    at: o.at,
+                    done: doneAt[o.id]!,
+                    n: o.lines.filter(mine).reduce((q, l) => q + l.qty, 0),
+                    voided: o.lines.filter(
+                      (l) => l.voided && l.station === station,
+                    ).length,
+                  })),
               ];
-              const avg = Math.round(past.reduce((a, p) => a + mins(p.at, p.done), 0) / Math.max(1, past.length));
-              const late = past.filter((p) => mins(p.at, p.done) > (station === "bar" ? 5 : station === "cold" ? 8 : 15)).length;
+              const avg = Math.round(
+                past.reduce((a, p) => a + mins(p.at, p.done), 0) /
+                  Math.max(1, past.length),
+              );
+              const late = past.filter(
+                (p) =>
+                  mins(p.at, p.done) >
+                  (station === "bar" ? 5 : station === "cold" ? 8 : 15),
+              ).length;
               return (
                 <>
                   <div className="grid grid-cols-3 gap-2">
@@ -735,8 +786,12 @@ function Screen({ menu }: { menu: Menu }) {
                       [tr("Over the target"), String(late)],
                     ].map(([k, v]) => (
                       <div key={k} className="rounded-[20px] bg-g-fill p-3">
-                        <p className="text-[12px] font-semibold text-g-muted">{k}</p>
-                        <p className="text-[22px] font-bold tabular-nums">{v}</p>
+                        <p className="text-[12px] font-semibold text-g-muted">
+                          {k}
+                        </p>
+                        <p className="text-[22px] font-bold tabular-nums">
+                          {v}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -744,13 +799,23 @@ function Screen({ menu }: { menu: Menu }) {
                     {[...past].reverse().map((p, i) => {
                       const m = mins(p.at, p.done);
                       return (
-                        <div key={i} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-g-line" : ""}`}>
-                          <span className="w-16 shrink-0 text-[15px] font-bold tabular-nums">{tr("Table {n}", { n: p.table })}</span>
-                          <span className="min-w-0 flex-1 truncate text-[13px] text-g-muted">
-                            @{p.waiter} · {p.at} → {p.done} · {tr("{n} item|{n} items", { n: p.n })}
-                            {p.voided ? ` · ${tr("{n} cancelled", { n: p.voided })}` : ""}
+                        <div
+                          key={i}
+                          className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-g-line" : ""}`}
+                        >
+                          <span className="w-16 shrink-0 text-[15px] font-bold tabular-nums">
+                            {tr("Table {n}", { n: p.table })}
                           </span>
-                          <span className={`shrink-0 text-[14px] font-semibold tabular-nums ${m > 15 ? "text-[#e5484d]" : m > 8 ? "text-g-orange" : "text-g-green"}`}>
+                          <span className="min-w-0 flex-1 truncate text-[13px] text-g-muted">
+                            @{p.waiter} · {p.at} → {p.done} ·{" "}
+                            {tr("{n} item|{n} items", { n: p.n })}
+                            {p.voided
+                              ? ` · ${tr("{n} cancelled", { n: p.voided })}`
+                              : ""}
+                          </span>
+                          <span
+                            className={`shrink-0 text-[14px] font-semibold tabular-nums ${m > 15 ? "text-[#e5484d]" : m > 8 ? "text-g-orange" : "text-g-green"}`}
+                          >
                             {tr("{n} min", { n: m })}
                           </span>
                         </div>
@@ -791,6 +856,13 @@ function Screen({ menu }: { menu: Menu }) {
                         ? stop.filter((x) => x !== it.id)
                         : [...stop, it.id];
                       saveStopList(next);
+                      logAction(
+                        "kitchen",
+                        off ? "Back on the menu: {dish}" : "Stop-list: {dish}",
+                        false,
+                        "staff-dima",
+                        { dish: it.name.en ?? "" },
+                      );
                     }}
                     aria-pressed={off}
                     className="press flex min-w-0 items-center gap-3 rounded-full bg-g-fill p-1.5 pr-1.5 text-left"

@@ -28,6 +28,7 @@ import {
   type TechCard,
 } from "@/lib/techcards";
 import { TEAM } from "@/lib/demo-team";
+import { logAction } from "@/lib/demo-settings";
 import { VENUE_STATIONS, type KdsLine } from "@/lib/demo-kitchen";
 import { ArtTile } from "@/components/system/Art";
 import { NorthSky } from "@/components/system/NorthSky";
@@ -183,6 +184,15 @@ export function DishInfo({
               save({
                 photos: [...(card.photos ?? []), URL.createObjectURL(f)],
               });
+              logAction(
+                "kitchen",
+                "Plating photo added: {dish}",
+                false,
+                "staff-dima",
+                {
+                  dish: line.name.en ?? "",
+                },
+              );
               setShown(photos.length);
             }}
           />
@@ -328,6 +338,13 @@ export function DishInfo({
                     month: "short",
                   }),
                 });
+                logAction(
+                  "kitchen",
+                  "Cooking method updated: {dish}",
+                  false,
+                  TEAM.find((p) => p.handle === writer)?.id ?? "staff-dima",
+                  { dish: line.name.en ?? "" },
+                );
                 setEditing(false);
               }}
               className="blue-grad press h-11 flex-1 rounded-full text-[14px] font-semibold"
