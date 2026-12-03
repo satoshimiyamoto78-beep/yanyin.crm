@@ -1,5 +1,7 @@
 "use client";
 
+import { smallTalk } from "@/lib/yan-talk";
+import { askCloud } from "@/lib/yan-cloud";
 import {
   Armchair,
   ArrowUp,
@@ -373,7 +375,7 @@ export function YanChat({
   /** Whose chats these are; each console keeps its own history. */
   chats?: string;
 }) {
-  const { tr } = usePrefs();
+  const { tr, prefs } = usePrefs();
   const dish = useDish();
   const ctx: Ctx = { tables, bookings, items, history, money, name, tr, dish };
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -475,27 +477,36 @@ export function YanChat({
     return () => clearTimeout(t);
   }, [typing, msgs]);
 
+  // What the waiter sees, as text, for the cloud brain.
+  const crewContext = () =>
+    [
+      `Tables: ${tables.map((t) => `#${t.no} ${t.status}${t.lines.length ? ` (${t.lines.map((l) => `${dish(items.find((i) => i.id === l.itemId)?.name)}×${l.qty}`).join(", ")}; ${money(ticketTotal(t.lines))})` : ""}`).join("; ") || "none"}`,
+      `Bookings today: ${bookings.filter((b) => b.day === 0).map((b) => `${b.time} ${b.name} (${b.guests}) ${b.status}`).join("; ") || "none"}`,
+      `Closed bills this shift: ${history.length}`,
+      `Menu: ${items.slice(0, 140).map((i) => `${dish(i.name)}${i.tags.length ? ` [${i.tags.join(",")}]` : ""}${i.description?.en ? ` — ${i.description.en}` : ""}`).join("; ")}`,
+    ].join("\n");
+
   const ask = (q: string) => {
     const query = q.trim();
     if (!query || typing) return;
     haptic("light");
     setText("");
     const mine: Msg = { id: uid(), from: "me", text: query };
-    const yan: Msg = {
-      id: uid(),
-      from: "yan",
-      ...(agent?.answer(query) ??
-        (tables.length ? think(query, ctx) : null) ??
-        (agent
-          ? {
-              text: tr(
-                "I did not catch that yet. Ask me to find or open something, to analyse, to advise, or to change something; or tap a question below.",
-              ),
-              next: agent.starters.slice(0, 3).map((x) => x.text),
-            }
-          : greet(ctx))),
-    };
+    const yanId = uid();
+    const local =
+      smallTalk(query, { name: name.split(" ")[0], can: agent ? agent.starters.map((x) => x.text) : [tr("Who waits for the bill?"), tr("What to offer table 7?"), tr("Shift summary")] }) ??
+      agent?.answer(query) ??
+      (tables.length ? think(query, ctx) : null);
+    const fallback = agent
+      ? {
+          text: tr(
+            "I did not catch that yet. Ask me to find or open something, to analyse, to advise, or to change something; or tap a question below.",
+          ),
+          next: agent.starters.slice(0, 3).map((x) => x.text),
+        }
+      : greet(ctx);
     let id = cur;
+    const past = session?.msgs ?? [];
     if (!id || !session) {
       id = `s${Date.now().toString(36)}`;
       const title = query.length > 38 ? `${query.slice(0, 36)}…` : query;
@@ -510,15 +521,33 @@ export function YanChat({
           x.id === id ? { ...x, at: Date.now(), msgs: [...x.msgs, mine] } : x,
         ),
       );
-    // A short beat of "thinking", then the answer streams in.
-    setTyping({ id: yan.id, shown: -1 });
-    setTimeout(() => {
-      setSessions((ss) =>
-        ss.map((x) => (x.id === id ? { ...x, msgs: [...x.msgs, yan] } : x)),
+    // "Thinking" while the answer comes: a short beat for local answers, the real wait for the cloud.
+    setTyping({ id: yanId, shown: -1 });
+    const started = Date.now();
+    const reply = local
+      ? Promise.resolve(local)
+      : askCloud({
+          role: agent?.cloud?.role ?? "crew",
+          lang: prefs.lang === "ru" || prefs.lang === "vi" ? prefs.lang : "en",
+          q: query,
+          history: past.map((m) => ({ from: m.from, text: m.text })),
+          context: agent?.cloud ? agent.cloud.context() : crewContext(),
+          commands: agent?.cloud?.commands,
+          name,
+        }).then((r) => r ?? fallback);
+    void reply.then((r) => {
+      const yan: Msg = { id: yanId, from: "yan", ...r };
+      setTimeout(
+        () => {
+          setSessions((ss) =>
+            ss.map((x) => (x.id === id ? { ...x, msgs: [...x.msgs, yan] } : x)),
+          );
+          setTyping({ id: yan.id, shown: 0 });
+          haptic("tick");
+        },
+        Math.max(0, 700 - (Date.now() - started)),
       );
-      setTyping({ id: yan.id, shown: 0 });
-      haptic("tick");
-    }, 700);
+    });
   };
 
   // A question handed over from search starts its own chat right away.

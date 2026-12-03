@@ -220,7 +220,22 @@ export function coreAgent(d: { tr: Tr; money: (n: number) => string; find: FindI
     return null;
   };
 
+  const context = () =>
+    [
+      `Venues: ${VENUES.map((v) => `${v.id}: ${v.name}, ${v.city}, plan ${v.plan}, ${v.status}, MRR ${money(v.mrr)}, GMV ${money(v.gmv)}, AI cost ${money(v.ai)}, staff ${v.staff}, active ${v.active}, owner ${v.owner}`).join("; ")}`,
+      `Total MRR ${money(mrr)}, AI cost ${money(ai)}.`,
+      `Features: ${Object.entries(featureStore.get()).map(([k, f]) => `${k}: ${f.name} (${f.stage})`).join("; ")}`,
+    ].join("\n");
+  const commands = [
+    ...d.find.slice(0, 40).map((f) => ({ cmd: `find:${f.id}`, does: `open ${f.label}`, risk: "read" as const })),
+    { cmd: "yan:<venueId>:<1|0>", does: "switch Yan on or off for a venue", risk: "change" as const },
+    { cmd: "cap:<venueId>:<amount>", does: "set Yan's monthly limit for a venue", risk: "change" as const },
+    { cmd: "trial:<venueId>", does: "extend a venue's trial by 14 days", risk: "change" as const },
+    { cmd: "ann:<url-encoded text>", does: "save an announcement draft for owners", risk: "change" as const },
+    { cmd: "feat:<featureId>:<stage>", does: "set a feature's rollout stage", risk: "change" as const },
+  ];
   return {
+    cloud: { role: "core", context, commands },
     subtitle: tr("agent · acts with your rights"),
     hello: tr("I can find, analyse, advise and change things on the platform. Changes wait for your confirmation."),
     starters: [

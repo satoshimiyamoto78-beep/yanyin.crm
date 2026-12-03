@@ -1,4 +1,5 @@
 import type { FindItem } from "@/components/system/Kit";
+import type { CloudCommand, CloudRole } from "./yan-cloud";
 
 /*
  * Yan as an agent (ADR-026, docs/13). Every platform action is a command; Yan
@@ -29,6 +30,11 @@ export type YanAgent = {
   /** null when the agent has nothing to say; the chat then falls back to its own brain. */
   answer: (q: string) => AgentReply | null;
   run: (cmd: string) => RunResult | null;
+  /**
+   * The cloud brain for everything the rules above do not catch: who is asking,
+   * a text snapshot of what they see, and the commands Claude may propose.
+   */
+  cloud?: { role: CloudRole; context: () => string; commands: CloudCommand[] };
 };
 
 /* ------------------------------------------------------------ Matching helpers */

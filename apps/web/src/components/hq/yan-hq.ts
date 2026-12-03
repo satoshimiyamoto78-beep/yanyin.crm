@@ -6,12 +6,48 @@ import { postNews } from "@/lib/news";
 import { promosStore, logAction } from "@/lib/demo-settings";
 import { STOCK, stockStore, purchasesStore, daysLeft, suggestQty } from "@/lib/demo-stock";
 import { invitesStore } from "@/lib/demo-hr";
+import { badgeStore, liveStore, QUEST_OPEN, recount, type BadgeRule, type GameBadge, type LiveQuest, type QuestOpen, type Tier } from "@/lib/demo-game";
+import type { CloudCommand } from "@/lib/yan-cloud";
 import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 
 type Tr = (en: string, v?: Record<string, string | number>) => string;
 
 /** Everyone on the team, for "@all" posts. */
 type Mate = { id: string; name: string; handle: string };
+
+
+/* ------------------------------------------------- Quests and badges from words */
+
+/** All numbers in a query; money ones ("100к", "50k", "200 000", "100 тыс") separately. */
+function numbers(q: string) {
+  const money: number[] = [];
+  const plain: number[] = [];
+  let xp: number | null = null;
+  for (const m of q.matchAll(/(\d[\d\s]*\d|\d)\s*(к|k|тыс\p{L}*|000|₫|đ|донг\p{L}*|xp|опыт\p{L}*)?/giu)) {
+    const n = Number(m[1]!.replace(/\s/g, ""));
+    const u = (m[2] ?? "").toLowerCase();
+    if (/^(xp|опыт)/.test(u)) xp = n;
+    else if (/^(к|k|тыс)/.test(u)) money.push(n * 1000);
+    else if (u === "000" || n >= 10000) money.push(u === "000" ? n * 1000 : n);
+    else if (/^(₫|đ|донг)/.test(u)) money.push(n);
+    else plain.push(n);
+  }
+  return { money, plain, xp };
+}
+const quoted = (q: string) => q.match(/[«"“']([^»"”']{3,40})[»"”']/)?.[1]?.trim();
+
+type QuestDraft = Pick<LiveQuest, "title" | "mode" | "target" | "ends" | "xp" | "bonus" | "open" | "prize"> & { goal: "dishes" | "orders" | "reviews" | "speed" | "upsells" | "checklists" | "ontime"; dish?: string };
+type BadgeDraft = Pick<GameBadge, "name" | "text" | "tier" | "icon" | "rule">;
+const GOAL_UNIT: Record<QuestDraft["goal"], string> = { dishes: "dishes", orders: "orders", reviews: "reviews", speed: "tickets", upsells: "upsells", checklists: "checklists", ontime: "shifts" };
+const GOAL_NAME: Record<QuestDraft["goal"], string> = { dishes: "Sell dishes", orders: "Serve orders", reviews: "5-star reviews", speed: "Fast tickets", upsells: "Upsells", checklists: "Clean checklists", ontime: "On time to shift" };
+const enc = (o: unknown) => encodeURIComponent(JSON.stringify(o));
+const dec = <T,>(s: string): T | null => {
+  try {
+    return JSON.parse(decodeURIComponent(s)) as T;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Yan for the venue owner and admin (docs/13, hq tools). Finds and opens any
@@ -153,6 +189,62 @@ export function hqAgent(d: {
       return { text: tr("I will send an invite. The person signs in with the code and lands in the team with this role."), facts: [{ label: tr("Name"), value: name }, { label: tr("Role"), value: tr(role) }, { label: tr("Phone"), value: phone || "—" }], acts: [{ cmd: `invite:${encodeURIComponent(name)}:${role}:${encodeURIComponent(phone)}`, label: tr("Send the invite"), sub: tr("Gives access to the venue"), risk: "critical" }] };
     }
 
+    // Quests: Yan drafts one from plain words; the admin confirms. Nobody is assigned: people take it up.
+    if (/квест|quest|nhiệm vụ|челлендж|challenge/.test(s) && !/badge|бейдж|значок|ачивк|huy hiệu/.test(s)) {
+      const it = dishIn(q);
+      const goal: QuestDraft["goal"] = /отзыв|review|đánh giá|звезд|star/.test(s) ? "reviews" : /быстр|fast|скорост|nhanh/.test(s) ? "speed" : /допрод|upsell|bán thêm/.test(s) ? "upsells" : /чек-?лист|checklist/.test(s) ? "checklists" : /вовремя|опозд|on time|đúng giờ/.test(s) ? "ontime" : it ? "dishes" : /заказ|order|đơn/.test(s) ? "orders" : "dishes";
+      const n = numbers(q);
+      const target = n.plain.find((x) => x > 0 && x < 1000) ?? (goal === "reviews" ? 5 : 10);
+      const ends = /недел|week|tuần/.test(s) ? "End of week" : /месяц|month|tháng/.test(s) ? "End of month" : "End of shift";
+      const mode: LiveQuest["mode"] = /команд|team|cả đội|вместе|together/.test(s) ? "team" : /гонк|race|перв|first|đua/.test(s) ? "race" : "solo";
+      const open: QuestOpen = /кухн|kitchen|повар|bếp/.test(s) ? "kitchen" : /бар(?!ан)|bar\b|pha chế/.test(s) ? "bar" : /зал|hall|официант|waiter|sảnh|phục vụ/.test(s) ? "hall" : "all";
+      const prize = /выходн|day off|ngày nghỉ/.test(s) ? "Day off" : /ужин|dinner|bữa tối/.test(s) ? "Dinner for two" : undefined;
+      const dishName = goal === "dishes" && it ? dish(it.name) : undefined;
+      const title = quoted(q) ?? (dishName ? tr("{dish} challenge", { dish: dishName }) : tr(GOAL_NAME[goal]));
+      const draft: QuestDraft = { title, goal, dish: it && goal === "dishes" ? it.id : undefined, mode, target, ends, xp: n.xp ?? 150, bonus: n.money[0], open, prize };
+      return {
+        text: tr("Here is the quest. It appears for {who}, and each person decides whether to take it.", { who: tr(QUEST_OPEN[open]).toLowerCase() }),
+        facts: [
+          { label: tr("Name"), value: title },
+          { label: tr("Goal"), value: `${dishName ?? tr(GOAL_NAME[goal])} · ${target} ${tr(GOAL_UNIT[goal])}` },
+          { label: tr("Format"), value: tr(mode === "solo" ? "Solo" : mode === "team" ? "Team" : "Race") },
+          { label: tr("Until"), value: tr(ends) },
+          { label: tr("Reward"), value: [`+${draft.xp} XP`, draft.bonus ? money(draft.bonus) : "", prize ? tr(prize) : ""].filter(Boolean).join(" · "), tone: "good" },
+        ],
+        acts: [
+          { cmd: `quest-new:${enc(draft)}`, label: tr("Publish the quest"), sub: tr("Shows on the team's quest board at once"), risk: "change" },
+          { cmd: "go:quests", label: tr("Open quests to adjust"), risk: "read" },
+        ],
+        next: [tr("Make it a team quest"), tr("Add a day off as the prize")],
+      };
+    }
+
+    // Badges: an achievement people earn by a rule, or one the admin awards by hand.
+    if (/badge|бейдж|значок|ачивк|достижени|huy hiệu/.test(s) && /созда|сдела|нов|добав|придума|create|make|new|add|tạo/.test(s)) {
+      const n = numbers(q);
+      const target = n.plain.find((x) => x > 0 && x < 10000) ?? 10;
+      const metric: Extract<BadgeRule, { kind: "count" }>["metric"] | null = /допрод|upsell|bán thêm/.test(s) ? "upsells" : /быстр|fast|nhanh/.test(s) ? "fast_tickets" : /отзыв|review|звезд|star|đánh giá/.test(s) ? "five_stars" : /чек-?лист|checklist/.test(s) ? "checklists_clean" : /смен|shift|ca làm/.test(s) ? "shifts" : /блюд|dish|продаж|sell|món/.test(s) ? "dishes" : null;
+      const period = /за смен|per shift|in a shift|trong ca/.test(s) ? "shift" : /недел|week|tuần/.test(s) ? "week" : "ever";
+      const tier: Tier = /бронз|bronze|đồng/.test(s) ? "bronze" : /серебр|silver|bạc/.test(s) ? "silver" : /сапфир|sapphire/.test(s) ? "sapphire" : /алмаз|бриллиант|diamond|kim cương/.test(s) ? "diamond" : "gold";
+      const icon = metric === "upsells" ? "crown" : metric === "fast_tickets" ? "zap" : metric === "five_stars" ? "star" : metric === "checklists_clean" ? "shield" : metric === "shifts" ? "flame" : metric === "dishes" ? "target" : "heart";
+      const name = quoted(q) ?? tr(metric === "upsells" ? "Upsell master" : metric === "fast_tickets" ? "Quick hands" : metric === "five_stars" ? "Guest favourite" : metric === "checklists_clean" ? "Clean closer" : metric === "shifts" ? "Iron shift" : metric === "dishes" ? "Top seller" : "Team spirit");
+      const rule: BadgeRule = metric ? { kind: "count", metric, target, period } : { kind: "manual" };
+      const how = metric ? tr("{n} {what} {when}", { n: target, what: tr(metric === "upsells" ? "upsells" : metric === "fast_tickets" ? "tickets under a minute" : metric === "five_stars" ? "five-star reviews" : metric === "checklists_clean" ? "clean closing checklists" : metric === "shifts" ? "shifts" : "dishes sold"), when: tr(period === "shift" ? "in one shift" : period === "week" ? "in a week" : "in total") }) : tr("Awarded by the admin by hand");
+      const draft: BadgeDraft = { name, text: how, tier, icon, rule };
+      return {
+        text: tr("Here is the badge. People earn it themselves when they reach the rule; nobody is made to chase it."),
+        facts: [
+          { label: tr("Name"), value: name },
+          { label: tr("How to earn"), value: how },
+          { label: tr("Tier"), value: tr(tier[0]!.toUpperCase() + tier.slice(1)) },
+        ],
+        acts: [
+          { cmd: `badge-new:${enc(draft)}`, label: tr("Create the badge"), sub: tr("The team sees it in their collection"), risk: "change" },
+          { cmd: "go:quests", label: tr("Open badges to adjust"), risk: "read" },
+        ],
+      };
+    }
+
     // Analysis: today, sales, best dishes, a report.
     if (/today|сегодня|выручк|продаж|sales|итог|отч[её]т|report|doanh thu|hôm nay|báo cáo|лучш|best|top|хит/.test(s)) {
       const n = sold();
@@ -236,6 +328,44 @@ export function hqAgent(d: {
       logAction("stock", "Purchase order {id} drafted · via Yan", false, who, { id });
       return { done: tr("Draft {id} is in Stock → Purchases", { id }), undo };
     }
+    if (k === "quest-new") {
+      const q = dec<QuestDraft>(a);
+      if (!q) return null;
+      const counted = q.goal === "dishes" || q.goal === "orders" || q.goal === "reviews" || q.goal === "speed";
+      const names = items.map((i) => dish(i.name));
+      const di = q.dish ? items.findIndex((i) => i.id === q.dish) : -1;
+      const now = counted ? recount(q.goal as "dishes", di >= 0 ? di : null, (i) => names[i] ?? "") : { players: [], feed: [] };
+      const dishName = di >= 0 ? names[di] : undefined;
+      const quest: LiveQuest = {
+        id: `vq-${Date.now().toString(36)}`,
+        title: q.title,
+        text: `${dishName ?? tr(GOAL_NAME[q.goal])} · ${q.target} ${tr(GOAL_UNIT[q.goal])}`,
+        icon: q.goal === "speed" ? "timer" : q.goal === "reviews" ? "star" : q.mode === "team" ? "users" : "target",
+        mode: q.mode,
+        target: q.target,
+        unit: GOAL_UNIT[q.goal],
+        ends: q.ends,
+        left: q.ends === "End of shift" ? "11 h" : q.ends === "End of week" ? "1 day" : "16 days",
+        xp: q.xp,
+        bonus: q.bonus,
+        players: now.players,
+        feed: now.feed,
+        open: q.open,
+        prize: q.prize,
+        starts: "now",
+        repeat: "once",
+      };
+      const undo = change(liveStore, (cur) => [quest, ...cur]);
+      logAction("team", "Quest «{q}» published · via Yan", false, who, { q: q.title });
+      return { done: tr("Quest “{q}” is on the board", { q: q.title }), undo };
+    }
+    if (k === "badge-new") {
+      const b = dec<BadgeDraft>(a);
+      if (!b) return null;
+      const undo = change(badgeStore, (cur) => [...cur, { id: `vb-${Date.now().toString(36)}`, ...b, earned: [] }]);
+      logAction("team", "Badge «{b}» created · via Yan", false, who, { b: b.name });
+      return { done: tr("Badge “{b}” created", { b: b.name }), undo };
+    }
     if (k === "post") {
       const text = decodeURIComponent(a);
       const before = localStorage.getItem("yanyin:news");
@@ -263,7 +393,35 @@ export function hqAgent(d: {
     return null;
   };
 
+  const commands: CloudCommand[] = [
+    ...d.find.slice(0, 40).map((f) => ({ cmd: `find:${f.id}`, does: `open ${f.label}${f.group ? ` (${f.group})` : ""}`, risk: "read" as const })),
+    { cmd: "stop-on:<dishId>", does: "put a dish on the stop-list", risk: "change" },
+    { cmd: "stop-off:<dishId>", does: "take a dish off the stop-list", risk: "change" },
+    { cmd: "promo-new:<dishId>", does: "draft a −15% quiet-hours offer for a dish (switched off)", risk: "change" },
+    { cmd: "po", does: "draft a purchase order for stock that runs low", risk: "change" },
+    { cmd: "post:<url-encoded text>", does: "post a message to the whole team", risk: "critical" },
+    { cmd: "invite:<url-encoded name>:<waiter|cook|bartender>:<url-encoded phone>", does: "invite a person to the team", risk: "critical" },
+    { cmd: "quest-new:<url-encoded JSON {title,goal:dishes|orders|reviews|speed|upsells|checklists|ontime,dish?:dishId,mode:solo|team|race,target,ends:'End of shift'|'End of week'|'End of month',xp,bonus?,open:all|hall|kitchen|bar,prize?}>", does: "publish a voluntary quest people may take up", risk: "change" },
+    { cmd: "badge-new:<url-encoded JSON {name,text,tier:bronze|silver|gold|sapphire|diamond,icon:crown|zap|users|shield|star|flame|cake|target|timer|glass|heart,rule:{kind:'manual'}|{kind:'count',metric:upsells|fast_tickets|five_stars|checklists_clean|shifts|dishes,target,period:shift|week|ever}}>", does: "create a badge people earn", risk: "change" },
+  ];
+  const context = () => {
+    const n = sold();
+    const l = low3();
+    return [
+      `Role: ${d.owner ? "owner" : "admin"}. Today: ${history.length} closed bills${d.owner ? `, taken ${money(history.reduce((x, o) => x + o.subtotal, 0))}` : ""}.`,
+      `Tables: ${d.tables.map((t) => `#${t.no} ${t.status}`).join(", ")}`,
+      `Sold today: ${Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id, k]) => `${byId(id) ? dish(byId(id)!.name) : id}×${k}`).join(", ") || "nothing yet"}`,
+      `Stop-list: ${d.stop.map((id) => (byId(id) ? dish(byId(id)!.name) : id)).join(", ") || "empty"}`,
+      `Low stock: ${l.map((x) => `${x.it.name} (${x.qty} ${x.it.unit}, ${x.days.toFixed(1)} days)`).join(", ") || "none"}`,
+      `Team: ${d.team.map((p) => `${p.name} @${p.handle}`).join(", ")}`,
+      `Quests running: ${liveStore.get().map((q) => `${q.title} (${q.mode}, ${q.target} ${q.unit}, ${q.ends})`).join("; ") || "none"}`,
+      `Badges: ${badgeStore.get().map((b) => `${b.name} [${b.tier}]`).join(", ")}`,
+      `Menu (id: name): ${items.map((i) => `${i.id}: ${dish(i.name)}`).join("; ")}`,
+    ].join("\n");
+  };
+
   return {
+    cloud: { role: d.owner ? "owner" : "hq", context, commands },
     subtitle: tr("agent · acts with your rights"),
     hello: tr("I can find, analyse, advise and change things in the venue. Changes wait for your confirmation."),
     starters: [
@@ -273,6 +431,7 @@ export function hqAgent(d: {
       { text: tr("Put lagman on the stop-list"), tone: "text-g-red" },
       { text: tr("Open stock"), tone: "text-g-teal" },
       { text: tr("Write to the team: briefing at 17:00"), tone: "text-g-blue" },
+      { text: tr("Make a quest: 10 lemonades by the end of the week, bonus 100k"), tone: "text-g-orange" },
       { text: tr("What can you do?"), tone: "text-g-teal" },
     ],
     answer,

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- small local dish photos in a static export */
 
+import { smallTalk } from "@/lib/yan-talk";
 import {
   allItems,
   formatMoney,
@@ -205,7 +206,8 @@ export function YanSheet({
     if (!q.trim()) return;
     haptic("light");
     setText("");
-    const a = answer(q, lang, items, roleOf, currency);
+    const talk = smallTalk(q, { can: [] });
+    const a = talk ? { text: talk.text } : answer(q, lang, items, roleOf, currency);
     // The answer bubble arrives blurred ("thinking"), then pulls into focus.
     setMsgs((m) => [
       ...m,
