@@ -27,6 +27,8 @@ export type PrinterDef = {
   status: "online" | "paper" | "offline";
   /** The venue's bridge (a tablet or PC) that talks to USB and Bluetooth printers. */
   bridge?: string;
+  /** How the slip reaches the printer (lib/print); unset means picked from `conn`. */
+  driver?: "epos" | "webusb" | "rawbt" | "browser";
 };
 export const PRINT_JOBS: { id: PrintJob; label: string; hint: string }[] = [
   {

@@ -1,5 +1,6 @@
 "use client";
 
+import { kitchenTicket, print } from "@/lib/print";
 import {
   Check,
   ChefHat,
@@ -323,6 +324,7 @@ function Card({
   notify: (t: string) => void;
 }) {
   const tr = useTr();
+  const dish = useDish();
   const [menu, setMenu] = useState(false);
   const all = o.lines.filter((l) => l.station === station);
   const lines = all.filter(live);
@@ -468,10 +470,19 @@ function Card({
               {
                 icon: Printer,
                 label: tr("Print the ticket"),
-                onClick: () => (
-                  setMenu(false),
-                  notify(tr("Sent to the kitchen printer"))
-                ),
+                onClick: () => {
+                  setMenu(false);
+                  void print(
+                    station === "bar" ? "bar" : station === "cold" ? "cold" : "hot",
+                    kitchenTicket({
+                      table: o.table,
+                      station,
+                      waiter: o.waiter,
+                      at: o.at,
+                      lines: all.map((l) => ({ qty: l.qty, name: dish(l.name), note: l.note, course: l.course, held: l.held })),
+                    }),
+                  ).then((rs) => notify(rs.some((r) => r.ok && r.via !== "browser") ? tr("Sent to the kitchen printer") : tr("Opened the print dialog")));
+                },
               },
               {
                 icon: Send,

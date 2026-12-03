@@ -40,6 +40,7 @@ import {
   type PrinterDef,
   type Promo,
 } from "@/lib/demo-settings";
+import { driverOf, pairUsb, printOn, testPage, webUsbSupported, type Driver } from "@/lib/print";
 import { rolesStore } from "@/lib/demo-hr";
 import { TEAM } from "@/lib/demo-team";
 import { Sheet } from "@/components/guest/ui";
@@ -197,6 +198,14 @@ const CONN: Record<
   bt: { label: "Bluetooth", icon: Bluetooth },
 };
 
+const DRIVER: Record<"auto" | Driver, { label: string; hint: string }> = {
+  auto: { label: "Auto", hint: "" },
+  epos: { label: "Epson", hint: "Epson TM-m30III or TM-T82 on the network: the browser prints straight to it. Open the printer address once on this tablet and trust its certificate." },
+  webusb: { label: "USB", hint: "A printer plugged into this tablet or Mac by cable. Works in Chrome and Edge; not on Windows." },
+  rawbt: { label: "RawBT", hint: "Xprinter, Sunmi and Bluetooth printers through the free RawBT app on an Android tablet." },
+  browser: { label: "Dialog", hint: "The system print dialog. Works with any printer the device knows." },
+};
+
 export function PrintersPage({
   onClose,
   notify,
@@ -270,10 +279,13 @@ export function PrintersPage({
         </button>
         <button
           type="button"
-          onClick={() => (
-            haptic("success"),
-            notify(tr("Test page sent to every printer"))
-          )}
+          onClick={() => {
+            haptic("success");
+            void Promise.all(list.filter((x) => x.status !== "offline").map((x) => printOn(x, testPage(x)))).then((rs) => {
+              const bad = rs.filter((r) => !r.ok).length;
+              notify(bad ? tr("{n} printers did not answer", { n: bad }) : tr("Test page sent to every printer"));
+            });
+          }}
           className="press flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold"
         >
           <Printer size={17} className="text-g-blue" /> {tr("Test all")}
@@ -288,8 +300,14 @@ export function PrintersPage({
         <PrinterSheet
           p={edit}
           onClose={() => setEdit(null)}
-          onTest={() =>
-            notify(tr("Test page sent to {name}", { name: tr(edit.name) }))
+          onTest={(d) =>
+            void printOn(d, testPage(d)).then((r) =>
+              notify(
+                r.ok
+                  ? tr("Test page sent to {name}", { name: tr(d.name) })
+                  : tr("{name} did not print: {why}", { name: tr(d.name), why: r.error }),
+              ),
+            )
           }
           onRemove={
             list.some((x) => x.id === edit.id)
@@ -326,11 +344,12 @@ function PrinterSheet({
   p: PrinterDef;
   onClose: () => void;
   onSave: (p: PrinterDef) => void;
-  onTest: () => void;
+  onTest: (d: PrinterDef) => void;
   onRemove?: () => void;
 }) {
   const tr = useTr();
   const [d, setD] = useState(p);
+  const drv = d.driver ?? "auto";
   return (
     <Sheet
       open
@@ -382,6 +401,29 @@ function PrinterSheet({
           />
         </Field>
         <div>
+          <p className={sub}>{tr("How it prints")}</p>
+          <Seg
+            value={drv}
+            onChange={(v) => setD({ ...d, driver: v === "auto" ? undefined : v })}
+            options={(["auto", "epos", "webusb", "rawbt", "browser"] as const).map((id) => ({
+              id,
+              label: tr(DRIVER[id].label),
+            }))}
+          />
+          <p className="mt-2 px-1 text-[12.5px] text-g-muted">{tr(DRIVER[drv === "auto" ? driverOf(d) : drv].hint)}</p>
+          {(drv === "webusb" || (drv === "auto" && d.conn === "usb")) && webUsbSupported() && (
+            <button
+              type="button"
+              onClick={() =>
+                void pairUsb().then((name) => name && setD((x) => ({ ...x, address: name })))
+              }
+              className="press mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-g-fill text-[14px] font-semibold"
+            >
+              <Cable size={15} className="text-g-blue" /> {tr("Pair the USB printer")}
+            </button>
+          )}
+        </div>
+        <div>
           <p className={sub}>{tr("What it prints")}</p>
           <Group>
             {PRINT_JOBS.map((j) => (
@@ -431,7 +473,7 @@ function PrinterSheet({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => (haptic("success"), onTest())}
+            onClick={() => (haptic("success"), onTest(d))}
             className="press flex h-11 items-center justify-center gap-1.5 rounded-full bg-g-fill text-[14px] font-semibold"
           >
             <Printer size={15} className="text-g-blue" /> {tr("Test page")}

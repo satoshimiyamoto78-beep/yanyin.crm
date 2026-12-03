@@ -1,6 +1,7 @@
 "use client";
 
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
+import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
 import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
@@ -859,7 +860,20 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             courseCalled(table.no, course);
             notify({ title: tr("Course {n} called", { n: course }), text: `${tr("Table {n}", { n: table.no })} · ${tr("the kitchen starts it now")}` });
           }}
-          onPrint={() => notify({ title: tr("Pre-check printed"), text: tr("Hall printer") })}
+          onPrint={() => {
+            const live = table.lines.filter((l) => !l.cancelled);
+            const sum = live.reduce((a, l) => a + l.price * l.qty, 0);
+            void print(
+              "bills",
+              preCheck({
+                venue: floor.venue.name,
+                table: table.no,
+                lines: live.map((l) => ({ qty: l.qty, name: dish(itemById.get(l.itemId)?.name), total: money(l.price * l.qty) })),
+                subtotal: money(sum),
+                total: money(sum),
+              }),
+            ).then((rs) => notify({ title: tr("Pre-check printed"), text: rs.find((r) => r.ok)?.via === "browser" ? tr("Opened the print dialog") : tr("Hall printer") }));
+          }}
           onLineNote={(lineId, note, course) => {
             patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? { ...l, note: note || undefined, course, held: l.state === "new" ? course > 1 : l.held } : l)) }));
             notify({ title: tr("The kitchen sees the note"), text: note || tr("Course {n}", { n: course }) });
