@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   Ban,
+  Banknote,
   Check,
   Coins,
   FileText,
@@ -76,6 +77,7 @@ const KIND: Record<
   sick: { label: "Sick day", icon: Stethoscope, cls: "chip-red" },
   swap: { label: "Shift swap", icon: Repeat, cls: "chip-teal" },
   dayoff: { label: "Day off", icon: Sun, cls: "chip-orange" },
+  advance: { label: "Advance", icon: Banknote, cls: "chip-green" },
 };
 
 function Face({ p, size = 40 }: { p?: Person; size?: number }) {
@@ -199,6 +201,17 @@ function Requests({
           },
         },
       });
+    if (ok && r.kind === "advance" && r.amount && hr[r.person])
+      hrStore.set({
+        ...hr,
+        [r.person]: {
+          ...hr[r.person]!,
+          ledger: [
+            ...hr[r.person]!.ledger,
+            { at: "today", kind: "advance", amount: r.amount, note: r.note },
+          ],
+        },
+      });
     haptic(ok ? "success" : "light");
     notify(
       ok
@@ -241,7 +254,13 @@ function Requests({
             <K.icon size={13} /> {tr(K.label)}
           </span>
         </div>
-        <p className="mt-2.5 text-[15px] font-semibold">{dt(tr, r.when)}</p>
+        <p className="mt-2.5 text-[15px] font-semibold">
+          {r.kind === "advance" && r.amount
+            ? tr("{sum} · comes off the next pay slip", {
+                sum: compactMoney(r.amount),
+              })
+            : dt(tr, r.when)}
+        </p>
         {r.kind === "swap" && r.with && (
           <p className="mt-1 flex items-center gap-2 text-[13.5px] text-g-muted">
             <Repeat size={14} />{" "}

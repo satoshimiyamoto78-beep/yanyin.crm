@@ -76,12 +76,18 @@ export function ChecklistPage({
   onClose,
   setBy,
   me,
+  phase,
+  gate,
 }: {
   template: ChecklistTemplate;
   run: ChecklistRun;
   onChange: (r: ChecklistRun) => void;
-  onFinish: (xp: number) => void;
+  onFinish?: (xp: number) => void;
   onClose: () => void;
+  /** Show one phase only: opening the shift shows "open", ending it shows "close". */
+  phase?: ChecklistPhase;
+  /** The step this phase unlocks (start or end the shift): enabled once every required item of the phase is ticked. */
+  gate?: { label: string; onGo: () => void };
   /** Who set the list up (an internal id; shown as their @ID). */
   setBy: string;
   me: string;
@@ -92,6 +98,8 @@ export function ChecklistPage({
   const [finished, setFinished] = useState(false);
   const p = checklistProgress(template, run, NOW);
   const owner = personById(setBy);
+  const phaseItems = phase ? template.items.filter((i) => i.phase === phase) : template.items;
+  const left = phaseItems.filter((i) => i.required !== false && !run.marks[i.id]).length;
 
   const tap = (item: ChecklistItem) => {
     // Unticking is always one tap; ticking an item with proof asks for it first.
@@ -117,7 +125,18 @@ export function ChecklistPage({
       label={tr("Shift checklist")}
       title={false}
       footer={
-        p.complete && !finished ? (
+        gate ? (
+          <button
+            disabled={left > 0}
+            onClick={() => {
+              haptic("success");
+              gate.onGo();
+            }}
+            className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold disabled:opacity-40"
+          >
+            {left > 0 ? tr("{n} item left|{n} items left", { n: left }) : gate.label}
+          </button>
+        ) : p.complete && !finished && onFinish ? (
           <button
             onClick={() => {
               haptic("success");
@@ -132,7 +151,7 @@ export function ChecklistPage({
       }
     >
       <div className="px-5 pt-1 pb-10">
-        <h2 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">{tr("Shift checklist")}</h2>
+        <h2 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">{tr(phase === "open" ? "Open the shift" : phase === "close" ? "Close the shift" : "Shift checklist")}</h2>
         <p className="mt-1 text-[14px] text-g-muted">
           {tr("Set by {who}", { who: owner ? `@${owner.handle}` : "—" })} · {tr("+{n} XP for the whole list", { n: template.xp })}
         </p>
@@ -154,7 +173,7 @@ export function ChecklistPage({
           )}
         </div>
 
-        {PHASES.map((ph) => {
+        {PHASES.filter((ph) => !phase || ph.id === phase).map((ph) => {
           const items = template.items.filter((i) => i.phase === ph.id);
           if (!items.length) return null;
           const n = items.filter((i) => run.marks[i.id]).length;

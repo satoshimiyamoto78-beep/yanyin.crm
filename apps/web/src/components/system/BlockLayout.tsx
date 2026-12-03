@@ -16,8 +16,10 @@ export type Block<T extends string> = { id: T; on: boolean };
 export function useBlockLayout<T extends string>(
   key: string,
   ids: T[],
+  /** Blocks that start hidden until the person turns them on. */
+  off: T[] = [],
 ): [Block<T>[], (l: Block<T>[]) => void, Block<T>[]] {
-  const fallback = ids.map((id) => ({ id, on: true }));
+  const fallback = ids.map((id) => ({ id, on: !off.includes(id) }));
   const [layout, setLayout] = useState<Block<T>[]>(fallback);
   useEffect(() => {
     try {

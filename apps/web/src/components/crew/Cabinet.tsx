@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { MenuItem } from "@yanyin/domain";
 import type { CrewData } from "@/lib/demo-crew";
@@ -13,7 +13,9 @@ import { ArtTile } from "@/components/system/Art";
 import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
 import { BadgeEmblem } from "./Emblems";
 import { useDish, useLocale, useTr } from "./prefs";
-import { AskSheet, PayslipSheet } from "@/components/hq/Payroll";
+import { AdvanceSheet, AskSheet, PayslipSheet } from "@/components/hq/Payroll";
+import { useBlockLayout } from "@/components/system/BlockLayout";
+import { EditableBlocks } from "@/components/system/EditableBlocks";
 
 /*
  * The waiter's cabinet: everything about their own work beyond today's floor.
@@ -79,7 +81,7 @@ function TipsHistoryPage({ history, money, onOpen, onClose }: { history: PastOrd
   const tr = useTr();
   const locale = useLocale();
   const [now] = useState(() => Date.now());
-  const [range, setRange] = useState<Range>("week");
+  const [range, setRange] = useState<Range>("month");
   const [openDay, setOpenDay] = useState<number | null>(null);
   const list = history.filter((o) => o.day <= RANGE_DAYS[range]);
   const days = [...new Set(list.map((o) => o.day))].sort((a, b) => a - b);
@@ -146,7 +148,7 @@ function ShiftsHistoryPage({ history, onClose }: { history: PastOrder[]; onClose
   const tr = useTr();
   const locale = useLocale();
   const [now] = useState(() => Date.now());
-  const [range, setRange] = useState<Range>("week");
+  const [range, setRange] = useState<Range>("month");
   const list = history.filter((o) => o.day <= RANGE_DAYS[range]);
   const days = [...new Set(list.map((o) => o.day))].sort((a, b) => a - b);
   const takings = list.reduce((n, o) => n + o.subtotal, 0);
@@ -195,11 +197,11 @@ const dayName = (d: number, tr: (s: string) => string, now: number, locale: stri
   return date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
 };
 
-/** Demo history for the past three weeks, built from today's real orders (the backend replaces this). */
+/** Demo history for the past ten weeks, built from today's real orders (the backend replaces this). */
 export function pastOrders(today: ClosedOrder[]): PastOrder[] {
   const out: PastOrder[] = today.map((o) => ({ ...o, day: 0 }));
   let id = Math.min(...today.map((o) => o.id)) - 1;
-  for (let d = 1; d <= 21; d++) {
+  for (let d = 1; d <= 75; d++) {
     if (d % 7 === 3) continue; // a day off every week
     const count = 3 + ((d * 7) % 4);
     for (let k = 0; k < count; k++) {
@@ -218,6 +220,20 @@ const GUIDES: { id: string; icon: LucideIcon; title: string; text: string; point
   { id: "pay", icon: QrCode, title: "Payments and VietQR", text: "Cash, cards, QR, MoMo.", points: ["Open the bill, show the VietQR code.", "Card: tap on the terminal, wait for the beep.", "Cash: count change twice, say it out loud.", "Tips go to the team pool automatically."] },
   { id: "hookah", icon: Flame, title: "Hookah and 18+", text: "Safety and age check.", points: ["Ask for ID when a guest looks under 25.", "Change coals every 20–25 minutes.", "No hookah for pregnant guests.", "Keep the hookah away from the walkway."] },
 ];
+
+/** The cabinet's blocks; the waiter arranges them (hold any block). */
+type CabinetBlock = "tipsMonth" | "counts" | "tipsByDay" | "quality" | "history" | "pay" | "growth" | "guides";
+const CABINET_BLOCKS: Record<CabinetBlock, { label: string; hint: string }> = {
+  tipsMonth: { label: "Tips this month", hint: "Running total against last month" },
+  counts: { label: "Shifts and orders", hint: "This month so far" },
+  tipsByDay: { label: "Tips by day", hint: "The last two weeks" },
+  quality: { label: "Rating and upsell", hint: "Guest reviews, tables with an add-on" },
+  history: { label: "History", hint: "Orders, tips and shifts by week, month, all time" },
+  pay: { label: "Pay", hint: "Pay slip, advance, time off" },
+  growth: { label: "Growth", hint: "Badges, quests, kind words" },
+  guides: { label: "Guides", hint: "How we work" },
+};
+const CABINET_IDS = Object.keys(CABINET_BLOCKS) as CabinetBlock[];
 
 export function CabinetView({
   data,
@@ -239,7 +255,8 @@ export function CabinetView({
   const tr = useTr();
   const locale = useLocale();
   const [page, setPage] = useState<"history" | string | null>(null);
-  const [sheet, setSheet] = useState<"slip" | "ask" | null>(null);
+  const [sheet, setSheet] = useState<"slip" | "ask" | "advance" | null>(null);
+  const [layout, setLayout, layoutDefault] = useBlockLayout<CabinetBlock>("yanyin:crew-cabinet", CABINET_IDS);
   // Read the clock once per visit.
   const [now] = useState(() => Date.now());
   const days = Array.from({ length: 14 }, (_, i) => 13 - i);
@@ -253,24 +270,32 @@ export function CabinetView({
   const avg = (thisMonth[thisMonth.length - 1] ?? 0) / Math.max(1, todayIdx + 1);
   const lastMonth = monthDays.reduce<number[]>((acc, _, i) => [...acc, (acc[acc.length - 1] ?? 0) + avg * 0.9 * (0.75 + 0.5 * ((Math.sin(i * 1.7) + 1) / 2))], []);
   const k = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)}M ₫` : `${Math.round(v)}k ₫`);
-  const orders = history.length;
-  const shifts = new Set(history.map((o) => o.day)).size;
+  const month = history.filter((o) => o.day <= todayIdx);
+  const orders = month.length;
+  const shifts = new Set(month.map((o) => o.day)).size;
   const guide = GUIDES.find((g) => g.id === page);
-  return (
-    <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">
-      <header>
-        <h1 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">{tr("Cabinet")}</h1>
-        <p className="mt-0.5 text-[14px] text-g-muted">
-          {data.staff.name} · {(() => {
-            const m = new Date(now).toLocaleDateString(locale, { month: "long", year: "numeric" }).replace(" г.", "");
-            return m.charAt(0).toUpperCase() + m.slice(1);
-          })()}
-        </p>
-      </header>
-
-      <Reveal className="mt-6 grid grid-cols-2 gap-3">
+  const listRow = (key: string, icon: React.ReactNode, title: string, sub: string, onClick: () => void, value?: string) => (
+    <button
+      key={key}
+      onClick={() => {
+        haptic("light");
+        onClick();
+      }}
+      className="press flex w-full items-center gap-3 py-3 text-left"
+    >
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] font-semibold">{title}</span>
+        <span className="block truncate text-[13px] text-g-muted">{sub}</span>
+      </span>
+      {value && <span className="shrink-0 text-[15px] font-semibold tabular-nums">{value}</span>}
+      <ChevronRight size={18} className="shrink-0 text-g-faint" />
+    </button>
+  );
+  const blocks: Record<CabinetBlock, React.ReactNode> = {
+    tipsMonth: (
+      <Reveal className="mt-6">
         <HeroStat
-          className="col-span-2"
           title={tr("Tips this month")}
           icon={<Wallet size={13} strokeWidth={2.4} />}
           value={k(thisMonth[thisMonth.length - 1] ?? 0)}
@@ -280,10 +305,17 @@ export function CabinetView({
           referenceName={tr("Last month")}
           format={k}
         />
-        <IconStat title={tr("Shifts")} art="shifts" value={`${shifts}`} sub={tr("{n} hour this month|{n} hours this month", { n: shifts * 8 })} />
+      </Reveal>
+    ),
+    counts: (
+      <Reveal className="mt-3 grid grid-cols-2 gap-3">
+        <IconStat title={tr("Shifts")} art="shifts" value={`${shifts}`} sub={tr("{n} hour this month|{n} hours this month", { n: shifts * HOURS })} />
         <IconStat title={tr("Orders")} art="orders" value={`${orders}`} sub={tr("served this month")} />
+      </Reveal>
+    ),
+    tipsByDay: (
+      <Reveal className="mt-3">
         <BarsWidget
-          className="col-span-2"
           title={tr("Tips by day")}
           icon={<Heart size={13} strokeWidth={2.4} />}
           labels={days.map((d) => String(new Date(now - d * DAY).getDate()))}
@@ -291,42 +323,38 @@ export function CabinetView({
           unit="k ₫"
           initial={13}
         />
+      </Reveal>
+    ),
+    quality: (
+      <Reveal className="mt-3 grid grid-cols-2 gap-3">
         <RingWidget title={tr("Guest rating")} icon={<Star size={13} strokeWidth={2.4} />} value="4.8" unit={tr("from 126 reviews")} part={0.96} tone="green" />
         <RingWidget title={tr("Upsell")} icon={<Sparkles size={13} strokeWidth={2.4} />} value="34%" unit={tr("tables with an add-on")} part={0.34} />
       </Reveal>
-
-      {/* History: the waiter's own record, one row per kind, each opens its page. */}
+    ),
+    // History: the waiter's own record, one row per kind, each opens its page (week, month, all time).
+    history: (
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("History")}</h2>
         <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
-          {(
-            [
-              ["history", "orders", tr("Orders"), tr("{n} order|{n} orders", { n: orders }), compact(history.reduce((n, o) => n + o.subtotal + o.tip, 0))],
-              ["tips", "tips", tr("Tips"), tr("{n} bill with a tip|{n} bills with a tip", { n: history.filter((o) => o.tip > 0).length }), compact(history.reduce((n, o) => n + o.tip, 0))],
-              ["shifts", "shifts", tr("Shifts"), tr("{n} shift|{n} shifts", { n: shifts }), tr("{n} h", { n: shifts * HOURS })],
-            ] as const
-          ).map(([id, art, title, sub, value]) => (
-            <button
-              key={id}
-              onClick={() => {
-                haptic("light");
-                setPage(id);
-              }}
-              className="press flex w-full items-center gap-3 py-3 text-left"
-            >
-              <ArtTile name={art} size={36} bare />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-semibold">{title}</span>
-                <span className="block truncate text-[13px] text-g-muted">{sub}</span>
-              </span>
-              <span className="shrink-0 text-[15px] font-semibold tabular-nums">{value}</span>
-              <ChevronRight size={18} className="shrink-0 text-g-faint" />
-            </button>
-          ))}
+          {listRow("history", <ArtTile name="orders" size={36} bare />, tr("Orders"), tr("{n} order this month|{n} orders this month", { n: orders }), () => setPage("history"), compact(month.reduce((n, o) => n + o.subtotal + o.tip, 0)))}
+          {listRow("tips", <ArtTile name="tips" size={36} bare />, tr("Tips"), tr("All time · {sum}", { sum: compact(history.reduce((n, o) => n + o.tip, 0)) }), () => setPage("tips"), compact(month.reduce((n, o) => n + o.tip, 0)))}
+          {listRow("shifts", <ArtTile name="shifts" size={36} bare />, tr("Shifts"), tr("{n} shift this month|{n} shifts this month", { n: shifts }), () => setPage("shifts"), tr("{n} h", { n: shifts * HOURS }))}
         </div>
       </section>
-
-      {/* Growth: level, badges, quests. */}
+    ),
+    // Pay: the slip as the admin sees it, and requests that land in the admin's Requests.
+    pay: (
+      <section className="mt-10">
+        <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Pay")}</h2>
+        <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
+          {listRow("slip", <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-g-blue"><Wallet size={18} strokeWidth={2} /></span>, tr("My pay slip"), tr("November · so far"), () => setSheet("slip"))}
+          {listRow("advance", <span className="chip-green grid size-9 shrink-0 place-items-center rounded-full"><Banknote size={18} strokeWidth={2} /></span>, tr("Request an advance"), tr("Amount and reason · the admin approves"), () => setSheet("advance"))}
+          {listRow("ask", <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-g-blue"><CalendarDays size={18} strokeWidth={2} /></span>, tr("Time off and swaps"), tr("Ask the admin"), () => setSheet("ask"))}
+        </div>
+      </section>
+    ),
+    // Growth: level, badges, quests.
+    growth: (
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Growth")}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -340,13 +368,10 @@ export function CabinetView({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[16px] font-semibold">{tr("Badges")}</span>
-              <span className="block text-[13px] text-g-muted">
-                {tr("{a} of {b} earned", { a: data.badges.filter((b) => b.earned).length, b: data.badges.length })}
-              </span>
+              <span className="block text-[13px] text-g-muted">{tr("{a} of {b} earned", { a: data.badges.filter((b) => b.earned).length, b: data.badges.length })}</span>
             </span>
             <ChevronRight size={18} className="text-g-faint" />
           </button>
-          {/* Icon and text on one line: two low cards side by side. */}
           <button onClick={onQuests} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-tint-blue p-3.5 text-left">
             <span className="blue-grad grid size-10 shrink-0 place-items-center rounded-full">
               <Trophy size={19} strokeWidth={2} />
@@ -365,32 +390,12 @@ export function CabinetView({
               <span className="block truncate text-[12.5px] text-g-muted">{tr("12 reviews mention you")}</span>
             </span>
           </div>
-          {/* Pay and time off: the slip as the admin sees it, and requests that land in their Requests. */}
-          <button onClick={() => setSheet("slip")} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-fill p-3.5 text-left">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-card text-g-blue">
-              <Wallet size={19} strokeWidth={2} />
-            </span>
-            <span className="min-w-0">
-              <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{tr("My pay slip")}</span>
-              <span className="block truncate text-[12.5px] text-g-muted">{tr("November · so far")}</span>
-            </span>
-          </button>
-          <button onClick={() => setSheet("ask")} className="press flex min-w-0 items-center gap-3 rounded-[22px] bg-g-fill p-3.5 text-left">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-card text-g-blue">
-              <CalendarDays size={19} strokeWidth={2} />
-            </span>
-            <span className="min-w-0">
-              <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{tr("Time off and swaps")}</span>
-              <span className="block truncate text-[12.5px] text-g-muted">{tr("Ask the admin")}</span>
-            </span>
-          </button>
         </div>
-        {sheet === "slip" && <PayslipSheet id={data.staff.id} onClose={() => setSheet(null)} />}
-        {sheet === "ask" && <AskSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
       </section>
-
-      {/* Guides. */}
-      <section className="mt-10 pb-6">
+    ),
+    // Guides: written by us for now; the venue's own guides come later, so they carry a Beta mark.
+    guides: (
+      <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Guides")}</h2>
         <div className="mt-2 divide-y divide-g-line">
           {GUIDES.map((g) => (
@@ -406,7 +411,10 @@ export function CabinetView({
                 <g.icon size={20} strokeWidth={2} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-semibold">{tr(g.title)}</span>
+                <span className="flex items-center gap-2">
+                  <span className="shrink-0 rounded-full bg-g-tint-blue px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-g-blue uppercase">{tr("Beta")}</span>
+                  <span className="truncate text-[16px] font-semibold">{tr(g.title)}</span>
+                </span>
                 <span className="block truncate text-[13px] text-g-muted">{tr(g.text)}</span>
               </span>
               <ChevronRight size={18} className="text-g-faint" />
@@ -414,7 +422,26 @@ export function CabinetView({
           ))}
         </div>
       </section>
+    ),
+  };
+  return (
+    <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">
+      <header>
+        <h1 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">{tr("Cabinet")}</h1>
+        <p className="mt-0.5 text-[14px] text-g-muted">
+          {data.staff.name} · {(() => {
+            const m = new Date(now).toLocaleDateString(locale, { month: "long", year: "numeric" }).replace(" г.", "");
+            return m.charAt(0).toUpperCase() + m.slice(1);
+          })()}
+        </p>
+      </header>
 
+      <EditableBlocks layout={layout} fallback={layoutDefault} onChange={setLayout} blocks={blocks} labels={CABINET_BLOCKS} title={tr("Cabinet")} />
+      <div className="pb-6" />
+
+      {sheet === "slip" && <PayslipSheet id={data.staff.id} onClose={() => setSheet(null)} />}
+      {sheet === "ask" && <AskSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
+      {sheet === "advance" && <AdvanceSheet me={data.staff.id} onClose={() => setSheet(null)} onSent={() => setSheet(null)} />}
       {page === "history" && <HistoryPage history={history} itemById={itemById} money={money} onOpen={onReceipt} onClose={() => setPage(null)} />}
       {page === "tips" && <TipsHistoryPage history={history} money={money} onOpen={onReceipt} onClose={() => setPage(null)} />}
       {page === "shifts" && <ShiftsHistoryPage history={history} onClose={() => setPage(null)} />}
@@ -481,9 +508,9 @@ function HistoryPage({ history, itemById, money, onOpen, onClose }: { history: P
   const locale = useLocale();
   const [now] = useState(() => Date.now());
   const [q, setQ] = useState("");
-  const [range, setRange] = useState<"today" | "yesterday" | "week" | "all">("all");
+  const [range, setRange] = useState<"today" | "yesterday" | "week" | "month" | "all">("month");
   const list = useMemo(() => {
-    const max = { today: 0, yesterday: 1, week: 6, all: 99 }[range];
+    const max = { today: 0, yesterday: 1, week: 6, month: 29, all: 9999 }[range];
     const min = range === "yesterday" ? 1 : 0;
     const needle = q.trim().toLowerCase();
     return history.filter((o) => o.day >= min && o.day <= max && (!needle || String(o.table) === needle || String(o.id).includes(needle) || o.lines.some((l) => Object.values(itemById.get(l.itemId)?.name ?? {}).some((v) => (v ?? "").toLowerCase().includes(needle)))));
@@ -507,6 +534,7 @@ function HistoryPage({ history, itemById, money, onOpen, onClose }: { history: P
               ["today", tr("Today")],
               ["yesterday", tr("Yesterday")],
               ["week", tr("This week")],
+              ["month", tr("This month")],
             ] as const
           ).map(([id, label]) => (
             <button

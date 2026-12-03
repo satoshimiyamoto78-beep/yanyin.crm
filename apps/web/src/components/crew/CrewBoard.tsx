@@ -1,21 +1,21 @@
 "use client";
 
 import { formatMoney, levelFromXp, questPercent } from "@yanyin/domain";
-import { Bell, CakeSlice, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Minus, Plus, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { Bell, CakeSlice, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import type { CrewData, CrewQuest } from "@/lib/demo-crew";
 import { haptic } from "@/lib/haptics";
 import { PeekCard, Reveal, useLongPress } from "@/components/guest/motion";
 import { TipsCarousel } from "./TipsCarousel";
-import { CustomizePage, HOME_BLOCKS, useHomeLayout, type HomeBlock } from "./HomeLayout";
-import { DragList } from "./DragList";
+import { HOME_BLOCKS, HOME_IDS, STRIP_IDS, STRIP_TILES, useStripLayout, type HomeBlock, type StripTile } from "./HomeLayout";
+import { BlockLayoutPage, useBlockLayout } from "@/components/system/BlockLayout";
+import { EditableBlocks, useHoldToEdit } from "@/components/system/EditableBlocks";
 import { BadgeEmblem, type Tier } from "./Emblems";
 import { useTr } from "./prefs";
 import { BadgesPage, QuestsPage } from "./Collections";
 import { ChecklistCard, ChecklistPage } from "./Checklist";
-import { ChatPage, ClockCard, MyTasks } from "./ShiftTools";
-import { chatStore } from "@/lib/team-stores";
+import { ClockCard, MyTasks } from "./ShiftTools";
+import { ChatPage, useChatUnread } from "./ShiftChat";
 import { liveStore } from "@/lib/demo-game";
 import { useHandles, withHandles } from "@/lib/handles";
 import { CHECKLIST_OWNER, TEAM, WAITER_CHECKLIST, WAITER_RUN } from "@/lib/demo-team";
@@ -188,14 +188,15 @@ export function CrewBoard({
   const available = quests.filter((q) => q.state === "available");
   const boss = questPercent(data.boss.progress, data.boss.target);
 
-  const [layout, setLayout] = useHomeLayout();
+  const [layout, setLayout, layoutDefault] = useBlockLayout<HomeBlock>("yanyin:crew-home", HOME_IDS);
+  const [strip, setStrip, stripDefault] = useStripLayout();
   const [goalInfo, setGoalInfo] = useState(false);
-  const [editing, setEditing] = useState(false);
   const tr = useTr();
-  const [page, setPage] = useState<"customize" | "yours" | "board" | "badges" | "checklist" | "chat" | null>(null);
+  const [page, setPage] = useState<"strip" | "yours" | "board" | "badges" | "checklist" | "chat" | null>(null);
+  const holdStrip = useHoldToEdit(() => setPage("strip"));
   const handles = useHandles();
   const team = withHandles(TEAM, handles);
-  const chat = chatStore.use();
+  const unreadChat = useChatUnread(data.staff.id);
   const [run, setRun] = useState(WAITER_RUN);
   const takeBtn = (q: CrewQuest) => (
     <button
@@ -220,9 +221,37 @@ export function CrewBoard({
         {tr("Claim")}
       </button>
     ) : undefined;
+  const tiles: Record<StripTile, React.ReactNode> = {
+    tables: (
+      <StripBig
+        art="tables"
+        onClick={() => onGo?.("tables")}
+        icon={<LayoutGrid size={19} strokeWidth={2} />}
+        title={hot ? tr("{a}/{b} tables", { a: hot.busy, b: hot.tables }) : tr("Tables")}
+        sub={hot?.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("all calm")}
+        tone={hot?.bills ? "orange" : "muted"}
+      />
+    ),
+    scan: <StripSquare icon={<ScanLine size={21} strokeWidth={1.9} />} label={tr("Scan")} onClick={() => onScan?.()} />,
+    chat: <StripSquare tone="teal" icon={<MessagesSquare size={21} strokeWidth={1.9} />} label={unreadChat ? `${tr("Chat")} ${unreadChat}` : tr("Chat")} onClick={() => setPage("chat")} />,
+    break: <StripSquare tone="sunset" icon={<Coffee size={21} strokeWidth={1.9} />} label={tr("Break")} onClick={() => onNotify?.(tr("Break started"), tr("Tables see “back in 10 min”"))} />,
+    bookings: <StripSquare tone="green" icon={<CalendarDays size={21} strokeWidth={1.9} />} label={hot?.bookings ? `${tr("Bookings")} ${hot.bookings}` : tr("Bookings")} onClick={() => onGo?.("bookings")} />,
+    sales: <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={`${tr("Sales today")} · +12%`} />,
+    tips: <StripBig art="tips" onClick={() => onGo?.("orders")} icon={<Heart size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.tips)} ₫`} sub={tr("Tips this shift")} />,
+    level: (
+      <StripBig art="trophy" icon={<Trophy size={19} strokeWidth={2} />} badge={<span className="text-[12px] font-medium text-g-muted">{tr("Level {n}", { n: level.level })}</span>} title={tr(level.title)} wide>
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-g-fill">
+          <span className="live bar-grad block h-full rounded-full" style={{ width: `${pct}%` }} />
+        </span>
+        <span className="mt-1 block text-[12px] text-g-muted tabular-nums">
+          {level.xpIntoLevel} / {level.xpForNext} XP
+        </span>
+      </StripBig>
+    ),
+  };
   const blocks: Record<HomeBlock, React.ReactNode> = {
-    // Clock in with the door QR; then the hours on shift.
-    shift: <ClockCard me={data.staff.id} onNotify={(t, x) => onNotify?.(t, x)} />,
+    // Open the shift through the opening checklist; then the hours on shift; close it through the closing one.
+    shift: <ClockCard me={data.staff.id} onNotify={(t, x) => onNotify?.(t, x)} template={WAITER_CHECKLIST} run={run} onRun={setRun} setBy={CHECKLIST_OWNER} />,
     // Tasks the admin gave me with an @mention; tick when done.
     tasks: <MyTasks me={data.staff.id} team={team} onNotify={(t, x) => onNotify?.(t, x)} />,
     // The shift checklist: how far along, what is next, what is late.
@@ -397,112 +426,38 @@ export function CrewBoard({
             </button>
           </div>
 
-          <Strip>
-            <StripBig
-              art="tables"
-              onClick={() => onGo?.("tables")}
-              icon={<LayoutGrid size={19} strokeWidth={2} />}
-              title={hot ? tr("{a}/{b} tables", { a: hot.busy, b: hot.tables }) : tr("Tables")}
-              sub={hot?.bills ? tr("{n} table wants the bill|{n} tables want the bill", { n: hot.bills }) : tr("all calm")}
-              tone={hot?.bills ? "orange" : "muted"}
-            />
-            <StripSquare icon={<ScanLine size={21} strokeWidth={1.9} />} label={tr("Scan")} onClick={() => onScan?.()} />
-            <StripSquare tone="teal" icon={<MessagesSquare size={21} strokeWidth={1.9} />} label={`${tr("Chat")} ${chat.length}`} onClick={() => setPage("chat")} />
-            <StripSquare tone="sunset" icon={<Coffee size={21} strokeWidth={1.9} />} label={tr("Break")} onClick={() => onNotify?.(tr("Break started"), tr("Tables see “back in 10 min”"))} />
-            <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={`${tr("Sales today")} · +12%`} />
-            <StripBig art="trophy" icon={<Trophy size={19} strokeWidth={2} />} badge={<span className="text-[12px] font-medium text-g-muted">{tr("Level {n}", { n: level.level })}</span>} title={tr(level.title)} wide>
-              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-g-fill">
-                <span className="live bar-grad block h-full rounded-full" style={{ width: `${pct}%` }} />
-              </span>
-              <span className="mt-1 block text-[12px] text-g-muted tabular-nums">
-                {level.xpIntoLevel} / {level.xpForNext} XP
-              </span>
-            </StripBig>
-          </Strip>
+          {/* Quick buttons in the waiter's own choice and order: hold the strip (or Edit) to change them. */}
+          <div {...holdStrip}>
+            <Strip>
+              {strip.filter((s) => s.on).map((s) => <Fragment key={s.id}>{tiles[s.id]}</Fragment>)}
+              <StripSquare icon={<SlidersHorizontal size={21} strokeWidth={1.9} />} label={tr("Edit")} onClick={() => setPage("strip")} />
+            </Strip>
+          </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-[480px] px-5 pb-16">
         {/* Blocks in the waiter's own order. Hold any block to edit: drag to move, minus to hide. */}
-        <DragList
-          items={layout.filter((b) => b.on && blocks[b.id])}
-          onLongPress={() => setEditing(true)}
-          holdMs={editing ? 250 : 1500}
-          onReorder={(vis) => setLayout([...vis, ...layout.filter((b) => !vis.some((v) => v.id === b.id))])}
-          render={(b, { dragging }) => (
-            <div className={editing ? `edit-block ${dragging ? "is-dragging" : ""}` : ""}>
-              {editing && (
-                <button
-                  data-nodrag
-                  aria-label={tr("Hide “{name}”", { name: tr(HOME_BLOCKS[b.id].label) })}
-                  onClick={() => {
-                    haptic("light");
-                    setLayout(layout.map((x) => (x.id === b.id ? { ...x, on: false } : x)));
-                  }}
-                  className="press absolute -top-3 -left-3 z-10 grid size-7 place-items-center rounded-full bg-g-ink text-white"
-                >
-                  <Minus size={15} strokeWidth={3} />
-                </button>
-              )}
-              <div className={editing ? "pointer-events-none select-none" : ""}>{blocks[b.id]}</div>
-            </div>
-          )}
-        />
-
-        {editing && layout.some((b) => !b.on) && (
-          <section className="mt-8">
-            <p className="text-[13px] font-semibold tracking-[0.06em] text-g-muted uppercase">{tr("Hidden")}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {layout
-                .filter((b) => !b.on)
-                .map((b) => (
-                  <button
-                    key={b.id}
-                    onClick={() => {
-                      haptic("light");
-                      setLayout(layout.map((x) => (x.id === b.id ? { ...x, on: true } : x)));
-                    }}
-                    className="press flex h-10 items-center gap-1.5 rounded-full bg-g-fill pr-4 pl-2 text-[14px] font-semibold"
-                  >
-                    <span className="blue-grad grid size-6 place-items-center rounded-full">
-                      <Plus size={14} strokeWidth={3} />
-                    </span>
-                    {tr(HOME_BLOCKS[b.id].label)}
-                  </button>
-                ))}
-            </div>
-          </section>
-        )}
-
-        {editing &&
-          createPortal(
-            // Done: a clear black capsule at the bottom centre, above the tab bar.
-            <button
-              onClick={() => {
-                haptic("success");
-                setEditing(false);
-              }}
-              className="press animate-rise fixed bottom-[calc(max(10px,env(safe-area-inset-bottom))+80px)] left-1/2 z-[60] flex h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-[#0b0b0f] px-8 text-[16px] font-semibold text-white ring-1 ring-white/15"
-            >
-              <Check size={18} strokeWidth={2.6} /> {tr("Done")}
-            </button>,
-            document.body,
-          )}
-
-        <button
-          onClick={() => {
-            haptic("light");
-            setPage("customize");
-          }}
-          className="press mx-auto mt-12 flex h-12 items-center gap-2 rounded-full bg-g-fill px-5 text-[15px] font-semibold"
-        >
-          <SlidersHorizontal size={17} strokeWidth={2} /> {tr("Customize the main screen")}
-        </button>
+        <EditableBlocks layout={layout} fallback={layoutDefault} onChange={setLayout} blocks={blocks} labels={HOME_BLOCKS} title={tr("Main screen")} />
         <p className="mt-6 text-center text-[13px] text-g-faint">{tr("Progress counts automatically from orders · leaderboards can be turned off by the venue")}</p>
       </div>
 
+      {page === "strip" && (
+        <BlockLayoutPage
+          title={tr("Quick buttons")}
+          hint={tr("Choose the buttons under the header and drag them into your order.")}
+          labels={Object.fromEntries(STRIP_IDS.map((id) => [id, { label: tr(STRIP_TILES[id].label), hint: tr(STRIP_TILES[id].hint) }])) as Record<StripTile, { label: string; hint: string }>}
+          layout={strip}
+          fallback={stripDefault}
+          onChange={setStrip}
+          onClose={() => setPage(null)}
+          done={tr("Done")}
+          reset={tr("Reset to default")}
+          showLabel={tr("Show")}
+          hideLabel={tr("Hide")}
+        />
+      )}
       {page === "chat" && <ChatPage me={data.staff.id} team={team} onClose={() => setPage(null)} />}
-      {page === "customize" && <CustomizePage layout={layout} onChange={setLayout} onClose={() => setPage(null)} />}
       {(page === "yours" || page === "board") && (
         <QuestsPage
           tab={page}

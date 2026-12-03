@@ -111,8 +111,10 @@ export const rolesStore = createStore<RoleDef[]>("yanyin:roles", SEED_ROLES);
 export type Request = {
   id: string;
   person: string;
-  kind: "vacation" | "sick" | "swap" | "dayoff";
+  kind: "vacation" | "sick" | "swap" | "dayoff" | "advance";
   when: string;
+  /** An advance: how much, in the venue currency. Approved, it comes off the pay slip. */
+  amount?: number;
   days: number;
   note: string;
   with?: string;

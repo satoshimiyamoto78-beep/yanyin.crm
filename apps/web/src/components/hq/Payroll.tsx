@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Moon, Repeat, Send, Stethoscope, Sun } from "lucide-react";
+import { Banknote, CalendarDays, Moon, Repeat, Send, Stethoscope, Sun } from "lucide-react";
 import { useState } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
@@ -179,6 +179,7 @@ const KINDS: { id: Request["kind"]; label: string; icon: typeof Sun }[] = [
   { id: "sick", label: "Sick day", icon: Stethoscope },
   { id: "swap", label: "Shift swap", icon: Repeat },
 ];
+const KIND_LABEL = (k: Request["kind"]) => (k === "advance" ? "Advance" : KINDS.find((x) => x.id === k)!.label);
 
 /** From the person's own app: ask for time off or a swap; the admin sees it at once in Requests. */
 export function AskSheet({ me, onClose, onSent }: { me: string; onClose: () => void; onSent: () => void }) {
@@ -190,7 +191,7 @@ export function AskSheet({ me, onClose, onSent }: { me: string; onClose: () => v
   const [withId, setWith] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const mates = TEAM.filter((p) => p.id !== me && p.roles.includes("waiter"));
-  const mine = reqs.filter((r) => r.person === me);
+  const mine = reqs.filter((r) => r.person === me && r.kind !== "advance");
   const ok = when.trim().length > 2 && (kind !== "swap" || withId);
   const send = () => {
     requestsStore.set([
@@ -263,7 +264,113 @@ export function AskSheet({ me, onClose, onSent }: { me: string; onClose: () => v
               {mine.map((r) => (
                 <p key={r.id} className="flex items-center justify-between gap-2 rounded-full bg-g-fill px-4 py-2.5 text-[14px]">
                   <span className="truncate">
-                    {tr(KINDS.find((k) => k.id === r.kind)!.label)} · {r.when}
+                    {tr(KIND_LABEL(r.kind))} · {r.when}
+                  </span>
+                  <span className={`shrink-0 text-[12.5px] font-semibold ${r.status === "ok" ? "text-g-green" : r.status === "no" ? "text-g-muted" : "text-g-orange"}`}>
+                    {tr(r.status === "ok" ? "Approved" : r.status === "no" ? "Declined" : "waiting")}
+                  </span>
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Share of the pay earned so far that can be taken early. */
+const ADVANCE_SHARE = 0.5;
+const parseAmount = (s: string) => Number(s.replace(/\D/g, "")) || 0;
+const group = (n: number) => n.toLocaleString("en-US").replace(/,/g, " ");
+
+/**
+ * From the person's own app: ask for an advance, like sending a transfer. The
+ * amount is capped at half of what is earned so far this month minus advances
+ * already asked for; the admin approves it in Requests and it comes off the slip.
+ */
+export function AdvanceSheet({ me, onClose, onSent }: { me: string; onClose: () => void; onSent: () => void }) {
+  const tr = useTr();
+  const reqs = requestsStore.use();
+  const hr = hrStore.use();
+  const [raw, setRaw] = useState("");
+  const [note, setNote] = useState("");
+  const slip = payslipOf(me, hr[me]);
+  const mine = reqs.filter((r) => r.person === me && r.kind === "advance");
+  const taken = mine.filter((r) => r.status !== "no").reduce((n, r) => n + (r.amount ?? 0), 0);
+  const limit = Math.max(0, Math.floor((slip.total * ADVANCE_SHARE - taken) / 100_000) * 100_000);
+  const amount = Math.min(parseAmount(raw), 999_000_000);
+  const over = amount > limit;
+  const ok = amount >= 100_000 && !over && note.trim().length > 1;
+  const quick = [500_000, 1_000_000, 2_000_000].filter((v) => v <= limit);
+  const send = () => {
+    requestsStore.set([{ id: `r-adv-${Date.now()}`, person: me, kind: "advance", amount, when: "today", days: 0, note: note.trim(), status: "new", at: "today" }, ...reqs]);
+    logAction("team", `Request: advance · ${compactMoney(amount)}`, false, me);
+    haptic("success");
+    onSent();
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      label={tr("Request an advance")}
+      title={false}
+      footer={
+        <button type="button" disabled={!ok} onClick={send} className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold disabled:opacity-40">
+          <Send size={18} /> {amount ? tr("Request {sum}", { sum: compactMoney(amount) }) : tr("Send to the admin")}
+        </button>
+      }
+    >
+      <div className="grid gap-5 px-5 pt-1 pb-10">
+        <div>
+          <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em]">{tr("Request an advance")}</h2>
+          <p className="mt-1 text-[14px] text-g-muted">{tr("The admin approves it; it comes off your next pay slip.")}</p>
+        </div>
+        <label className="block rounded-[26px] bg-g-fill px-5 pt-4 pb-5 text-center">
+          <span className="block text-[13px] font-semibold text-g-muted">{tr("Amount")}</span>
+          <span className="mt-1 flex items-baseline justify-center gap-1.5">
+            <input
+              value={raw ? group(amount) : ""}
+              onChange={(e) => setRaw(e.target.value)}
+              inputMode="numeric"
+              placeholder="0"
+              aria-label={tr("Amount")}
+              className={`w-full min-w-0 bg-transparent text-center text-[44px] leading-none font-bold tracking-[-0.03em] tabular-nums outline-none placeholder:text-g-faint ${over ? "text-[#e5484d]" : ""}`}
+            />
+            <span className="text-[24px] font-bold text-g-muted">₫</span>
+          </span>
+          <span className={`mt-2 block text-[13px] ${over ? "font-semibold text-[#e5484d]" : "text-g-muted"}`}>
+            {over ? tr("More than available") : tr("Available up to {sum}", { sum: compactMoney(limit) })}
+          </span>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {quick.map((v) => (
+            <button key={v} type="button" onClick={() => (haptic("tick"), setRaw(String(v)))} className={`press h-10 rounded-full px-4 text-[14px] font-semibold ${amount === v ? "bg-g-ink text-white" : "bg-g-fill"}`}>
+              {compactMoney(v)}
+            </button>
+          ))}
+          {limit > 0 && (
+            <button type="button" onClick={() => (haptic("tick"), setRaw(String(limit)))} className={`press h-10 rounded-full px-4 text-[14px] font-semibold ${amount === limit ? "bg-g-ink text-white" : "bg-g-fill"}`}>
+              {tr("All available")}
+            </button>
+          )}
+        </div>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={tr("Reason (the admin sees it)")} className="w-full resize-none rounded-[22px] bg-g-fill px-4 py-3 text-[15px] outline-none" />
+        <div className="flex items-center justify-between rounded-full bg-g-fill px-4 py-3 text-[14px]">
+          <span className="text-g-muted">{tr("Earned this month so far")}</span>
+          <span className="font-semibold tabular-nums">{compactMoney(slip.total)}</span>
+        </div>
+        {mine.length > 0 && (
+          <div>
+            <p className="mb-2 px-1 text-[13px] font-semibold text-g-ink-2">{tr("My advances")}</p>
+            <div className="grid gap-1.5">
+              {mine.map((r) => (
+                <p key={r.id} className="flex items-center gap-3 rounded-full bg-g-fill py-1.5 pr-4 pl-1.5 text-[14px]">
+                  <span className="chip-green grid size-9 shrink-0 place-items-center rounded-full">
+                    <Banknote size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold tabular-nums">{compactMoney(r.amount ?? 0)}</span> · {r.note}
                   </span>
                   <span className={`shrink-0 text-[12.5px] font-semibold ${r.status === "ok" ? "text-g-green" : r.status === "no" ? "text-g-muted" : "text-g-orange"}`}>
                     {tr(r.status === "ok" ? "Approved" : r.status === "no" ? "Declined" : "waiting")}
