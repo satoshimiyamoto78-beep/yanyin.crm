@@ -2,6 +2,10 @@
 
 import {
   Check,
+  Clock,
+  ListChecks,
+  PenLine,
+  TrendingUp,
   Flag,
   Gift,
   Hand,
@@ -23,8 +27,10 @@ import {
   DONE_SEED,
   ICONS,
   liveStore,
+  QUEST_OPEN,
   recount,
   TIERS,
+  type QuestOpen,
   type BadgeRule,
   type GameBadge,
   type LiveQuest,
@@ -75,7 +81,15 @@ const GOALS = [
   { id: "orders", label: "Serve orders", unit: "orders", icon: Check },
   { id: "reviews", label: "5-star reviews", unit: "reviews", icon: Sparkles },
   { id: "speed", label: "Fast tickets", unit: "tickets", icon: Timer },
+  { id: "upsells", label: "Upsells", unit: "upsells", icon: TrendingUp },
+  { id: "checklists", label: "Clean checklists", unit: "checklists", icon: ListChecks },
+  { id: "ontime", label: "On time to shift", unit: "shifts", icon: Clock },
+  { id: "own", label: "Own goal", unit: "times", icon: PenLine },
 ] as const;
+type GoalId = (typeof GOALS)[number]["id"];
+/** Goals counted from today's events the moment the quest is published. */
+const COUNTED = new Set<GoalId>(["dishes", "orders", "reviews", "speed"]);
+const PRIZES = ["Day off", "Dinner for two", "Pick your shift"] as const;
 const TIER_LABEL: Record<Tier, string> = {
   bronze: "Bronze",
   silver: "Silver",
@@ -817,7 +831,12 @@ function QuestEditor({
 }) {
   const tr = useTr();
   const [title, setTitle] = useState("");
-  const [goal, setGoal] = useState<(typeof GOALS)[number]["id"]>("dishes");
+  const [goal, setGoal] = useState<GoalId>("dishes");
+  const [own, setOwn] = useState("");
+  const [open, setOpen] = useState<QuestOpen>("all");
+  const [starts, setStarts] = useState<NonNullable<LiveQuest["starts"]>>("now");
+  const [repeat, setRepeat] = useState<NonNullable<LiveQuest["repeat"]>>("once");
+  const [prize, setPrize] = useState("");
   const [dish, setDish] = useState<string | null>(null);
   const [target, setTarget] = useState(10);
   const [mode, setMode] = useState<LiveQuest["mode"]>("solo");
@@ -833,15 +852,23 @@ function QuestEditor({
         : mode === "team"
           ? "users"
           : "target";
-  const text = `${tr(g.label)}${dish ? `: ${dish}` : ""} · ${target} ${tr(g.unit)}`;
+  const text =
+    goal === "own"
+      ? `${own.trim() || tr("Own goal")} · ${target} ${tr(g.unit)}`
+      : `${tr(g.label)}${dish ? `: ${dish}` : ""} · ${target} ${tr(g.unit)}`;
   // A quest is a rule over events: it counts the shift so far the moment it is published.
-  const now = recount(
-    goal,
-    goal === "dishes" && dish ? dishes.indexOf(dish) : null,
-    (i) => dishes[i] ?? "",
-  );
+  const now =
+    COUNTED.has(goal) && starts === "now"
+      ? recount(
+          goal as "dishes" | "orders" | "reviews" | "speed",
+          goal === "dishes" && dish ? dishes.indexOf(dish) : null,
+          (i) => dishes[i] ?? "",
+        )
+      : { players: [], feed: [], total: 0 };
   const lead = now.players[0];
-  const ok = title.trim().length > 2;
+  const ok = title.trim().length > 2 && (goal !== "own" || own.trim().length > 2);
+  const chip = (on: boolean) =>
+    `press h-10 rounded-full px-4 text-[13.5px] font-semibold ${on ? "bg-g-ink text-white [[data-scheme=dark]_&]:bg-[#fff] [[data-scheme=dark]_&]:text-[#0b0b0f]" : "bg-g-fill"}`;
   return (
     <Sheet
       open
@@ -872,6 +899,10 @@ function QuestEditor({
               bonus: bonus || undefined,
               players: now.players,
               feed: now.feed,
+              open,
+              prize: prize.trim() || undefined,
+              starts,
+              repeat,
             })
           }
           className="blue-grad press h-14 w-full rounded-full text-[16px] font-semibold transition-opacity disabled:opacity-40"
@@ -905,6 +936,19 @@ function QuestEditor({
                 </button>
               ))}
             </div>
+            {goal === "own" && (
+              <input
+                value={own}
+                onChange={(e) => setOwn(e.target.value)}
+                placeholder={tr("For example: sell the dessert of the day")}
+                className="mt-2 h-12 w-full rounded-[18px] bg-g-fill px-4 text-[16px] outline-none placeholder:text-g-faint"
+              />
+            )}
+            {!COUNTED.has(goal) && (
+              <p className="mt-2 px-1 text-[12.5px] text-g-muted">
+                {tr(goal === "own" ? "The admin confirms each time in the quest page." : "Counted from the shift events once the quest starts.")}
+              </p>
+            )}
             {goal === "dishes" && (
               <div className="no-scrollbar -mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5">
                 {[null, ...dishes].map((d) => (
@@ -952,22 +996,45 @@ function QuestEditor({
               {tr(MODE[mode].hint)}
             </p>
           </Step>
-          <Step n={4} title={tr("Until")}>
+          <Step n={4} title={tr("Open to")}>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(QUEST_OPEN) as QuestOpen[]).map((o) => (
+                <button key={o} type="button" aria-pressed={open === o} onClick={() => (haptic("tick"), setOpen(o))} className={chip(open === o)}>
+                  {tr(QUEST_OPEN[o])}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 px-1 text-[12.5px] text-g-muted">
+              {tr("Nobody is assigned a quest: it appears for these people and each one decides to take it.")}
+            </p>
+          </Step>
+          <Step n={5} title={tr("When")}>
+            <p className="mb-1.5 px-1 text-[12.5px] font-semibold text-g-muted">{tr("Starts")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(["now", "next shift", "tomorrow"] as const).map((e) => (
+                <button key={e} type="button" aria-pressed={starts === e} onClick={() => (haptic("tick"), setStarts(e))} className={chip(starts === e)}>
+                  {tr(e === "now" ? "Now" : e === "next shift" ? "Next shift" : "Tomorrow")}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 mb-1.5 px-1 text-[12.5px] font-semibold text-g-muted">{tr("Until")}</p>
             <div className="flex flex-wrap gap-1.5">
               {["End of shift", "End of week", "End of month"].map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  aria-pressed={ends === e}
-                  onClick={() => (haptic("tick"), setEnds(e))}
-                  className={`press h-10 rounded-full px-4 text-[13.5px] font-semibold ${ends === e ? "bg-g-ink text-white [[data-scheme=dark]_&]:bg-[#fff] [[data-scheme=dark]_&]:text-[#0b0b0f]" : "bg-g-fill"}`}
-                >
+                <button key={e} type="button" aria-pressed={ends === e} onClick={() => (haptic("tick"), setEnds(e))} className={chip(ends === e)}>
                   {tr(e)}
                 </button>
               ))}
             </div>
+            <p className="mt-3 mb-1.5 px-1 text-[12.5px] font-semibold text-g-muted">{tr("Repeat")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(["once", "every shift", "every week"] as const).map((e) => (
+                <button key={e} type="button" aria-pressed={repeat === e} onClick={() => (haptic("tick"), setRepeat(e))} className={chip(repeat === e)}>
+                  {tr(e === "once" ? "Once" : e === "every shift" ? "Every shift" : "Every week")}
+                </button>
+              ))}
+            </div>
           </Step>
-          <Step n={5} title={tr("Reward")}>
+          <Step n={6} title={tr("Reward")}>
             <Stepper value={xp} onChange={setXp} step={50} min={0} unit="XP" />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {[0, 50_000, 100_000, 200_000].map((v) => (
@@ -982,6 +1049,20 @@ function QuestEditor({
                 </button>
               ))}
             </div>
+            <p className="mt-3 mb-1.5 px-1 text-[12.5px] font-semibold text-g-muted">{tr("Prize")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {["", ...PRIZES].map((v) => (
+                <button key={v || "none"} type="button" aria-pressed={prize === v} onClick={() => (haptic("tick"), setPrize(v))} className={`press h-10 rounded-full px-4 text-[13.5px] font-semibold ${prize === v ? "chip-blue" : "bg-g-fill"}`}>
+                  {v ? tr(v) : tr("No prize")}
+                </button>
+              ))}
+            </div>
+            <input
+              value={PRIZES.includes(prize as (typeof PRIZES)[number]) ? "" : prize}
+              onChange={(e) => setPrize(e.target.value)}
+              placeholder={tr("Or your own prize")}
+              className="mt-2 h-12 w-full rounded-[18px] bg-g-fill px-4 text-[16px] outline-none placeholder:text-g-faint"
+            />
           </Step>
         </div>
         {/* Live preview: the card the team will see on their quest board. */}
@@ -1004,10 +1085,10 @@ function QuestEditor({
               </p>
               <p className="mt-1 text-[13px] text-white/65">{text}</p>
               <span className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/12 px-3 text-[12.5px] font-semibold">
-                {tr(MODE[mode].label)} · {tr(ends)}
+                {tr(MODE[mode].label)} · {tr(QUEST_OPEN[open])} · {tr(ends)}
               </span>
               <p className="mt-3 text-[18px] font-bold text-[#ffd66b]">
-                +{xp} XP{bonus ? ` · ${compactMoney(bonus)}` : ""}
+                +{xp} XP{bonus ? ` · ${compactMoney(bonus)}` : ""}{prize.trim() ? ` · ${tr(prize.trim())}` : ""}
               </p>
             </div>
           </div>

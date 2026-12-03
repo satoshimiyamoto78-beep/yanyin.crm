@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ListTodo,
   AlarmClock,
   Award,
   BriefcaseBusiness,
@@ -28,6 +29,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
 import { createStore } from "@/lib/store";
+import { nowHM, tasksStore } from "@/lib/team-stores";
 import { Sheet } from "@/components/guest/ui";
 import { type ArtName } from "@/components/system/Art";
 import { BarsWidget, IconStat } from "@/components/system/Widgets";
@@ -49,7 +51,7 @@ import {
  * the face in its level ring, today's numbers (each opens its list), the
  * week, skills with how they are counted, quests and badges (each opens its
  * story), the full history (orders, tips, shifts, XP), and what the admin can
- * do: give XP, set a quest, award a badge. Demo numbers are steady per person;
+ * do: give XP, give a task, award a badge. Demo numbers are steady per person;
  * the backend fills them from domain events.
  */
 
@@ -365,7 +367,7 @@ type Open =
   | { kind: "quest"; quest: Quest }
   | { kind: "badge"; badge: Badge }
   | { kind: "give-xp" }
-  | { kind: "give-quest" }
+  | { kind: "give-task" }
   | { kind: "give-badge" };
 
 export function PersonPage({
@@ -376,7 +378,10 @@ export function PersonPage({
   onWrite,
   onHR,
   self,
+  me,
 }: {
+  /** Who is giving tasks from this page (the signed-in admin or owner). */
+  me: string;
   p: Person;
   disabled: boolean;
   onClose: () => void;
@@ -495,7 +500,7 @@ export function PersonPage({
             {(
               [
                 ["give-xp", "XP", Plus],
-                ["give-quest", tr("Quest"), Target],
+                ["give-task", tr("Task"), ListTodo],
                 ["give-badge", tr("Badge"), Award],
               ] as const
             ).map(([k, label, Icon]) => (
@@ -912,21 +917,15 @@ export function PersonPage({
           }}
         />
       )}
-      {open?.kind === "give-quest" && (
-        <Pick
-          title={tr("Set a quest")}
-          items={QUESTS.filter((q) => !quests.some((x) => x.id === q.id)).map(
-            (q) => ({
-              id: q.id,
-              title: tr(q.title),
-              sub: `${tr(q.reward)} · ${tr(q.due)}`,
-              icon: <QuestMedal state="available" icon={q.icon} size={40} />,
-            }),
-          )}
-          empty={tr("All quests are already set")}
+      {open?.kind === "give-task" && (
+        <GiveTask
+          name={p.name}
           onClose={() => setOpen(null)}
-          onPick={(id) => {
-            save((e) => ({ ...e, quests: [...e.quests, id] }));
+          onGive={(text, due) => {
+            tasksStore.set([
+              { id: `t${Date.now()}`, title: `@${p.handle} ${text}`, to: p.id, by: me, due, at: nowHM() },
+              ...tasksStore.get(),
+            ]);
             setOpen(null);
           }}
         />
@@ -1189,6 +1188,72 @@ function GiveXp({
               className={`press h-9 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors ${why === w ? "bg-g-ink text-white" : "bg-g-fill text-g-ink-2"}`}
             >
               {tr(w)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * A task is the one thing an admin can hand to a person: quests and badges are
+ * voluntary, people take them up themselves (ADR-030).
+ */
+function GiveTask({
+  name,
+  onClose,
+  onGive,
+}: {
+  name: string;
+  onClose: () => void;
+  onGive: (text: string, due?: string) => void;
+}) {
+  const tr = useTr();
+  const [text, setText] = useState("");
+  const [due, setDue] = useState<string | undefined>(undefined);
+  const ok = text.trim().length >= 3;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      label={tr("Give a task")}
+      title={false}
+      footer={
+        <button
+          type="button"
+          disabled={!ok}
+          onClick={() => (haptic("success"), onGive(text.trim(), due))}
+          className="blue-grad press flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-opacity disabled:opacity-40"
+        >
+          {tr("Send the task")}
+        </button>
+      }
+    >
+      <div className="px-5 pt-1 pb-10">
+        <h2 className="text-[26px] leading-tight font-bold tracking-[-0.02em]">
+          {tr("Give a task")}
+        </h2>
+        <p className="mt-0.5 text-[14px] text-g-muted">{name}</p>
+        <Caption>{tr("What to do")}</Caption>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          placeholder={tr("For example: count the syrups after the delivery")}
+          className="w-full resize-none rounded-[20px] bg-g-fill px-4 py-3 text-[16px] outline-none placeholder:text-g-faint"
+        />
+        <Caption>{tr("By when")}</Caption>
+        <div className="flex flex-wrap gap-1.5">
+          {[undefined, "15:00", "17:00", "20:00"].map((d) => (
+            <button
+              key={d ?? "none"}
+              type="button"
+              aria-pressed={due === d}
+              onClick={() => (haptic("tick"), setDue(d))}
+              className={`press h-9 rounded-full px-3.5 text-[13.5px] font-semibold tabular-nums transition-colors ${due === d ? "bg-g-ink text-white" : "bg-g-fill text-g-ink-2"}`}
+            >
+              {d ?? tr("No time")}
             </button>
           ))}
         </div>

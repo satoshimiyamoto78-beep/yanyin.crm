@@ -17,7 +17,8 @@ import { BadgesPage, QuestsPage } from "./Collections";
 import { ChecklistCard, ChecklistPage } from "./Checklist";
 import { ClockCard, MyTasks } from "./ShiftTools";
 import { ChatPage, useChatUnread } from "./ShiftChat";
-import { liveStore } from "@/lib/demo-game";
+import { joinedStore, liveStore } from "@/lib/demo-game";
+import { crewRolesStore, ROLE_PACKS } from "@/lib/crew-roles";
 import { useHandles, withHandles } from "@/lib/handles";
 import { CHECKLIST_OWNER, TEAM, WAITER_CHECKLIST, WAITER_RUN } from "@/lib/demo-team";
 import { BAR_CHECKLIST, BAR_RUN, KITCHEN_CHECKLIST, KITCHEN_RUN } from "@/lib/demo-kitchen";
@@ -158,10 +159,16 @@ export function CrewBoard({
   // Quests the admin publishes in HQ land here at once, already counted from today's events.
   const hq = liveStore.use();
   const [gone, setGone] = useState<string[]>([]);
+  // Nobody is assigned a quest: it shows as available to the people it is open to, and counts once they take it.
+  const joined = joinedStore.use()[data.staff.id] ?? [];
+  const myRoles = crewRolesStore.use();
+  const area = new Set(myRoles.map((r) => ROLE_PACKS[r].station ?? "hall"));
   const fromHq: CrewQuest[] = hq
     .filter((q) => q.id.startsWith("vq-") && !gone.includes(q.id))
+    .filter((q) => !q.open || q.open === "all" || area.has(q.open))
     .map((q) => {
       const progress = q.mode === "team" ? q.players.reduce((n, p) => n + p.value, 0) : (q.players.find((p) => p.id === data.staff.id)?.value ?? 0);
+      const on = joined.includes(q.id);
       return {
         id: q.id,
         title: q.title,
@@ -169,11 +176,11 @@ export function CrewBoard({
         metric: "items_sold",
         target: q.target,
         mode: q.mode,
-        reward: { xp: q.xp, bonus: q.bonus },
+        reward: { xp: q.xp, bonus: q.bonus, perk: q.prize },
         endsAt: q.ends,
         icon: q.icon,
-        progress,
-        state: progress >= q.target ? "done" : "active",
+        progress: on ? progress : 0,
+        state: !on ? "available" : progress >= q.target ? "done" : "active",
       };
     });
   const quests = [...fromHq, ...own];
@@ -183,6 +190,10 @@ export function CrewBoard({
   const money = (n: number) => formatMoney(n, data.currency, "en");
 
   const take = (id: string) => {
+    if (id.startsWith("vq-")) {
+      const all = joinedStore.get();
+      joinedStore.set({ ...all, [data.staff.id]: [...(all[data.staff.id] ?? []), id] });
+    }
     setQuests((qs) => qs.map((q) => (q.id === id ? { ...q, state: "active" } : q)));
     const q = quests.find((x) => x.id === id);
     if (q) onNotify?.(`Quest taken: ${q.title}`, q.description);

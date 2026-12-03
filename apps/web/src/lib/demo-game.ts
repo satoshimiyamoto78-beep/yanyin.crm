@@ -170,7 +170,23 @@ export type LiveQuest = {
   /** Progress per person (team quests count the sum). */
   players: { id: string; value: number }[];
   feed: { at: string; who: string; text: string }[];
+  /**
+   * Who may join. Quests are voluntary (ADR-030): nobody is assigned one, the
+   * quest is shown to these people and each decides to take it up.
+   */
+  open?: QuestOpen;
+  /** A prize besides XP and money: "Day off", "Dinner for two", anything. */
+  prize?: string;
+  /** When it starts; a repeating quest restarts on its own. */
+  starts?: "now" | "next shift" | "tomorrow";
+  repeat?: "once" | "every shift" | "every week";
 };
+
+export type QuestOpen = "all" | "hall" | "kitchen" | "bar";
+export const QUEST_OPEN: Record<QuestOpen, string> = { all: "Everyone", hall: "Hall", kitchen: "Kitchen", bar: "Bar" };
+
+/** Who took up which quests, by person: joining is the person's own choice. */
+export const joinedStore = createStore<Record<string, string[]>>("yanyin:quest-joined", {});
 
 export const LIVE_SEED: LiveQuest[] = [
   {

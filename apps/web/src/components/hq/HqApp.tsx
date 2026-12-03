@@ -1260,6 +1260,7 @@ function Console({ menu }: { menu: Menu }) {
         <PersonPage
           p={team.find((x) => x.id === person)!}
           self={person === ME}
+          me={me.id}
           disabled={offIds.includes(person)}
           onClose={() => setPerson(null)}
           onEdit={() => setEditing(person)}
