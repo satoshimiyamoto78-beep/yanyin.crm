@@ -54,7 +54,7 @@ import { useStopList } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
-import { crewRolesStore, CREW_ROLES, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, stationRoles, type CrewRole } from "@/lib/crew-roles";
+import { crewRolesStore, CREW_ROLES, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, seesMoney, stationRoles, type CrewRole } from "@/lib/crew-roles";
 import { PACK_ART, PACK_QUEUE, StationQueue, StopListView, type Pack } from "./StationQueue";
 import { haptic } from "@/lib/haptics";
 import { ScrollLock } from "@/lib/scroll-lock";
@@ -225,13 +225,16 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const news = useNews();
   const myNews = useMemo(() => news.filter((p) => p.to.includes(ME_ID)), [news, ME_ID]);
   const [inboxTab, setInboxTab] = useState<"notifications" | "news">("notifications");
-  const unread = inbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const [cabBadges, setCabBadges] = useState(false);
   // Quests opened from the cabinet: they live on the home tab, and closing them returns to the cabinet.
   const [homePage, setHomePage] = useState<"yours" | "chat" | null>(null);
   // Roles add up: each role adds its pack of sections to the common core (ADR-027).
   const roles = crewRolesStore.use();
   const shows = useMemo(() => sectionsOf(roles), [roles]);
+  // A notification meant for the hall never reaches a cook, and the other way round.
+  const isHall = shows.has("bills") || shows.has("tables");
+  const myInbox = useMemo(() => inbox.filter((i) => !i.who || (i.who === "hall") === isHall), [inbox, isHall]);
+  const unread = myInbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const packs = stationRoles(roles).map((r) => ROLE_PACKS[r].station!) as Pack[];
   const [pack, setPack] = useState<Pack>("kitchen");
   const roleLine = `${roles.map((r) => tr(ROLE_PACKS[r].name)).join(" + ")} · Samarkand`;
@@ -332,12 +335,17 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   // The words are read when it fires, so they follow the language saved on this phone.
   const trNow = useRef(tr);
   const dishNow = useRef(dish);
+  const hallNow = useRef(false);
   useEffect(() => {
     trNow.current = tr;
     dishNow.current = dish;
+    hallNow.current = shows.has("bills");
   });
+  // Only the hall hears it: a cook or a bartender never gets a bill request.
+  // Read when it fires: the roles may come from the link a moment after the first render.
   useEffect(() => {
     const t = setTimeout(() => {
+      if (!hallNow.current) return;
       const tr = trNow.current;
       const x = floor.tables.find((t) => t.no === 4);
       if (!x || !x.lines.length) return;
@@ -478,6 +486,26 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     }
     go(t as Tab);
   };
+  // Demo for a station role: its own kind of ping, a new ticket in its queue (never a bill).
+  const stationPing = useRef<() => void>(() => {});
+  useEffect(() => {
+    stationPing.current = () => {
+      if (shows.has("bills") || !packs.length) return;
+      const pk = packs[0]!;
+      const hit = tables.flatMap((x) => x.lines.filter((l) => !l.cancelled && l.state === "new" && itemById.get(l.itemId) && packStationOf(menu, itemById.get(l.itemId)!) === pk).map((l) => ({ no: x.no, l })))[0];
+      if (!hit) return;
+      notify({
+        title: tr("New in the {queue}: {dish}", { queue: tr(PACK_QUEUE[pk]).toLowerCase(), dish: dish(itemById.get(hit.l.itemId)?.name) }),
+        text: `${tr("Table {n}", { n: hit.no })} · ${hit.l.qty}×`,
+        tone: "blue",
+        action: { label: tr("Open the queue"), onClick: () => (setNotice(null), pickNav(`queue:${pk}`)) },
+      });
+    };
+  });
+  useEffect(() => {
+    const t = setTimeout(() => stationPing.current(), 7000);
+    return () => clearTimeout(t);
+  }, []);
   const toggleRole = (r: CrewRole) => {
     haptic("tick");
     const next = roles.includes(r) ? roles.filter((x) => x !== r) : [...roles, r];
@@ -605,6 +633,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
         {tab === "stop" && <StopListView pack={pack} menu={menu} />}
         {tab === "cabinet" && (
           <CabinetView
+            hall={seesMoney(roles)}
             data={data}
             history={past}
             itemById={itemById}
@@ -627,7 +656,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
                 ? (() => {
                     const pk = packs.includes(pack) ? pack : packs[0]!;
                     const q = tables.flatMap((x) => x.lines.filter((l) => !l.cancelled && !l.held && l.state !== "served" && l.state !== "ready" && itemById.get(l.itemId) && packStationOf(menu, itemById.get(l.itemId)!) === pk));
+                    const done = tables.flatMap((x) => x.lines.filter((l) => !l.cancelled && (l.state === "served" || l.state === "ready") && itemById.get(l.itemId) && packStationOf(menu, itemById.get(l.itemId)!) === pk)).reduce((n, l) => n + l.qty, 0);
                     return {
+                      pack: pk,
+                      done: done + 18, // plus the tickets already closed earlier this shift (demo)
                       art: PACK_ART[pk],
                       title: tr("{n} in the queue", { n: q.reduce((n, l) => n + l.qty, 0) }),
                       sub: tr(PACK_QUEUE[pk]),
@@ -752,7 +784,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
       {cabBadges && <BadgesPage badges={data.badges} onClose={() => setCabBadges(false)} />}
       {inboxOpen && (
         <InboxPage
-          items={inbox}
+          items={myInbox}
           tab={inboxTab}
           news={myNews.map((p) => ({ id: p.id, by: team.find((x) => x.id === p.by)?.handle ?? "team", text: p.text, at: p.at, read: p.read.includes(ME_ID) }))}
           known={(h) => team.some((x) => x.handle === h)}

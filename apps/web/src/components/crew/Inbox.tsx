@@ -9,7 +9,7 @@ import { noticeMeta } from "./notices";
 import { MentionText } from "@/components/system/MentionInput";
 
 export type InboxKind = "orders" | "kitchen" | "bills" | "bookings" | "team";
-export type InboxItem = { id: string; kind: InboxKind; title: string; text?: string; at: number; read: boolean; /** The table it is about: a bill request opens that table's bill. */ table?: number };
+export type InboxItem = { id: string; kind: InboxKind; title: string; text?: string; at: number; read: boolean; /** The table it is about: a bill request opens that table's bill. */ table?: number; /** Only for the hall (waiter, host) or only for a station (cook, bartender). */ who?: "hall" | "station" };
 
 const KIND: Record<InboxKind, { label: string; icon: LucideIcon; chip: string }> = {
   orders: { label: "Orders", icon: UtensilsCrossed, chip: "chip-blue" },
@@ -32,11 +32,13 @@ const MIN = 60_000;
 /** A few earlier events so the history is never a blank screen in the demo. */
 export function seedInbox(now: number): InboxItem[] {
   return [
-    { id: "s1", kind: "kitchen", title: "Plov for table 4 is ready", text: "Pick it up at the pass", at: now - 4 * MIN, read: false },
-    { id: "s2", kind: "bills", title: "Table 4 asked for the bill", text: "5 guests · 2,170,000 ₫", at: now - 9 * MIN, read: false, table: 4 },
-    { id: "s3", kind: "bookings", title: "Booking at 13:30", text: "Nguyen Van An · 4 guests · table 3", at: now - 35 * MIN, read: false },
+    { id: "s1", kind: "kitchen", title: "Plov for table 4 is ready", text: "Pick it up at the pass", at: now - 4 * MIN, read: false, who: "hall" },
+    { id: "s2", kind: "bills", title: "Table 4 asked for the bill", text: "5 guests · 2,170,000 ₫", at: now - 9 * MIN, read: false, table: 4, who: "hall" },
+    { id: "s3", kind: "bookings", title: "Booking at 13:30", text: "Nguyen Van An · 4 guests · table 3", at: now - 35 * MIN, read: false, who: "hall" },
+    { id: "k1", kind: "kitchen", title: "Course 2 called for table 6", text: "Start the mains now", at: now - 3 * MIN, read: false, who: "station" },
+    { id: "k2", kind: "kitchen", title: "Medovik is on the stop-list", text: "Set by @huong · back tomorrow", at: now - 50 * MIN, read: false, who: "station" },
     { id: "s4", kind: "team", title: "New quest: Shashlik Sunday", text: "Serve 10 shashlik or kebab · +200 XP", at: now - 80 * MIN, read: true },
-    { id: "s5", kind: "orders", title: "Table 2 ordered from the QR menu", text: "2× Lagman, 1× Tarragon lemonade", at: now - 26 * 60 * MIN, read: true },
+    { id: "s5", kind: "orders", who: "hall", title: "Table 2 ordered from the QR menu", text: "2× Lagman, 1× Tarragon lemonade", at: now - 26 * 60 * MIN, read: true },
     { id: "s6", kind: "team", title: "Badge earned: Speed Demon", text: "10 tables served under 12 minutes", at: now - 27 * 60 * MIN, read: true },
   ];
 }
@@ -135,7 +137,7 @@ export function InboxPage({
         {tab === "notifications" ? (
           <>
             <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5">
-              {(["all", ...Object.keys(KIND)] as (InboxKind | "all")[]).map((k) => (
+              {(["all", ...(Object.keys(KIND) as InboxKind[]).filter((k) => k === "team" || items.some((i) => i.kind === k))] as (InboxKind | "all")[]).map((k) => (
                 <button
                   key={k}
                   onClick={() => {

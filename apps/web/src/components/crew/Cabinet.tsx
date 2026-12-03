@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { ChefHat, Banknote, BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { MenuItem } from "@yanyin/domain";
 import type { CrewData } from "@/lib/demo-crew";
@@ -213,11 +213,12 @@ export function pastOrders(today: ClosedOrder[]): PastOrder[] {
   return out;
 }
 
-const GUIDES: { id: string; icon: LucideIcon; title: string; text: string; points: string[] }[] = [
-  { id: "steps", icon: UtensilsCrossed, title: "Service in 7 steps", text: "From the greeting to the goodbye.", points: ["Greet within 1 minute, offer water.", "Show the QR menu and the roulette.", "Take the order, read it back.", "Serve hot dishes within 12 minutes.", "Check on the table after 3 minutes.", "Offer dessert or tea.", "Bring the bill, thank by name."] },
+const GUIDES: { id: string; icon: LucideIcon; title: string; text: string; points: string[]; who?: "hall" | "station" }[] = [
+  { id: "pass", who: "station", icon: ChefHat, title: "Tickets and the pass", text: "How a ticket moves from new to the pass.", points: ["Tap Start when you begin a ticket: the waiter sees it cooking.", "Tap Ready the moment it is on the pass: the waiter is told at once.", "Dimmed lines wait for their course: start them when the waiter calls it.", "Out of something? Put it on the stop-list, the menu hides it at once."] },
+  { id: "steps", who: "hall", icon: UtensilsCrossed, title: "Service in 7 steps", text: "From the greeting to the goodbye.", points: ["Greet within 1 minute, offer water.", "Show the QR menu and the roulette.", "Take the order, read it back.", "Serve hot dishes within 12 minutes.", "Check on the table after 3 minutes.", "Offer dessert or tea.", "Bring the bill, thank by name."] },
   { id: "menu", icon: ShieldCheck, title: "Menu and allergens", text: "What is in every dish, what is halal.", points: ["Halal: every meat dish marked with the moon badge.", "Nuts: baklava, some salads; always ask.", "Gluten: bread, lagman noodles, samsa.", "Spicy: the flame badge; ask about heat."] },
-  { id: "upsell", icon: Sparkles, title: "Upsell without pressure", text: "Phrases that work in our hall.", points: ["“Tarragon lemonade goes great with plov.”", "“Shall I bring the bread while you decide?”", "“Our medovik is fresh today.”", "Suggest the roulette to groups who can’t choose."] },
-  { id: "pay", icon: QrCode, title: "Payments and VietQR", text: "Cash, cards, QR, MoMo.", points: ["Open the bill, show the VietQR code.", "Card: tap on the terminal, wait for the beep.", "Cash: count change twice, say it out loud.", "Tips go to the team pool automatically."] },
+  { id: "upsell", who: "hall", icon: Sparkles, title: "Upsell without pressure", text: "Phrases that work in our hall.", points: ["“Tarragon lemonade goes great with plov.”", "“Shall I bring the bread while you decide?”", "“Our medovik is fresh today.”", "Suggest the roulette to groups who can’t choose."] },
+  { id: "pay", who: "hall", icon: QrCode, title: "Payments and VietQR", text: "Cash, cards, QR, MoMo.", points: ["Open the bill, show the VietQR code.", "Card: tap on the terminal, wait for the beep.", "Cash: count change twice, say it out loud.", "Tips go to the team pool automatically."] },
   { id: "hookah", icon: Flame, title: "Hookah and 18+", text: "Safety and age check.", points: ["Ask for ID when a guest looks under 25.", "Change coals every 20–25 minutes.", "No hookah for pregnant guests.", "Keep the hookah away from the walkway."] },
 ];
 
@@ -291,7 +292,10 @@ export function CabinetView({
   onReceipt,
   onBadges,
   onQuests,
+  hall: seesMoney = true,
 }: {
+  /** Holds a hall role (bills, tips). A cook or a bartender sees tickets and time, not tips and sales. */
+  hall?: boolean;
   data: CrewData;
   history: PastOrder[];
   itemById: Map<string, MenuItem>;
@@ -340,8 +344,8 @@ export function CabinetView({
       <ChevronRight size={18} className="shrink-0 text-g-faint" />
     </button>
   );
-  const blocks: Record<CabinetBlock, React.ReactNode> = {
-    tipsMonth: (
+  const blocks: Partial<Record<CabinetBlock, React.ReactNode>> = {
+    tipsMonth: seesMoney && (
       <Reveal className="mt-6">
         <HeroStat
           title={tr("Tips this month")}
@@ -358,10 +362,10 @@ export function CabinetView({
     counts: (
       <Reveal className="mt-3 grid grid-cols-2 gap-3">
         <IconStat title={tr("Shifts")} art="shifts" value={`${shifts}`} sub={tr("{n} hour this month|{n} hours this month", { n: shifts * HOURS })} />
-        <IconStat title={tr("Orders")} art="orders" value={`${orders}`} sub={tr("served this month")} />
+        {seesMoney ? <IconStat title={tr("Orders")} art="orders" value={`${orders}`} sub={tr("served this month")} /> : <IconStat title={tr("Tickets done")} art="orders" value={`${orders * 3}`} sub={tr("made this month")} />}
       </Reveal>
     ),
-    tipsByDay: (
+    tipsByDay: seesMoney && (
       <Reveal className="mt-3">
         <BarsWidget
           title={tr("Tips by day")}
@@ -378,7 +382,7 @@ export function CabinetView({
         <button onClick={() => (haptic("light"), setSheet("kind"))} className="press block min-w-0 text-left">
           <IconStat title={tr("Guest rating")} art="guests" value="4.8" sub={tr("from 126 reviews")} />
         </button>
-        <IconStat title={tr("Upsell")} art="sales" value="34%" sub={tr("tables with an add-on")} />
+        {seesMoney ? <IconStat title={tr("Upsell")} art="sales" value="34%" sub={tr("tables with an add-on")} /> : <IconStat title={tr("On time")} art="shifts" value="92%" sub={tr("tickets under 12 min")} />}
       </Reveal>
     ),
     // History: the waiter's own record, one row per kind, each opens its page (week, month, all time).
@@ -386,8 +390,8 @@ export function CabinetView({
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("History")}</h2>
         <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
-          {listRow("history", <ArtTile name="orders" size={36} bare />, tr("Orders"), tr("{n} order this month|{n} orders this month", { n: orders }), () => setPage("history"), compact(month.reduce((n, o) => n + o.subtotal + o.tip, 0)))}
-          {listRow("tips", <ArtTile name="tips" size={36} bare />, tr("Tips"), tr("All time · {sum}", { sum: compact(history.reduce((n, o) => n + o.tip, 0)) }), () => setPage("tips"), compact(month.reduce((n, o) => n + o.tip, 0)))}
+          {seesMoney && listRow("history", <ArtTile name="orders" size={36} bare />, tr("Orders"), tr("{n} order this month|{n} orders this month", { n: orders }), () => setPage("history"), compact(month.reduce((n, o) => n + o.subtotal + o.tip, 0)))}
+          {seesMoney && listRow("tips", <ArtTile name="tips" size={36} bare />, tr("Tips"), tr("All time · {sum}", { sum: compact(history.reduce((n, o) => n + o.tip, 0)) }), () => setPage("tips"), compact(month.reduce((n, o) => n + o.tip, 0)))}
           {listRow("shifts", <ArtTile name="shifts" size={36} bare />, tr("Shifts"), tr("{n} shift this month|{n} shifts this month", { n: shifts }), () => setPage("shifts"), tr("{n} h", { n: shifts * HOURS }))}
         </div>
       </section>
@@ -448,7 +452,7 @@ export function CabinetView({
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Guides")}</h2>
         <div className="mt-2 divide-y divide-g-line">
-          {GUIDES.map((g) => (
+          {GUIDES.filter((g) => !g.who || (g.who === "hall") === seesMoney).map((g) => (
             <button
               key={g.id}
               onClick={() => {

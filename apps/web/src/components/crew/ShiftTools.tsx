@@ -231,14 +231,17 @@ export function MyTasks({
   me,
   team,
   onNotify,
+  area = "hall",
 }: {
   me: string;
   team: Person[];
   onNotify: (title: string, text: string) => void;
+  /** The roles this person holds right now: the hall's tasks never reach a cook. */
+  area?: "hall" | "station";
 }) {
   const tr = useTr();
   const all = tasksStore.use();
-  const mine = all.filter((t) => t.to === me);
+  const mine = all.filter((t) => t.to === me && (!t.area || t.area === area));
   const open = mine.filter((t) => !t.done);
   const known = (h: string) => team.some((p) => p.handle === h);
   const [leaving, setLeaving] = useState<string[]>([]);

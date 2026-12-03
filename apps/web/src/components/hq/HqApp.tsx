@@ -117,7 +117,9 @@ import {
 import { MentionInput, MentionText } from "@/components/system/MentionInput";
 import { NorthSky } from "@/components/system/NorthSky";
 import { useScheme } from "@/components/system/scheme";
-import { Strip, StripBig, StripSquare } from "@/components/system/Strip";
+import { StripBig, StripSquare } from "@/components/system/Strip";
+import { Rearrange } from "@/components/system/Rearrange";
+import { ArrangeStrip, stripWords } from "@/components/system/EditableStrip";
 import { ThemeToggle } from "@/components/system/ThemeToggle";
 import { ActionListWidget } from "@/components/system/Widgets";
 import { ChecklistPage } from "@/components/crew/Checklist";
@@ -207,11 +209,12 @@ function Console({ menu }: { menu: Menu }) {
   const [offIds, setOffIds] = useState<string[]>([]);
   const [teamGroup, setTeamGroup] = useState<Group | null>(null);
   const [arranging, setArranging] = useState(false);
-  // Holding any overview block opens the arrange mode, like the waiter's home.
-  const holdToArrange = useHold(() => setArranging(true));
   const [overview, setOverview, overviewDefault] = useBlockLayout<
     "attention" | "people" | "news" | "money"
   >("yanyin:hq-overview", ["attention", "people", "news", "money"]);
+  const [hqStrip, setHqStrip, hqStripDefault] = useBlockLayout<
+    "tables" | "kitchen" | "news" | "stop" | "check" | "checklists"
+  >("yanyin:hq-strip", ["tables", "kitchen", "news", "stop", "check", "checklists"]);
   const [draft, setDraft] = useState("");
   const [runs, setRuns] = useState<Record<string, ChecklistRun>>({
     waiter: {
@@ -920,7 +923,22 @@ function Console({ menu }: { menu: Menu }) {
                   </button>
                 </div>
 
-                <Strip>
+                <ArrangeStrip
+                  layout={hqStrip}
+                  fallback={hqStripDefault}
+                  onChange={setHqStrip}
+                  big={(id) => id !== "news" && id !== "stop"}
+                  labels={{
+                    tables: tr("Tables"),
+                    kitchen: tr("Kitchen"),
+                    news: tr("News"),
+                    stop: tr("Stop-list"),
+                    check: tr("Still to pay"),
+                    checklists: tr("Checklists"),
+                  }}
+                  t={stripWords(tr)}
+                  tiles={{
+                    tables: (
                   <StripBig
                     art="tables"
                     onClick={() => open("floor")}
@@ -939,6 +957,8 @@ function Console({ menu }: { menu: Menu }) {
                     }
                     tone={billTables ? "orange" : "muted"}
                   />
+                    ),
+                    kitchen: (
                   <StripBig
                     art="kitchen"
                     onClick={openStation}
@@ -951,17 +971,23 @@ function Console({ menu }: { menu: Menu }) {
                     }
                     tone={waitMin >= 15 ? "orange" : "muted"}
                   />
+                    ),
+                    news: (
                   <StripSquare
                     icon={<Megaphone size={21} strokeWidth={1.9} />}
                     label={tr("News")}
                     onClick={compose}
                   />
+                    ),
+                    stop: (
                   <StripSquare
                     tone="coral"
                     icon={<Ban size={21} strokeWidth={1.9} />}
                     label={tr("Stop-list")}
                     onClick={() => setSheet("stop")}
                   />
+                    ),
+                    check: (
                   <StripBig
                     art="check"
                     onClick={() => scrollTo(moneyRef.current)}
@@ -969,6 +995,8 @@ function Console({ menu }: { menu: Menu }) {
                     title={hidden ? "•••" : short(due)}
                     sub={tr("still to pay")}
                   />
+                    ),
+                    checklists: (
                   <StripBig
                     art="checklist"
                     onClick={() => open("checklists")}
@@ -984,23 +1012,25 @@ function Console({ menu }: { menu: Menu }) {
                     tone={flaggedN ? "orange" : "muted"}
                     wide
                   />
-                </Strip>
+                    ),
+                  }}
+                />
               </section>
 
               {/* Above the sky's soft lower edge, so the first rows are never washed out. */}
               <div className="relative z-10 px-5 pb-10">
                 {/* The overview is blocks the admin arranges (hold "Arrange" below): order and visibility saved on this device. */}
-                <div
+                <Rearrange
                   className="lg:grid lg:grid-cols-2 lg:gap-x-8"
-                  {...holdToArrange}
-                >
-                  {overview
-                    .filter((b) => b.on)
-                    .map((b) => (
-                      <Reveal
-                        key={b.id}
-                        className={`hold-block min-w-0 ${b.id === "attention" || b.id === "money" ? "lg:col-span-2" : ""}`}
-                      >
+                  items={overview.filter((b) => b.on)}
+                  itemClassName={(b) => (b.id === "attention" || b.id === "money" ? "lg:col-span-2" : "")}
+                  onReorder={(vis) => setOverview([...vis, ...overview.filter((b) => !b.on)])}
+                  actions={(b) => [
+                    { label: tr("Hide “{name}”", { name: tr(OVERVIEW_NAMES[b.id]) }), icon: EyeOff, onClick: () => setOverview(overview.map((x) => (x.id === b.id ? { ...x, on: false } : x))) },
+                    { label: tr("Arrange the overview"), icon: SlidersHorizontal, onClick: () => setArranging(true) },
+                  ]}
+                  render={(b) => (
+                      <Reveal className="min-w-0">
                         {b.id === "attention" && (
                           <div ref={attentionRef} className="mt-2 scroll-mt-4">
                             <ActionListWidget
@@ -1038,8 +1068,8 @@ function Console({ menu }: { menu: Menu }) {
                           </div>
                         )}
                       </Reveal>
-                    ))}
-                </div>
+                  )}
+                />
                 <button
                   type="button"
                   onClick={() => (haptic("light"), setArranging(true))}
@@ -1619,45 +1649,12 @@ function QuickSheet({
   );
 }
 
+const OVERVIEW_NAMES = {
+  attention: "Needs attention",
+  people: "On shift",
+  news: "News",
+  money: "Shift money",
+} as const;
+
 /** Invite: the team link and QR, or a phone number and a role. The person joins via join.html. */
 
-/**
- * Press and hold anywhere on a block: it sinks a little while held, then the
- * arrange mode opens (the waiter's home works the same way). A move cancels,
- * so scrolling never triggers it.
- */
-function useHold(onHold: () => void, ms = 900) {
-  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const at = useRef<[number, number]>([0, 0]);
-  const el = useRef<HTMLElement | null>(null);
-  const stop = () => {
-    if (t.current) clearTimeout(t.current);
-    t.current = null;
-    if (el.current) {
-      el.current.style.transition = "transform 0.25s cubic-bezier(0.22,1,0.36,1)";
-      el.current.style.transform = "";
-      el.current = null;
-    }
-  };
-  return {
-    onPointerDown: (e: React.PointerEvent) => {
-      stop();
-      at.current = [e.clientX, e.clientY];
-      el.current = (e.target as HTMLElement).closest<HTMLElement>(".hold-block");
-      if (!el.current) return;
-      el.current.style.transition = `transform ${ms}ms cubic-bezier(0.3,0,0.2,1)`;
-      el.current.style.transform = "scale(0.97)";
-      t.current = setTimeout(() => {
-        stop();
-        haptic("success");
-        onHold();
-      }, ms);
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      if (Math.hypot(e.clientX - at.current[0], e.clientY - at.current[1]) > 8) stop();
-    },
-    onPointerUp: stop,
-    onPointerLeave: stop,
-    onPointerCancel: stop,
-  };
-}

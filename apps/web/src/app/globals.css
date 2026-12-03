@@ -665,35 +665,13 @@ html[data-scrolling] .aurora::after,
   }
 }
 
-/* Home edit mode (hold a block): blocks jiggle gently inside a dashed frame, the lifted one floats. */
-.edit-block {
-  position: relative;
-  border-radius: 30px;
-  outline: 1.5px dashed var(--g-fill-2);
-  outline-offset: 6px;
-  margin: 10px 0;
-  animation: jiggle 0.36s ease-in-out infinite alternate;
+/* Rearrange in place: the one lifted block or button floats above the rest with a soft shadow. */
+.rearrange-lifted {
+  filter: drop-shadow(0 18px 26px rgba(14, 22, 60, 0.22));
+  transition: filter 0.18s ease;
 }
-.edit-block.is-dragging {
-  animation: none;
-  outline-color: var(--g-blue);
-  box-shadow: 0 18px 40px -18px rgba(20, 30, 80, 0.35);
-}
-.edit-block:nth-child(2n) { animation-delay: -0.18s; }
-/* A quick-strip button in edit mode: a livelier wiggle, as on a phone home screen. */
-/* Tiles wiggle with the rotate property, so transform stays free for the move animation. */
-.edit-tile { animation: jiggle-tile 0.34s ease-in-out infinite alternate; }
-.edit-tile:nth-child(2n) { animation-delay: -0.17s; }
-@keyframes jiggle-tile {
-  from { rotate: -1deg; }
-  to { rotate: 1deg; }
-}
-@keyframes jiggle {
-  from { transform: rotate(-0.35deg); }
-  to { transform: rotate(0.35deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .edit-block, .edit-tile { animation: none; }
+[data-scheme="dark"] .rearrange-lifted {
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.6));
 }
 
 /* Chart "now" glow: a blurred-soft radial disc, centred on the point, breathing slowly. */

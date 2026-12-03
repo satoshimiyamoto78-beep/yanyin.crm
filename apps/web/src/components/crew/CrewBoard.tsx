@@ -1,7 +1,7 @@
 "use client";
 
 import { formatMoney, levelFromXp, questPercent } from "@yanyin/domain";
-import { Bell, CakeSlice, ChefHat, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, SlidersHorizontal, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
+import { Bell, CakeSlice, ChefHat, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CrewData, CrewQuest } from "@/lib/demo-crew";
 import { haptic } from "@/lib/haptics";
@@ -9,8 +9,8 @@ import { PeekCard, Reveal, useLongPress } from "@/components/guest/motion";
 import { TipsCarousel } from "./TipsCarousel";
 import { HOME_BLOCKS, HOME_IDS, STRIP_IDS, STRIP_TILES, useStripLayout, type HomeBlock, type StripTile } from "./HomeLayout";
 import { useBlockLayout } from "@/components/system/BlockLayout";
-import { EditableBlocks, useHoldToEdit } from "@/components/system/EditableBlocks";
-import { EditableStrip } from "@/components/system/EditableStrip";
+import { EditableBlocks } from "@/components/system/EditableBlocks";
+import { ArrangeStrip, stripWords } from "@/components/system/EditableStrip";
 import { BadgeEmblem, type Tier } from "./Emblems";
 import { useTr } from "./prefs";
 import { BadgesPage, QuestsPage } from "./Collections";
@@ -20,8 +20,9 @@ import { ChatPage, useChatUnread } from "./ShiftChat";
 import { liveStore } from "@/lib/demo-game";
 import { useHandles, withHandles } from "@/lib/handles";
 import { CHECKLIST_OWNER, TEAM, WAITER_CHECKLIST, WAITER_RUN } from "@/lib/demo-team";
+import { BAR_CHECKLIST, BAR_RUN, KITCHEN_CHECKLIST, KITCHEN_RUN } from "@/lib/demo-kitchen";
 import { NorthSky } from "@/components/system/NorthSky";
-import { Strip, StripBig, StripSquare } from "@/components/system/Strip";
+import { StripBig, StripSquare } from "@/components/system/Strip";
 import type { ArtName } from "@/components/system/Art";
 import { ThemeToggle } from "@/components/system/ThemeToggle";
 
@@ -130,7 +131,8 @@ export function CrewBoard({
   /** Live counters for the hot buttons (tables, orders, bookings). */
   hot?: CrewHot;
   /** A cook or bartender without the hall pack: the big tile shows their station queue instead of the tables (ADR-027). */
-  station?: { art: ArtName; title: string; sub: string; hot: boolean; onOpen: () => void };
+  /** A station role (bar, kitchen, hookah) with no hall role: the home is about its queue, not tables and money. */
+  station?: { pack: "bar" | "kitchen" | "hookah"; art: ArtName; title: string; sub: string; hot: boolean; onOpen: () => void; /** Tickets this person finished this shift. */ done: number };
   onGo?: (tab: "tables" | "orders" | "bookings" | "settings") => void;
   onNotify?: (title: string, text?: string) => void;
   onScan?: () => void;
@@ -199,7 +201,7 @@ export function CrewBoard({
   const boss = questPercent(data.boss.progress, data.boss.target);
 
   const [layout, setLayout, layoutDefault] = useBlockLayout<HomeBlock>("yanyin:crew-home", HOME_IDS);
-  const [strip, setStrip] = useStripLayout();
+  const [strip, setStrip, stripDefault] = useStripLayout();
   const [goalInfo, setGoalInfo] = useState(false);
   const tr = useTr();
   const [page, setPage] = useState<"yours" | "board" | "badges" | "checklist" | "chat" | null>(startPage ?? null);
@@ -208,12 +210,12 @@ export function CrewBoard({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follow a page asked for from the nav
     if (startPage) setPage(startPage);
   }, [startPage]);
-  const [stripEdit, setStripEdit] = useState(false);
-  const holdStrip = useHoldToEdit(() => setStripEdit(true));
   const handles = useHandles();
   const team = withHandles(TEAM, handles);
   const unreadChat = useChatUnread(data.staff.id);
-  const [run, setRun] = useState(WAITER_RUN);
+  // Each role opens and closes its shift by its own checklist (the hall's, the bar's, the kitchen's).
+  const checklist = !station ? WAITER_CHECKLIST : station.pack === "kitchen" ? KITCHEN_CHECKLIST : BAR_CHECKLIST;
+  const [run, setRun] = useState(!station ? WAITER_RUN : station.pack === "kitchen" ? KITCHEN_RUN : BAR_RUN);
   const takeBtn = (q: CrewQuest) => (
     <button
       onClick={() => {
@@ -237,7 +239,7 @@ export function CrewBoard({
         {tr("Claim")}
       </button>
     ) : undefined;
-  const tiles: Record<StripTile, React.ReactNode> = {
+  const tiles: Partial<Record<StripTile, React.ReactNode>> = {
     tables: station ? (
       <StripBig art={station.art} onClick={station.onOpen} icon={<ChefHat size={19} strokeWidth={2} />} title={station.title} sub={station.sub} tone={station.hot ? "orange" : "muted"} />
     ) : (
@@ -250,12 +252,12 @@ export function CrewBoard({
         tone={hot?.bills ? "orange" : "muted"}
       />
     ),
-    scan: <StripSquare icon={<ScanLine size={21} strokeWidth={1.9} />} label={tr("Scan")} onClick={() => onScan?.()} />,
+    scan: station ? undefined : <StripSquare icon={<ScanLine size={21} strokeWidth={1.9} />} label={tr("Scan")} onClick={() => onScan?.()} />,
     chat: <StripSquare tone="teal" icon={<MessagesSquare size={21} strokeWidth={1.9} />} label={unreadChat ? `${tr("Chat")} ${unreadChat}` : tr("Chat")} onClick={() => setPage("chat")} />,
-    break: <StripSquare tone="sunset" icon={<Coffee size={21} strokeWidth={1.9} />} label={tr("Break")} onClick={() => onNotify?.(tr("Break started"), tr("Tables see “back in 10 min”"))} />,
-    bookings: <StripSquare tone="green" icon={<CalendarDays size={21} strokeWidth={1.9} />} label={hot?.bookings ? `${tr("Bookings")} ${hot.bookings}` : tr("Bookings")} onClick={() => onGo?.("bookings")} />,
-    sales: <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={`${tr("Sales today")} · +12%`} />,
-    tips: <StripBig art="tips" onClick={() => onGo?.("orders")} icon={<Heart size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.tips)} ₫`} sub={tr("Tips this shift")} />,
+    break: <StripSquare tone="sunset" icon={<Coffee size={21} strokeWidth={1.9} />} label={tr("Break")} onClick={() => onNotify?.(tr("Break started"), station ? tr("The team sees “back in 10 min”") : tr("Tables see “back in 10 min”"))} />,
+    bookings: station ? undefined : <StripSquare tone="green" icon={<CalendarDays size={21} strokeWidth={1.9} />} label={hot?.bookings ? `${tr("Bookings")} ${hot.bookings}` : tr("Bookings")} onClick={() => onGo?.("bookings")} />,
+    sales: station ? undefined : <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={`${tr("Sales today")} · +12%`} />,
+    tips: station ? undefined : <StripBig art="tips" onClick={() => onGo?.("orders")} icon={<Heart size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.tips)} ₫`} sub={tr("Tips this shift")} />,
     level: (
       <StripBig art="trophy" icon={<Trophy size={19} strokeWidth={2} />} badge={<span className="text-[12px] font-medium text-g-muted">{tr("Level {n}", { n: level.level })}</span>} title={tr(level.title)} wide>
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-g-fill">
@@ -267,13 +269,26 @@ export function CrewBoard({
       </StripBig>
     ),
   };
+  // Yan's hints for this role: the hall sells and seats, a station cooks fast and wastes nothing.
+  const hallTips = [
+          { id: "lemonade", kicker: tr("Sell more"), title: tr("Offer tarragon lemonade with plov"), text: tr("Guests who take plov add a drink 2× more often when you suggest one."), icon: TrendingUp, tone: "green" as const },
+          { id: "goal", kicker: tr("Team goal"), title: tr("{n}% of the weekly goal", { n: boss }), text: `${tr(data.boss.endsIn)} · ${tr("reward {sum}", { sum: tr(data.boss.reward) })}`, icon: Users, tone: "orange" as const },
+          { id: "rush", kicker: tr("Peak at 19:00"), title: tr("Pre-set tables 4 and 9 now"), text: tr("Six bookings land between 19:00 and 19:30. Set cutlery and water before the rush."), icon: Clock, tone: "ink" as const },
+          { id: "dessert", kicker: tr("Easy XP"), title: tr("Suggest dessert with tea"), text: tr("Each dessert counts toward Sweet finish. Medovik is today’s favourite."), icon: CakeSlice, tone: "blue" as const },
+  ];
+  const stationTips = [
+    { id: "goal", kicker: tr("Team goal"), title: tr("{n}% of the weekly goal", { n: boss }), text: `${tr(data.boss.endsIn)} · ${tr("reward {sum}", { sum: tr(data.boss.reward) })}`, icon: Users, tone: "orange" as const },
+    { id: "rush", kicker: tr("Peak at 19:00"), title: tr("Prep for the rush now"), text: tr("Six bookings land between 19:00 and 19:30. Top up your mise en place before the first tickets."), icon: Clock, tone: "ink" as const },
+    { id: "speed", kicker: tr("Easy XP"), title: tr("Keep tickets under 12 minutes"), text: tr("Every ticket out on time counts toward Quick hands."), icon: Zap, tone: "blue" as const },
+    { id: "stop", kicker: tr("Stop-list"), title: tr("Running low? Put it on stop"), text: tr("Waiters and the guest menu see it at once, nobody sells what you cannot make."), icon: Info, tone: "green" as const },
+  ];
   const blocks: Record<HomeBlock, React.ReactNode> = {
     // Open the shift through the opening checklist; then the hours on shift; close it through the closing one.
-    shift: <ClockCard me={data.staff.id} onNotify={(t, x) => onNotify?.(t, x)} template={WAITER_CHECKLIST} run={run} onRun={setRun} setBy={CHECKLIST_OWNER} />,
+    shift: <ClockCard me={data.staff.id} onNotify={(t, x) => onNotify?.(t, x)} template={checklist} run={run} onRun={setRun} setBy={CHECKLIST_OWNER} />,
     // Tasks the admin gave me with an @mention; tick when done.
-    tasks: <MyTasks me={data.staff.id} team={team} onNotify={(t, x) => onNotify?.(t, x)} />,
+    tasks: <MyTasks area={station ? "station" : "hall"} me={data.staff.id} team={team} onNotify={(t, x) => onNotify?.(t, x)} />,
     // The shift checklist: how far along, what is next, what is late.
-    checklist: <ChecklistCard template={WAITER_CHECKLIST} run={run} onOpen={() => setPage("checklist")} />,
+    checklist: <ChecklistCard template={checklist} run={run} onOpen={() => setPage("checklist")} />,
     // Yan's tips for the shift: quest of the week, sales hints, the team goal.
     tips: (
         <TipsCarousel
@@ -281,10 +296,7 @@ export function CrewBoard({
           ...(available[0]
             ? [{ id: "quest", kicker: tr("Quest of the week"), title: tr(available[0].title), text: tr(available[0].description), icon: Trophy, tone: "blue" as const, action: { label: tr("Take · +{n} XP", { n: available[0].reward.xp }), onClick: () => take(available[0]!.id) } }]
             : []),
-          { id: "lemonade", kicker: tr("Sell more"), title: tr("Offer tarragon lemonade with plov"), text: tr("Guests who take plov add a drink 2× more often when you suggest one."), icon: TrendingUp, tone: "green" as const },
-          { id: "goal", kicker: tr("Team goal"), title: tr("{n}% of the weekly goal", { n: boss }), text: `${tr(data.boss.endsIn)} · ${tr("reward {sum}", { sum: tr(data.boss.reward) })}`, icon: Users, tone: "orange" as const },
-          { id: "rush", kicker: tr("Peak at 19:00"), title: tr("Pre-set tables 4 and 9 now"), text: tr("Six bookings land between 19:00 and 19:30. Set cutlery and water before the rush."), icon: Clock, tone: "ink" as const },
-          { id: "dessert", kicker: tr("Easy XP"), title: tr("Suggest dessert with tea"), text: tr("Each dessert counts toward Sweet finish. Medovik is today’s favourite."), icon: CakeSlice, tone: "blue" as const },
+          ...(station ? stationTips : hallTips),
         ]}
       />
     ),
@@ -417,7 +429,7 @@ export function CrewBoard({
             </button>
             <button onClick={() => onSearch?.()} aria-label={tr("Search")} className="press flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/15 px-3.5 text-left text-white/70">
               <Search size={17} strokeWidth={2} className="shrink-0" />
-              <span className="truncate text-[15px]">{tr("Tables, dishes, guests")}</span>
+              <span className="truncate text-[15px]">{station ? tr("Dishes, team, actions") : tr("Tables, dishes, guests")}</span>
             </button>
             {onTheme && <ThemeToggle dark={dark} onToggle={onTheme} label={tr("Light or dark theme")} />}
             <button aria-label={unread ? tr("Notifications, {n} new", { n: unread }) : tr("Notifications")} onClick={() => onInbox?.()} className="press relative grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-white">
@@ -426,6 +438,21 @@ export function CrewBoard({
             </button>
           </div>
 
+          {station ? (
+            // A station's home leads with the shift's own count (the queue is the first tile below).
+            <div className="mt-9 px-5">
+              <p className="flex items-center gap-1.5 text-[14px] text-white/70">
+                <span className="size-1.5 shrink-0 rounded-full bg-[#5ce0a0]" />
+                <span className="font-semibold text-white">{tr("On shift")}</span>
+                <span className="text-white/45">·</span>
+                {tr("{name}'s tickets", { name: (name ?? data.staff.name).split(" ")[0]! })}
+              </p>
+              <button onClick={station.onOpen} className="press mt-2 flex items-center gap-1 text-left">
+                <span className="live text-[30px] leading-tight font-bold tracking-[-0.03em] tabular-nums">{tr("{n} done|{n} done", { n: station.done })}</span>
+                <ChevronRight size={22} className="text-white/55" />
+              </button>
+            </div>
+          ) : (
           <div className="mt-9 flex items-center justify-between gap-3 px-5">
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-[14px] text-white/70">
@@ -443,28 +470,18 @@ export function CrewBoard({
               {hidden ? <Eye size={19} strokeWidth={2} /> : <EyeOff size={19} strokeWidth={2} />}
             </button>
           </div>
+          )}
 
-          {/* Quick buttons in the waiter's own choice and order: hold the strip (or Edit) to change them. */}
-          <div {...(stripEdit ? {} : holdStrip)}>
-            <EditableStrip
-              layout={strip}
-              onChange={setStrip}
-              tiles={tiles}
-              editing={stripEdit}
-              onEditing={setStripEdit}
-              big={(id) => id === "tables" || id === "sales" || id === "tips" || id === "level"}
-              labels={Object.fromEntries(STRIP_IDS.map((id) => [id, tr(STRIP_TILES[id].label)])) as Record<StripTile, string>}
-              doneLabel={tr("Done")}
-              hideLabel={(name) => tr("Hide “{name}”", { name })}
-              showLabel={(name) => tr("Show “{name}”", { name })}
-              wrap={(children) => (
-                <Strip>
-                  {children}
-                  {!stripEdit && <StripSquare icon={<SlidersHorizontal size={21} strokeWidth={1.9} />} label={tr("Edit")} onClick={() => setStripEdit(true)} />}
-                </Strip>
-              )}
-            />
-          </div>
+          {/* Quick buttons in the waiter's own choice and order: hold one to move it, Edit for the list. */}
+          <ArrangeStrip
+            layout={strip}
+            fallback={stripDefault}
+            onChange={setStrip}
+            tiles={tiles}
+            big={(id) => id === "tables" || id === "sales" || id === "tips" || id === "level"}
+            labels={Object.fromEntries(STRIP_IDS.map((id) => [id, station && id === "tables" ? tr("Queue") : tr(STRIP_TILES[id].label)])) as Record<StripTile, string>}
+            t={stripWords(tr)}
+          />
         </div>
       </section>
 
@@ -503,7 +520,7 @@ export function CrewBoard({
       {page === "badges" && <BadgesPage badges={data.badges} onClose={() => setPage(null)} />}
       {page === "checklist" && (
         <ChecklistPage
-          template={WAITER_CHECKLIST}
+          template={checklist}
           run={run}
           onChange={setRun}
           me={data.staff.id}

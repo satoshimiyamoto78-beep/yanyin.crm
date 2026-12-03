@@ -46,6 +46,8 @@ import {
   type FindItem,
 } from "@/components/system/Kit";
 import { DaysCompareWidget, IconStat } from "@/components/system/Widgets";
+import { useBlockLayout } from "@/components/system/BlockLayout";
+import { EditableBlocks } from "@/components/system/EditableBlocks";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
@@ -101,6 +103,7 @@ export function CoreApp() {
 
 function Core() {
   const tr = useTr();
+  const [ovLayout, setOvLayout, ovDefault] = useBlockLayout<CoreBlock>("yanyin:core-overview", CORE_IDS);
   const scheme = useScheme();
   const [sec, setSec] = useState<Section>("overview");
   const [venue, setVenue] = useState<string | null>(null);
@@ -413,9 +416,8 @@ function Core() {
   );
 
   function overview() {
-    return (
-      <div className="grid gap-4">
-        <CommandStrip say={say} onGo={(s) => go(s as Section)} />
+    const actions = <CommandStrip say={say} onGo={(s) => go(s as Section)} />;
+    const stats = (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <IconStat
             art="tables"
@@ -445,7 +447,8 @@ function Core() {
             sub={tr("{p}% of MRR", { p: Math.round((ai / mrr) * 100) })}
           />
         </div>
-        <Mrr />
+    );
+    const needs = (
         <section>
           <h3 className="mb-3 px-1 text-[20px] font-bold tracking-[-0.02em]">
             {tr("Needs you")}
@@ -483,7 +486,17 @@ function Core() {
             />
           </div>
         </section>
-      </div>
+    );
+    return (
+      <EditableBlocks
+        className="grid gap-4"
+        layout={ovLayout}
+        fallback={ovDefault}
+        onChange={setOvLayout}
+        blocks={{ actions, stats, mrr: <Mrr />, needs }}
+        labels={CORE_BLOCKS}
+        title={tr("Overview")}
+      />
     );
   }
 
@@ -492,6 +505,15 @@ function Core() {
   }
 
 }
+
+type CoreBlock = "actions" | "stats" | "mrr" | "needs";
+const CORE_BLOCKS: Record<CoreBlock, { label: string; hint: string }> = {
+  actions: { label: "Quick actions", hint: "Announce, add a venue, plans" },
+  stats: { label: "Key numbers", hint: "Venues, GMV, staff, Yan's cost" },
+  mrr: { label: "MRR", hint: "Monthly recurring revenue by day" },
+  needs: { label: "Needs you", hint: "Trials, support, stuck setups" },
+};
+const CORE_IDS = Object.keys(CORE_BLOCKS) as CoreBlock[];
 
 function Mrr() {
   const tr = useTr();

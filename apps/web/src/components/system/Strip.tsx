@@ -12,9 +12,12 @@ import { ArtScene, sceneStyle, type ArtName, type ArtTone } from "./Art";
  */
 
 /** Full-width strip; items rest on the page gutter and scroll plainly to the screen edges. */
+/** Vertical padding (with a matching negative margin) leaves room for a lifted tile, so it is not clipped. */
+export const STRIP_CLASS = "no-scrollbar mt-5 -mb-2 grid scroll-px-5 grid-flow-col grid-rows-2 gap-2.5 overflow-x-auto px-5 py-2 [grid-auto-columns:max-content]";
+
 export function Strip({ children }: { children: ReactNode }) {
   return (
-    <div className="no-scrollbar mt-7 grid scroll-px-5 grid-flow-col grid-rows-2 gap-2.5 overflow-x-auto px-5 [grid-auto-columns:max-content]">
+    <div className={STRIP_CLASS}>
       {children}
     </div>
   );

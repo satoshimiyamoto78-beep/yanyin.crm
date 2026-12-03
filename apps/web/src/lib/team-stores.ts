@@ -11,9 +11,11 @@ import { createStore } from "./store";
 export type Clock = { in?: string; out?: string };
 export const clockStore = createStore<Record<string, Clock>>("yanyin:clock", {});
 
-export type Task = { id: string; title: string; to: string; by: string; due?: string; at: string; done?: { at: string } };
-export const tasksStore = createStore<Task[]>("yanyin:tasks", [
-  { id: "t-seed-1", title: "@linh change the tablecloth on table 12 before the birthday", to: "staff-linh", by: "staff-huong", due: "17:00", at: "11:40" },
+/** `area`: work of the hall or of a station; a person sees the tasks of the roles they hold. */
+export type Task = { id: string; title: string; to: string; by: string; due?: string; at: string; done?: { at: string }; area?: "hall" | "station" };
+export const tasksStore = createStore<Task[]>("yanyin:tasks-v2", [
+  { id: "t-seed-1", title: "@linh change the tablecloth on table 12 before the birthday", to: "staff-linh", by: "staff-huong", due: "17:00", at: "11:40", area: "hall" },
+  { id: "t-seed-3", title: "@linh label and date the prepped herbs before the rush", to: "staff-linh", by: "staff-huong", due: "16:30", at: "11:50", area: "station" },
   { id: "t-seed-2", title: "@thao_bar count the syrups after the delivery", to: "staff-thao", by: "staff-huong", due: "15:00", at: "10:10", done: { at: "14:20" } },
 ]);
 
