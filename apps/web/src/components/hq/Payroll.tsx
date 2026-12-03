@@ -25,6 +25,8 @@ import { useTr } from "@/components/crew/prefs";
 const DAYS = 30;
 const TODAY = 19; // demo: 19th of the month, the rest is planned
 const WEEKEND = (d: number) => [6, 7].includes(((d + 5) % 7) + 1); // 1 Nov 2026 is a Sunday
+/** A unique id stamp, called only from event handlers. */
+const stamp = () => Date.now();
 
 /** Hours each day of the month for one person (0 = day off). */
 export function hoursOf(id: string): number[] {
@@ -304,7 +306,7 @@ export function AdvanceSheet({ me, onClose, onSent }: { me: string; onClose: () 
   const ok = amount >= 100_000 && !over && note.trim().length > 1;
   const quick = [500_000, 1_000_000, 2_000_000].filter((v) => v <= limit);
   const send = () => {
-    requestsStore.set([{ id: `r-adv-${Date.now()}`, person: me, kind: "advance", amount, when: "today", days: 0, note: note.trim(), status: "new", at: "today" }, ...reqs]);
+    requestsStore.set([{ id: `r-adv-${stamp()}`, person: me, kind: "advance", amount, when: "today", days: 0, note: note.trim(), status: "new", at: "today" }, ...reqs]);
     logAction("team", `Request: advance · ${compactMoney(amount)}`, false, me);
     haptic("success");
     onSent();

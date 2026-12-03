@@ -508,6 +508,7 @@ function Console({ menu }: { menu: Menu }) {
               team={team}
               offIds={offIds}
               onGroup={(g) => (haptic("light"), setTeamGroup(g))}
+              onOpen={(id) => (haptic("light"), setPerson(id))}
             />
           }
         />

@@ -591,53 +591,152 @@ export function TeamGroups({
   team,
   offIds,
   onGroup,
+  onOpen,
 }: {
   team: Person[];
   offIds: string[];
   onGroup: (g: Group) => void;
+  /** Desktop only: the whole team as a table under the departments. */
+  onOpen?: (id: string) => void;
 }) {
   const tr = useTr();
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {GROUPS.map((g) => {
-        const people = team.filter((p) => groupOf(p) === g);
-        const on = people.filter(
-          (p) => p.onShift && !offIds.includes(p.id),
-        ).length;
-        return (
-          <button
-            key={g}
-            type="button"
-            onClick={() => onGroup(g)}
-            className="press block text-left"
-          >
-            <ArtScene
-              name={GROUP_ART[g]}
-              focal={40}
-              className="h-[164px] rounded-[24px] p-4"
+    <>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {GROUPS.map((g) => {
+          const people = team.filter((p) => groupOf(p) === g);
+          const on = people.filter(
+            (p) => p.onShift && !offIds.includes(p.id),
+          ).length;
+          return (
+            <button
+              key={g}
+              type="button"
+              onClick={() => onGroup(g)}
+              className="press block text-left"
             >
-              <span className="mt-auto block">
-                <span className="block text-[18px] leading-tight font-bold tracking-[-0.01em]">
-                  {tr(GROUP_NAMES[g])}
+              <ArtScene
+                name={GROUP_ART[g]}
+                focal={40}
+                className="h-[164px] rounded-[24px] p-4"
+              >
+                <span className="mt-auto block">
+                  <span className="block text-[18px] leading-tight font-bold tracking-[-0.01em]">
+                    {tr(GROUP_NAMES[g])}
+                  </span>
+                  <span className="mt-0.5 block text-[12.5px] text-g-muted tabular-nums">
+                    {tr("{a} on shift of {b}", { a: on, b: people.length })}
+                  </span>
+                  <span className="mt-2.5 flex -space-x-1.5">
+                    {people.slice(0, 5).map((p) => (
+                      <span
+                        key={p.id}
+                        className={`relative grid size-7 place-items-center rounded-full text-[11px] font-bold ring-2 ring-[var(--g-bg)] ${p.onShift ? "blue-grad" : "bg-g-card text-g-muted"} ${p.onShift ? "" : "opacity-60"}`}
+                      >
+                        <PersonPic p={p} />
+                      </span>
+                    ))}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-[12.5px] text-g-muted tabular-nums">
-                  {tr("{a} on shift of {b}", { a: on, b: people.length })}
-                </span>
-                <span className="mt-2.5 flex -space-x-1.5">
-                  {people.slice(0, 5).map((p) => (
-                    <span
-                      key={p.id}
-                      className={`relative grid size-7 place-items-center rounded-full text-[11px] font-bold ring-2 ring-[var(--g-bg)] ${p.onShift ? "blue-grad" : "bg-g-card text-g-muted"} ${p.onShift ? "" : "opacity-60"}`}
-                    >
-                      <PersonPic p={p} />
+              </ArtScene>
+            </button>
+          );
+        })}
+      </div>
+      {onOpen && <TeamTable team={team} offIds={offIds} onOpen={onOpen} />}
+    </>
+  );
+}
+
+/** Desktop roster: everyone in one sortable-looking table, on-shift people first. */
+function TeamTable({
+  team,
+  offIds,
+  onOpen,
+}: {
+  team: Person[];
+  offIds: string[];
+  onOpen: (id: string) => void;
+}) {
+  const tr = useTr();
+  const rows = [...team].sort(
+    (a, b) =>
+      Number(b.onShift) - Number(a.onShift) ||
+      GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b)),
+  );
+  const head =
+    "px-3 py-2.5 text-left text-[11.5px] font-semibold tracking-[0.06em] text-g-muted uppercase";
+  return (
+    <div className="mt-6 hidden overflow-hidden rounded-[24px] bg-g-fill lg:block">
+      <table className="w-full border-collapse text-[14px]">
+        <thead>
+          <tr>
+            <th className={`${head} pl-5`}>{tr("Person")}</th>
+            <th className={head}>{tr("Department")}</th>
+            <th className={head}>{tr("Roles")}</th>
+            <th className={head}>{tr("Status")}</th>
+            <th className={`${head} text-right`}>{tr("Level")}</th>
+            <th className={`${head} text-right`}>{tr("Rating")}</th>
+            <th className={`${head} text-right`}>{tr("Hours this week")}</th>
+            <th className={`${head} pr-5 text-right`}>{tr("Late")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => {
+            const st = staffStats(p);
+            const off = offIds.includes(p.id);
+            return (
+              <tr
+                key={p.id}
+                onClick={() => onOpen(p.id)}
+                className="cursor-pointer border-t border-g-line transition-colors hover:bg-g-card"
+              >
+                <td className="py-2 pr-3 pl-4">
+                  <span className="flex items-center gap-3">
+                    <Face p={p} size={36} off={off} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{p.name}</span>
+                      <span className="block text-[12.5px] text-g-blue">
+                        @{p.handle}
+                      </span>
                     </span>
-                  ))}
-                </span>
-              </span>
-            </ArtScene>
-          </button>
-        );
-      })}
+                  </span>
+                </td>
+                <td className="px-3 text-g-ink-2">
+                  {tr(GROUP_NAMES[groupOf(p)])}
+                </td>
+                <td className="max-w-[260px] truncate px-3 text-g-muted">
+                  {[
+                    ...p.roles.map((r) => tr(ROLE_NAMES[r])),
+                    ...p.stations.map((s) => tr(STATION_NAMES[s])),
+                  ].join(" · ")}
+                </td>
+                <td className="px-3">
+                  <span
+                    className={`text-[13px] font-medium ${off ? "text-[#e5484d]" : p.onShift ? "text-g-green" : "text-g-muted"}`}
+                  >
+                    {off
+                      ? tr("Access off")
+                      : st.since
+                        ? tr("since {t}", { t: st.since })
+                        : tr("Day off")}
+                  </span>
+                </td>
+                <td className="px-3 text-right tabular-nums">{st.level}</td>
+                <td className="px-3 text-right tabular-nums">
+                  {st.rating.toFixed(1)}
+                </td>
+                <td className="px-3 text-right tabular-nums">{st.hoursWeek}</td>
+                <td
+                  className={`pr-5 pl-3 text-right tabular-nums ${st.late ? "text-[#e5484d]" : "text-g-faint"}`}
+                >
+                  {st.late}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
