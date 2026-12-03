@@ -24,31 +24,32 @@ async function run(app,theme){
   }
   const btn=(re)=>p.getByRole('button',{name:re}).first();
   const back=async()=>{await p.keyboard.press('Escape');await p.waitForTimeout(400);};
+  const go=async(re)=>{await p.getByRole('button',{name:'Все разделы'}).click();await p.waitForTimeout(500);await p.getByRole('dialog').getByRole('button',{name:re}).first().click();await p.waitForTimeout(600);};
   if(app==='crew'){
     await step('load',async()=>{await p.goto('http://localhost:3200/crew.html');await p.waitForTimeout(2500)});
     await step('home scroll',async()=>{for(let i=0;i<6;i++){await p.mouse.wheel(0,400);await p.waitForTimeout(150)}await p.evaluate(()=>scrollTo(0,0))});
     await step('island bill',async()=>{await p.waitForSelector('.island-shell.on',{timeout:15000});await p.locator('[role=status]').click();await p.waitForTimeout(700)});
     await step('island open bill',async()=>{await btn(/^Открыть счёт/).click();await p.waitForTimeout(900)});
-    await step('back from bill',async()=>{await p.goBack().catch(()=>{});await back();await p.locator('nav button').nth(1).click()});
+    await step('back from bill',async()=>{await p.goBack().catch(()=>{});await back();await go(/^Зал/)});
     await step('hall',async()=>{await p.waitForTimeout(500)});
     for(const [label,re] of [['tables',/^Столы/],['orders',/^Заказы/],['bookings',/^Брони/]]){
-      await step('hall → '+label,async()=>{await btn(re).click();await p.waitForTimeout(800);for(let i=0;i<4;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
-      await step('back '+label,async()=>{await btn(/^Зал$/).click()});
+      await step('hall → '+label,async()=>{await go(re);await p.waitForTimeout(200);for(let i=0;i<4;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
+      await step('back '+label,back);
     }
-    await step('till',async()=>{await btn(/^Касса/).click();await p.waitForTimeout(800);for(let i=0;i<6;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
+    await step('till',async()=>{await go(/^Касса/);await p.waitForTimeout(800);for(let i=0;i<6;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
     await step('till close',back);
-    await step('kitchen',async()=>{await btn(/^Кухня/).click();await p.waitForTimeout(800)});
+    await step('kitchen',async()=>{await go(/^Кухня/);await p.waitForTimeout(800)});
     await step('kitchen close',back);
-    await step('table 2',async()=>{await btn(/^Заказы/).click();await p.waitForTimeout(600);await p.getByRole('button',{name:/Стол 2/}).first().click();await p.waitForTimeout(800)});
+    await step('table 2',async()=>{await go(/^Заказы/);await p.getByRole('button',{name:/Стол 2/}).first().click();await p.waitForTimeout(800)});
     await step('add items',async()=>{await btn(/Добавить/).click();await p.waitForTimeout(800);for(let i=0;i<4;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
     await step('close picker',async()=>{await back();await back();await back()});
-    await step('cabinet',async()=>{await p.locator('nav button').nth(2).click();await p.waitForTimeout(600);for(let i=0;i<8;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
+    await step('cabinet',async()=>{await go(/^Кабинет/);for(let i=0;i<8;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
     for(const re of [/^Заказы/,/^Чаевые/,/^Смены/]){
       await step('history '+re.source,async()=>{await p.getByRole('heading',{name:'История'}).scrollIntoViewIfNeeded();await p.locator('section',{has:p.getByRole('heading',{name:'История'})}).getByRole('button',{name:re}).click();await p.waitForTimeout(800);for(let i=0;i<4;i++){await p.mouse.wheel(0,500);await p.waitForTimeout(120)}});
       await step('close history',back);
     }
-    await step('home',async()=>{await p.locator('nav button').nth(0).click();await p.evaluate(()=>scrollTo(0,0))});
-    await step('yan',async()=>{await p.getByRole('button',{name:/Ян/}).first().click();await p.waitForTimeout(900)});
+    await step('home',async()=>{await back();await back();await go(/^Главная/);await p.evaluate(()=>scrollTo(0,0))});
+    await step('yan',async()=>{await p.getByRole('button',{name:'Спросить Яна'}).click();await p.waitForTimeout(900)});
     await step('yan close',async()=>{await p.getByRole('button',{name:/^Назад|^Back/}).first().click();await p.waitForTimeout(500)});
     await step('inbox',async()=>{await p.getByRole('button',{name:/Уведомления/}).first().click();await p.waitForTimeout(800)});
     await step('inbox close',async()=>{await back();await back()});
@@ -73,7 +74,7 @@ async function run(app,theme){
     await step('waiter',async()=>{await btn(/^Waiter|^Официант/).click();await p.waitForTimeout(900)});
     await step('bill',async()=>{await btn(/^Bill|^Счёт/).click();await p.waitForTimeout(900)});
     await step('bill close',back);
-    await step('cart',async()=>{await btn(/Cart|Корзин|Order|Заказ/).last().click();await p.waitForTimeout(800)});
+    await step('cart',async()=>{await p.getByRole('button',{name:/Your order|Ваш заказ/}).last().click();await p.waitForTimeout(800)});
     await step('cart close',back);
     await step('theme toggle',async()=>{await p.locator('header button').first().click().catch(()=>{});await p.waitForTimeout(700)});
   }

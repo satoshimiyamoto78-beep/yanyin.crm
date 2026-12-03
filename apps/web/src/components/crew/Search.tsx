@@ -87,6 +87,12 @@ export function CrewSearch({
     setRecent(loadRecent());
     input.current?.focus();
   }, []);
+  // Esc closes the search, like every other page (keyboard and desktop use).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const needle = fold(q.trim());
   const remember = () => {
