@@ -184,12 +184,13 @@ body {
   --g-tint-orange: #2a1b10;
   --g-tint-note: #2a2114;
 }
-[data-scheme="dark"] .bg-white { background-color: var(--g-card); }
+/* Elements that set their own night colour ([data-scheme=dark]_&]:bg-…) keep it. */
+[data-scheme="dark"] .bg-white:not([class*="dark]_&]:bg-"]) { background-color: var(--g-card); }
 /* Strip tiles over the night sky: a lifted grey, not black. */
 [data-scheme="dark"] .strip-tile { background-color: #2a2d35; }
 /* Soft blue highlight blocks (team goal, roulette art) at night. */
 [data-scheme="dark"] .mesh-blue { background: linear-gradient(160deg, #1a2342 0%, #141a30 100%); }
-[data-scheme="dark"] .bg-g-ink,
+[data-scheme="dark"] .bg-g-ink:not([class*="dark]_&]:bg-"]),
 [data-scheme="dark"] .ink-grad { background-color: #2c2f37; background-image: none; }
 [data-scheme="dark"] .bg-white\/75,
 [data-scheme="dark"] .bg-white\/80 { background-color: rgb(36 39 46 / 0.82); }
@@ -697,9 +698,33 @@ html[data-scrolling] .aurora::after,
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
-/* Console apps (admin, platform) on computers: pages open beside the sidebar, not over it. */
+/* Console apps (admin, platform) on computers: a page is a panel docked on the right,
+   full height, over the dimmed section; the sidebar stays usable. Pages opened from a
+   page stack as panels too. Width follows the page kind, never a half-empty window. */
 @media (min-width: 1024px) {
-  html[data-console] .sheet-page { left: 264px; }
+  html[data-console] .sheet-page { left: 264px; justify-content: flex-start; align-items: flex-end; padding: 10px; animation-name: panel-in; }
+  html[data-console] .sheet-page.page-out { animation-name: panel-out; }
+  html[data-console] .sheet-window {
+    margin: 0; height: 100%; max-height: none; width: min(600px, 100%); max-width: none;
+    border-radius: 26px; box-shadow: 0 0 0 1px var(--g-line), 0 30px 80px -30px rgba(10, 14, 40, 0.45);
+  }
+  html[data-console] .sheet-window.is-wide { width: min(940px, 100%); }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(36px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes panel-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(28px); }
+}
+/* Pages on computers: the footer sits on the page colour (no lighter band), a quiet scrollbar. */
+@media (min-width: 1024px) {
+  html .sheet-window > .sheet-foot.bg-white { background: transparent; }
+  /* The section stays visible, dimmed, behind the page (dark theme included). */
+  html .sheet-page.bg-white { background-color: rgb(0 0 0 / 0.4); }
+  html[data-scheme="dark"] .sheet-page.bg-white { background-color: rgb(0 0 0 / 0.55); }
+  .sheet-window [data-scroll] { scrollbar-width: thin; scrollbar-color: var(--g-fill-2) transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }

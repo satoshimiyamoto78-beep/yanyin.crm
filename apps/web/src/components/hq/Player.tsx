@@ -443,7 +443,6 @@ export function PersonPage({
   return (
     <Sheet
       open
-      wide
       onClose={onClose}
       label={p.name}
       title={false}

@@ -634,7 +634,7 @@ export function Sheet({
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="sheet-page animate-page fixed inset-0 z-50 flex flex-col bg-white text-g-ink lg:items-center lg:justify-center lg:bg-black/40 lg:p-8 lg:backdrop-blur-[3px]"
     >
-      <div className={`sheet-window mx-auto flex min-h-0 w-full flex-1 flex-col lg:max-h-[min(92dvh,960px)] lg:flex-none lg:overflow-hidden lg:rounded-[32px] lg:bg-g-bg lg:pb-2 lg:shadow-[0_40px_120px_-30px_rgba(10,14,40,0.55)] ${wide ? "max-w-[880px] lg:max-w-[1040px]" : "max-w-[480px] lg:max-w-[620px]"}`}>
+      <div className={`sheet-window mx-auto flex min-h-0 w-full flex-1 flex-col lg:max-h-[min(92dvh,960px)] lg:flex-none lg:overflow-hidden lg:rounded-[32px] lg:bg-g-bg lg:pb-2 lg:shadow-[0_40px_120px_-30px_rgba(10,14,40,0.55)] ${wide ? "is-wide max-w-[880px] lg:max-w-[1040px]" : "max-w-[480px] lg:max-w-[620px]"}`}>
         <header className="flex shrink-0 items-center gap-2 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-1.5">
           <button onClick={onClose} aria-label="Back" className="press grid size-11 shrink-0 place-items-center rounded-full bg-g-fill">
             <ChevronLeft size={22} strokeWidth={2} />
@@ -642,7 +642,7 @@ export function Sheet({
           {title && <span className="min-w-0 flex-1 truncate pr-11 text-center text-[16px] font-semibold">{label}</span>}
         </header>
         <div data-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-        {footer && <div className="border-t border-g-line bg-white px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
+        {footer && <div className="sheet-foot border-t border-g-line bg-white px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>
   );

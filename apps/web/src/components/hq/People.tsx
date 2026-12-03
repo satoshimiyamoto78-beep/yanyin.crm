@@ -765,7 +765,6 @@ export function TeamGroupPage({
   return (
     <Sheet
       open
-      wide
       onClose={onClose}
       label={tr(GROUP_NAMES[group])}
       title={false}
