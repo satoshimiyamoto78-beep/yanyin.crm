@@ -12,6 +12,7 @@ import { Check, ChevronRight, ImagePlus, Search, WifiOff, X, type LucideIcon } f
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import qrcode from "qrcode-generator";
 import { haptic } from "@/lib/haptics";
+import { useScrollLock } from "@/lib/scroll-lock";
 import { ArtScene, type ArtName } from "./Art";
 
 /* ---------------------------------------------------------------- Forms */
@@ -515,6 +516,66 @@ export function TabCapsule({ items, active, onPick, action, yan, label }: { item
         )}
       </div>
     </nav>
+  );
+}
+
+/**
+ * Phones: the last tab of the capsule ("More") opens this sheet from the bottom
+ * with every section of the sidebar, in the same groups. One tap opens a
+ * section and closes the sheet; a tap outside, Esc or the cross closes it.
+ */
+export function MoreSheet({ groups, active, onPick, onClose, head, foot, label }: { groups: { title?: string; items: NavItem[] }[]; active: string; onPick: (id: string) => void; onClose: () => void; head?: ReactNode; foot?: ReactNode; label: string }) {
+  useScrollLock(true);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={label}>
+      <button type="button" aria-label={label} onClick={onClose} className="animate-fade absolute inset-0 bg-black/30" />
+      <div className="absolute inset-x-0 bottom-0 flex max-h-[86dvh] animate-[sheet-up_0.42s_cubic-bezier(0.22,1,0.36,1)] flex-col rounded-t-[30px] bg-g-bg shadow-[0_-20px_50px_-20px_rgba(11,11,15,0.35)]">
+        <div className="flex items-center gap-3 px-4 pt-2.5">
+          <span aria-hidden className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-g-line" />
+          <div className="min-w-0 flex-1 pt-3">{head}</div>
+          <button type="button" aria-label="Close" onClick={onClose} className="press mt-3 grid size-10 shrink-0 place-items-center rounded-full bg-g-fill">
+            <X size={18} strokeWidth={2.2} />
+          </button>
+        </div>
+        <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-3">
+          {groups.map((g, gi) => (
+            <div key={gi} className={gi ? "mt-4" : ""}>
+              {g.title && <p className="mb-1.5 px-2 text-[12px] font-semibold tracking-[0.06em] text-g-faint uppercase">{g.title}</p>}
+              <div className="grid grid-cols-2 gap-2">
+                {g.items.map((it) => {
+                  const on = it.id === active;
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => {
+                        haptic("light");
+                        onPick(it.id);
+                      }}
+                      aria-current={on ? "page" : undefined}
+                      className={`press relative flex h-[54px] items-center gap-2 rounded-[18px] px-2.5 text-left text-[14px] leading-tight font-semibold ${on ? "bg-g-card text-g-ink ring-1 ring-g-blue/40" : "bg-g-fill text-g-ink"}`}
+                    >
+                      <span className={`grid size-8 shrink-0 place-items-center rounded-full ${on ? "blue-grad" : "bg-g-card text-g-blue"}`}>
+                        <it.icon size={16} strokeWidth={2.1} />
+                      </span>
+                      <span className="line-clamp-2 min-w-0 flex-1">{it.label}</span>
+                      {!!it.badge && <span className="blue-grad grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold">{it.badge}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+        {foot && <div className="border-t border-g-line px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{foot}</div>}
+        {!foot && <div className="pb-[max(14px,env(safe-area-inset-bottom))]" />}
+      </div>
+    </div>
   );
 }
 

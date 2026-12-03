@@ -2,7 +2,6 @@
 
 import {
   Activity,
-  BarChart3,
   Building2,
   Check,
   CircleDollarSign,
@@ -15,6 +14,7 @@ import {
   Users,
   HeartPulse,
   LayoutDashboard,
+  LayoutGrid,
   LifeBuoy,
   ScrollText,
   Sparkles,
@@ -38,6 +38,7 @@ import {
   DataTable,
   EmptyState,
   ListRow,
+  MoreSheet,
   OfflineBar,
   Sidebar,
   TabCapsule,
@@ -47,7 +48,7 @@ import { DaysCompareWidget, IconStat } from "@/components/system/Widgets";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
-import { CountriesView, HealthView, IncidentsView, MoreList } from "./CoreMore";
+import { CountriesView, HealthView, IncidentsView } from "./CoreMore";
 import {
   AnnounceView,
   AuditView,
@@ -101,6 +102,7 @@ function Core() {
   const [sec, setSec] = useState<Section>("overview");
   const [venue, setVenue] = useState<string | null>(null);
   const [roles, setRoles] = useState(false);
+  const [more, setMore] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
   useEffect(() => {
     document.documentElement.dataset.console = "1";
@@ -121,6 +123,7 @@ function Core() {
     haptic("light");
     startLoading(420); // every section opens with its data blurring into focus
     setRoles(false);
+    setMore(false);
     setVenue(null);
     setSec(s);
     window.scrollTo({ top: 0 });
@@ -193,17 +196,7 @@ function Core() {
     },
   ];
 
-  return (
-    <main className="min-h-dvh overflow-x-hidden bg-white pb-28 text-g-ink lg:pb-12">
-      <Island notice={notice} />
-      <OfflineBar
-        text={tr("No internet · changes are saved and sync when it is back")}
-      />
-      <Sidebar
-        active={sec}
-        onPick={(id) => go(id as Section)}
-        groups={groups}
-        head={
+  const account = (
           <button
             type="button"
             onClick={() => setRoles(true)}
@@ -221,8 +214,8 @@ function Core() {
               </span>
             </span>
           </button>
-        }
-        foot={
+  );
+  const footer = (
           <div className="flex items-center gap-2">
             <ThemeToggle
               dark={scheme.dark}
@@ -234,7 +227,20 @@ function Core() {
               <YanOrb size={30} /> {tr("Ask Yan")}
             </span>
           </div>
-        }
+  );
+
+  return (
+    <main className="min-h-dvh overflow-x-hidden bg-white pb-28 text-g-ink lg:pb-12">
+      <Island notice={notice} />
+      <OfflineBar
+        text={tr("No internet · changes are saved and sync when it is back")}
+      />
+      <Sidebar
+        active={sec}
+        onPick={(id) => go(id as Section)}
+        groups={groups}
+        head={account}
+        foot={footer}
       />
       <div className="lg:pl-[264px]">
         {sec === "overview" ? (
@@ -302,39 +308,19 @@ function Core() {
               )}
               {sec === "countries" && <CountriesView />}
               {sec === "incidents" && <IncidentsView say={say} />}
-              {sec === "more" && (
-                <MoreList
-                  onPick={(id) => go(id as Section)}
-                  items={[
-                    { id: "ai", label: tr("Yan"), sub: tr("Models, rules, budget"), art: "trophy" },
-                    { id: "billing", label: tr("Subscriptions"), sub: tr("Plans, trials, invoices"), art: "cards" },
-                    { id: "plans", label: tr("Plans and prices"), sub: tr("Prices, limits, promo codes"), art: "sales" },
-                    { id: "flags", label: tr("Features"), sub: tr("Rollout and the off switch"), art: "menu" },
-                    { id: "announce", label: tr("Announcements"), sub: tr("A message to every app"), art: "bell" },
-                    { id: "settings", label: tr("Platform settings"), sub: tr("Maintenance, sign-ups, trial"), art: "router" },
-                    { id: "health", label: tr("Venue health"), sub: tr("Who is slipping away"), art: "guests" },
-                    { id: "countries", label: tr("Countries"), sub: tr("Country packs"), art: "pin" },
-                    { id: "incidents", label: tr("Incidents"), sub: tr("Status and timeline"), art: "router" },
-                    { id: "journal", label: tr("Journal"), sub: tr("Every change, nobody can edit it"), art: "checklist" },
-                    { id: "team", label: tr("Team and access"), sub: tr("Platform roles and rights"), art: "guests" },
-                    { id: "data", label: tr("Data and privacy"), sub: tr("What is kept and who sees it"), art: "checklist" },
-                  ]}
-
-                />
-              )}
             </Reveal>
           </div>
         )}
       </div>
       <TabCapsule
         label={tr("Sections")}
-        active={["overview", "venues", "support"].includes(sec) ? sec : "more"}
-        onPick={(id) => go(id as Section)}
+        active={more ? "more" : ["overview", "venues", "support"].includes(sec) ? sec : "more"}
+        onPick={(id) => (id === "more" ? setMore(true) : go(id as Section))}
         items={[
           nav[0]!,
           nav[1]!,
           nav[3]!,
-          { id: "more", label: tr("More"), icon: BarChart3 },
+          { id: "more", label: tr("More"), icon: LayoutGrid },
         ]}
       />
       {venue && (
@@ -342,6 +328,17 @@ function Core() {
           v={VENUES.find((x) => x.id === venue)!}
           onClose={() => setVenue(null)}
           say={say}
+        />
+      )}
+      {more && (
+        <MoreSheet
+          label={tr("All sections")}
+          groups={groups}
+          active={sec}
+          onPick={(id) => go(id as Section)}
+          onClose={() => setMore(false)}
+          head={account}
+          foot={footer}
         />
       )}
       {roles && <RoleSwitch current="core" onClose={() => setRoles(false)} />}

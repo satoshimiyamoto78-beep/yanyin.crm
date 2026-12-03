@@ -9,7 +9,6 @@ import {
   LayoutGrid,
   Plus,
   Receipt,
-  Repeat2,
   Settings2,
   Trophy,
   UserPlus,
@@ -88,9 +87,9 @@ import { YanOrb } from "@/components/guest/YanSheet";
 import { ArtTile, type ArtName } from "@/components/system/Art";
 import {
   OfflineBar,
-  SectionTile,
   Sidebar,
   TabCapsule,
+  MoreSheet,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { MenuAdmin } from "./MenuAdmin";
@@ -180,6 +179,7 @@ function Console({ menu }: { menu: Menu }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [sub, setSub] = useState<Section | null>(null);
   const [roles, setRoles] = useState(false);
+  const [more, setMore] = useState(false);
   // Owner or admin: the same console, the owner also sees money (hq.html?as=owner).
   const owner = useSyncExternalStore(
     noop,
@@ -257,6 +257,7 @@ function Console({ menu }: { menu: Menu }) {
     startLoading(420); // every section opens with its data blurring into focus
     setSub(null);
     setRoles(false);
+    setMore(false);
     setQuick(false);
     setInviting(false);
     setPerson(null);
@@ -689,21 +690,6 @@ function Console({ menu }: { menu: Menu }) {
     },
   };
   const can = (id: Section) => owner || !OWNER_ONLY.includes(id);
-  const MORE: Section[] = (
-    [
-      "floor",
-      "orders",
-      "stock",
-      "finance",
-      "reports",
-      "venues",
-      "shifts",
-      "news",
-      "checklists",
-      "quests",
-      "settings",
-    ] as Section[]
-  ).filter(can);
   const sectionPage = (id: Section, inline: boolean) => (
     <div
       className={
@@ -721,6 +707,92 @@ function Console({ menu }: { menu: Menu }) {
     </div>
   );
   const short = (n: number) => compactMoney(n).replace(/(\.\d)\d(M)/, "$1$2");
+
+  const navGroups = [
+          {
+            items: [
+              {
+                id: "overview",
+                label: tr("Overview"),
+                icon: LayoutDashboard,
+                badge: attention.length,
+              },
+              { id: "orders", label: tr("Orders and bills"), icon: Receipt },
+              { id: "floor", label: tr("Halls and tables"), icon: LayoutGrid },
+            ],
+          },
+          {
+            title: tr("Menu"),
+            items: [
+              { id: "menu", label: tr("Menu"), icon: UtensilsCrossed },
+              { id: "stock", label: tr("Stock and purchasing"), icon: Boxes },
+            ],
+          },
+          {
+            title: tr("People"),
+            items: [
+              { id: "team", label: tr("Team"), icon: Users },
+              { id: "shifts", label: tr("Shifts"), icon: CalendarDays },
+              { id: "news", label: tr("News"), icon: Megaphone },
+              {
+                id: "checklists",
+                label: tr("Checklists"),
+                icon: ClipboardCheck,
+                badge: flaggedN,
+              },
+              { id: "quests", label: tr("Quests"), icon: Trophy },
+            ],
+          },
+          {
+            title: tr("Business"),
+            items: [
+              ...(owner
+                ? [
+                    { id: "finance", label: tr("Finance"), icon: PiggyBank },
+                    { id: "reports", label: tr("Reports"), icon: BarChart3 },
+                    { id: "venues", label: tr("All venues"), icon: Building2 },
+                  ]
+                : []),
+              { id: "settings", label: tr("Settings"), icon: Settings2 },
+            ],
+          },
+        ];
+  const account = (
+          <button
+            type="button"
+            onClick={() => setRoles(true)}
+            className="press flex w-full items-center gap-3 rounded-full p-1.5 text-left"
+          >
+            <span className="blue-grad relative grid size-10 shrink-0 place-items-center rounded-full text-[16px] font-bold">
+              <PersonPic p={me} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-bold">
+                Samarkand
+              </span>
+              <span className="block truncate text-[12.5px] text-g-muted">
+                @{me.handle} · {tr(owner ? "Owner" : "Admin")}
+              </span>
+            </span>
+          </button>
+  );
+  const footer = (
+          <div className="flex items-center gap-2">
+            <ThemeToggle
+              dark={scheme.dark}
+              onToggle={scheme.toggle}
+              label={tr("Light or dark theme")}
+              look="plain"
+            />
+            <button
+              type="button"
+              onClick={() => (haptic("light"), setYan(true))}
+              className="press flex h-10 flex-1 items-center gap-2 rounded-full bg-g-card px-1.5 pr-4 text-[14px] font-semibold"
+            >
+              <YanOrb size={30} /> {tr("Ask Yan")}
+            </button>
+          </div>
+  );
 
   return (
     <main className="min-h-dvh overflow-x-hidden bg-white text-g-ink">
@@ -957,34 +1029,6 @@ function Console({ menu }: { menu: Menu }) {
             </>
           )}
 
-          {tab === "more" && (
-            <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">
-              <PageHead
-                title={tr("More")}
-                sub={tr("Everything for running the venue")}
-              />
-              <Reveal className="mt-6 grid grid-cols-2 gap-3">
-                {MORE.map((id, i) => (
-                  <SectionTile
-                    key={id}
-                    art={views[id].art}
-                    title={views[id].title}
-                    sub={views[id].sub}
-                    onClick={() => open(id)}
-                    wide={i === 0}
-                  />
-                ))}
-              </Reveal>
-              <button
-                type="button"
-                onClick={() => setRoles(true)}
-                className="press mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold"
-              >
-                <Repeat2 size={17} strokeWidth={2.2} className="text-g-blue" />{" "}
-                {tr("Switch role")}
-              </button>
-            </div>
-          )}
           {tab !== "overview" &&
             tab !== "more" &&
             can(tab) &&
@@ -995,8 +1039,8 @@ function Console({ menu }: { menu: Menu }) {
       {/* Phones: the waiter's capsule (four tabs), the round "+" for quick actions, Yan above it. Computers: the sidebar. */}
       <TabCapsule
         label={tr("Sections")}
-        active={sub ?? tab}
-        onPick={(id) => go(id as Tab)}
+        active={more ? "more" : (sub ?? tab)}
+        onPick={(id) => (id === "more" ? setMore(true) : go(id as Tab))}
         items={[
           {
             id: "overview",
@@ -1027,91 +1071,9 @@ function Console({ menu }: { menu: Menu }) {
       <Sidebar
         active={tab}
         onPick={(id) => go(id as Tab)}
-        head={
-          <button
-            type="button"
-            onClick={() => setRoles(true)}
-            className="press flex w-full items-center gap-3 rounded-full p-1.5 text-left"
-          >
-            <span className="blue-grad relative grid size-10 shrink-0 place-items-center rounded-full text-[16px] font-bold">
-              <PersonPic p={me} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-bold">
-                Samarkand
-              </span>
-              <span className="block truncate text-[12.5px] text-g-muted">
-                @{me.handle} · {tr(owner ? "Owner" : "Admin")}
-              </span>
-            </span>
-          </button>
-        }
-        groups={[
-          {
-            items: [
-              {
-                id: "overview",
-                label: tr("Overview"),
-                icon: LayoutDashboard,
-                badge: attention.length,
-              },
-              { id: "orders", label: tr("Orders and bills"), icon: Receipt },
-              { id: "floor", label: tr("Halls and tables"), icon: LayoutGrid },
-            ],
-          },
-          {
-            title: tr("Menu"),
-            items: [
-              { id: "menu", label: tr("Menu"), icon: UtensilsCrossed },
-              { id: "stock", label: tr("Stock and purchasing"), icon: Boxes },
-            ],
-          },
-          {
-            title: tr("People"),
-            items: [
-              { id: "team", label: tr("Team"), icon: Users },
-              { id: "shifts", label: tr("Shifts"), icon: CalendarDays },
-              { id: "news", label: tr("News"), icon: Megaphone },
-              {
-                id: "checklists",
-                label: tr("Checklists"),
-                icon: ClipboardCheck,
-                badge: flaggedN,
-              },
-              { id: "quests", label: tr("Quests"), icon: Trophy },
-            ],
-          },
-          {
-            title: tr("Business"),
-            items: [
-              ...(owner
-                ? [
-                    { id: "finance", label: tr("Finance"), icon: PiggyBank },
-                    { id: "reports", label: tr("Reports"), icon: BarChart3 },
-                    { id: "venues", label: tr("All venues"), icon: Building2 },
-                  ]
-                : []),
-              { id: "settings", label: tr("Settings"), icon: Settings2 },
-            ],
-          },
-        ]}
-        foot={
-          <div className="flex items-center gap-2">
-            <ThemeToggle
-              dark={scheme.dark}
-              onToggle={scheme.toggle}
-              label={tr("Light or dark theme")}
-              look="plain"
-            />
-            <button
-              type="button"
-              onClick={() => (haptic("light"), setYan(true))}
-              className="press flex h-10 flex-1 items-center gap-2 rounded-full bg-g-card px-1.5 pr-4 text-[14px] font-semibold"
-            >
-              <YanOrb size={30} /> {tr("Ask Yan")}
-            </button>
-          </div>
-        }
+        head={account}
+        groups={navGroups}
+        foot={footer}
       />
       {sub && (
         <Sheet
@@ -1123,6 +1085,21 @@ function Console({ menu }: { menu: Menu }) {
         >
           {sectionPage(sub, false)}
         </Sheet>
+      )}
+      {more && (
+        <MoreSheet
+          label={tr("All sections")}
+          groups={navGroups}
+          active={sub ?? tab}
+          onPick={(id) => {
+            setMore(false);
+            if (id === "overview") go("overview");
+            else open(id as Section);
+          }}
+          onClose={() => setMore(false)}
+          head={account}
+          foot={footer}
+        />
       )}
       {roles && (
         <RoleSwitch
