@@ -1,5 +1,7 @@
 /* Interface text for the screens added on the way to launch (login, onboarding, admin, platform), in Russian and Vietnamese, keyed by the English source. */
 export const RU_OPS: Record<string, string> = {
+  "Some dishes are not in the venue's menu yet": "Некоторых блюд ещё нет в меню заведения",
+  "Not sent to the kitchen. Check the connection": "Не ушло на кухню. Проверьте связь",
   "No connection": "Нет связи",
   "Tickets will update when the tablet is back online": "Тикеты обновятся, когда планшет снова будет в сети",
   "Not saved": "Не сохранилось",
@@ -2554,6 +2556,8 @@ export const RU_OPS: Record<string, string> = {
   "@linh label and date the prepped herbs before the rush": "@linh подпишите и датируйте заготовленную зелень до пика",
 };
 export const VI_OPS: Record<string, string> = {
+  "Some dishes are not in the venue's menu yet": "Một số món chưa có trong thực đơn của quán",
+  "Not sent to the kitchen. Check the connection": "Chưa gửi được xuống bếp. Kiểm tra kết nối",
   "No connection": "Mất kết nối",
   "Tickets will update when the tablet is back online": "Phiếu sẽ cập nhật khi máy tính bảng có mạng lại",
   "Not saved": "Chưa lưu",

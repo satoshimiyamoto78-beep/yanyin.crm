@@ -4,6 +4,7 @@ import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-sett
 import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
 import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
+import { floorPaid, useFloorSync } from "@/lib/live-floor";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
   Check,
@@ -286,6 +287,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     setTimeout(() => startTransition(() => setInbox((xs) => [{ id: `i${at}${xs.length}`, kind: kindOf(raw.title), table: raw.table, title: raw.title, text: typeof raw.text === "string" ? raw.text : undefined, at, read: false }, ...xs].slice(0, 80))), 450);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store setter is stable
   }, []);
+  // A waiter's phone paired to the venue works the real orders (ADR-032).
+  useFloorSync(menu, tables, setTables, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
   // A new post that mentions me arrives as an island with a way to read it.
   const seenNews = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -954,6 +957,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => ((lineIds ?? []).includes(l.id) ? { ...l, paid: true } : l)) }));
               return;
             }
+            floorPaid(table.no, method, b.total, tip);
             patch(table.no, (x) => ({ ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined }));
             // A freed table goes first to whoever has waited longest and fits.
             const next = bookings.filter((b) => b.day === 0 && b.status === "waiting" && b.guests <= table.seats).sort((a, b) => a.time.localeCompare(b.time))[0];

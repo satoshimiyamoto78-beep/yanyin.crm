@@ -10,11 +10,13 @@ import type { KdsLine, KdsOrder, KdsState } from "./demo-kitchen";
  * writes the events, so quests, reports and Yan see the real kitchen.
  */
 
-const KEY = "yanyin:device";
 const TOKEN = /^[a-f0-9]{32,64}$/i;
 
-/** This tablet's device token: from the pairing link (then kept), or saved earlier. */
-export function deviceToken(): string | null {
+/**
+ * This device's token: from the pairing link (then kept), or saved earlier.
+ * The station tablet and the waiter's phone keep theirs under different keys.
+ */
+export function deviceToken(KEY = "yanyin:device"): string | null {
   if (typeof window === "undefined") return null;
   try {
     const fromUrl = new URLSearchParams(window.location.search).get("d");
@@ -33,13 +35,13 @@ export function deviceToken(): string | null {
   }
 }
 
-export function forgetDevice() {
+export function forgetDevice(KEY = "yanyin:device") {
   try {
     localStorage.removeItem(KEY);
   } catch {}
 }
 
-type FeedLine = {
+export type FeedLine = {
   id: string;
   itemId: string | null;
   name: I18nText;
@@ -51,15 +53,17 @@ type FeedLine = {
   held: boolean;
   voided: string | null;
   at: string;
+  price?: number;
+  source?: "guest" | "waiter";
 };
-type FeedOrder = { id: string; no: number; table: number | null; sentAt: string; guest: boolean; lines: FeedLine[] };
+export type FeedOrder = { id: string; no: number; table: number | null; sentAt: string; guest: boolean; lines: FeedLine[] };
 
 const toKds: Record<FeedLine["state"], KdsState> = { new: "new", cooking: "making", ready: "ready" };
 const toDb: Record<KdsState, FeedLine["state"]> = { new: "new", making: "cooking", ready: "ready" };
 
 let reverse: Promise<Map<string, string>> | null = null;
 /** Database dish id → the app's dish id, so photos, recipes and printing find the dish. */
-function dishIds(menu: Menu) {
+export function dishIds(menu: Menu) {
   reverse ??= fetchLive(menu).then((live) => {
     const m = new Map<string, string>();
     live?.forEach((d, seedId) => m.set(d.dbId, seedId));
