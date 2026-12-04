@@ -40,7 +40,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0c0d10; --fill: #15171c; --fill-2: #1f2229; --card: #17191e; --ink: #f2f3f6; --ink-2: #c9ccd4; --muted: #8d919b;
+    --bg: #0c0d10; --fill: #15171c; --fill-2: #1f2229; --card: #1d2027; --ink: #f2f3f6; --ink-2: #c9ccd4; --muted: #8d919b;
     --line: #262930; --blue: #6c96ff; --blue-soft: #1a2342; --paper: #f6f3ea;
     --sky: linear-gradient(180deg, #0f1f8f 0%, #1d3fcf 30%, #2b45a8 56%, #172049 80%, var(--bg) 100%);
     --soft: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -18px rgba(0,0,0,.7);
@@ -48,7 +48,7 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0c0d10; --fill: #15171c; --fill-2: #1f2229; --card: #17191e; --ink: #f2f3f6; --ink-2: #c9ccd4; --muted: #8d919b;
+  --bg: #0c0d10; --fill: #15171c; --fill-2: #1f2229; --card: #1d2027; --ink: #f2f3f6; --ink-2: #c9ccd4; --muted: #8d919b;
   --line: #262930; --blue: #6c96ff; --blue-soft: #1a2342; --paper: #f6f3ea;
   --sky: linear-gradient(180deg, #0f1f8f 0%, #1d3fcf 30%, #2b45a8 56%, #172049 80%, var(--bg) 100%);
   --soft: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -18px rgba(0,0,0,.7);
@@ -349,6 +349,152 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .rv.pre, .js .msg:not(.in) { opacity: 1; transform: none; }
 }
+/* ===== v3: one compact scale, like the app (founder, 4 Dec): smaller type, rows instead of big cards,
+   section title and text together on the left, no empty gaps ===== */
+.sec { padding-block: clamp(56px, 7vw, 96px); }
+.h1 { font-size: clamp(36px, 4.6vw, 60px); line-height: 1.02; }
+.hero-sub { font-size: clamp(15px, 1.3vw, 17px); max-width: 40ch; margin-top: 16px; }
+.h2 { font-size: clamp(26px, 3.2vw, 40px); line-height: 1.08; max-width: 24ch; margin-top: 10px; }
+.lede { font-size: clamp(15px, 1.2vw, 16px); max-width: 56ch; margin-top: 12px; }
+.head { grid-template-columns: 1fr; gap: 0; align-items: start; }
+.head .lede { margin-top: 12px; }
+.btn { height: 46px; font-size: 15px; padding: 0 18px 0 6px; }
+.btn .ic { width: 34px; height: 34px; }
+.hero-cta { margin-top: 24px; flex-wrap: nowrap; }
+.hero-grid { min-height: 560px; }
+.hero-vis { height: 640px; }
+.note.n3 { top: 470px; right: -20px; }
+.quest { width: 280px; }
+.hero-vis .p1 { --w: 270px; }
+.hero-vis .p2 { --w: 226px; }
+.note { font-size: 13px; padding: 8px 14px 8px 8px; border-radius: 20px; max-width: 240px; }
+.note .art { --s: 36px; }
+.note span { font-size: 12px; }
+.facts { gap: 8px; }
+.fact { padding: 14px; gap: 12px; border-radius: 20px; }
+.fact .art { --s: 40px; }
+.fact b { font-size: 15px; }
+.fact span { font-size: 12px; }
+.seg { margin-top: 24px; }
+.seg button { height: 42px; font-size: 14px; }
+.seg button .art { --s: 30px; }
+.viewer { min-height: 560px; border-radius: 28px; }
+.viewer .txt { padding: clamp(20px, 3vw, 40px); }
+.viewer h3 { font-size: clamp(22px, 2.2vw, 28px); }
+.viewer p { font-size: 15px; margin-top: 10px; }
+.viewer ul { margin-top: 18px; gap: 6px; }
+.viewer li { font-size: 14px; padding: 6px 14px 6px 6px; }
+.viewer li .art { --s: 30px; }
+.viewer .open { margin-top: 20px; }
+.stage { padding: 28px 20px; }
+.dev .phone { --w: 236px; }
+.tablet { width: min(100%, 520px); }
+.laptop { width: min(100%, 560px); }
+.steps, .launch { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 28px; }
+.launch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st, .lcard { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px 14px 14px; border-radius: 22px; }
+.st .art, .lcard .art { --s: 48px; }
+.sx b, .sx h3 { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.sx p { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.st .t, .lcard .time { align-self: start; font: 600 12px var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--fill); color: var(--muted); }
+.lcard .time { font-family: var(--font); }
+.st::before { height: 2px; }
+.gcards { gap: 8px; margin-top: 22px; }
+.gc { padding: 16px; border-radius: 22px; }
+.gc .art { --s: 40px; margin-bottom: 6px; }
+.gc .k { font-size: 12px; }
+.gc .v { font-size: 24px; }
+.gc p { font-size: 12px; }
+.gvis { padding: 20px 0; }
+.gvis .phone { --w: 250px; }
+.quest { width: 250px; padding: 10px 14px 10px 10px; border-radius: 22px; }
+.quest .art { --s: 40px; }
+.quest b { font-size: 14px; }
+.quest span { font-size: 12px; }
+.xp { padding: 8px 14px; font-size: 14px; }
+.orb { width: 56px; height: 56px; margin-bottom: 18px; }
+.orb::before, .orb::after { top: 21px; width: 6px; height: 12px; }
+.orb::before { left: 19px; } .orb::after { right: 19px; }
+.roles { margin-top: 18px; gap: 6px; }
+.roles span { font-size: 13px; padding: 6px 12px; }
+.chat { min-height: 380px; padding: 18px; border-radius: 26px; gap: 10px; }
+.msg { font-size: 14px; padding: 10px 14px; }
+.glob { gap: 8px; margin-top: 28px; }
+.gcard { padding: clamp(18px, 2.4vw, 26px); border-radius: 26px; gap: 12px; }
+.gcard h3 { font-size: 19px; }
+.gcard > p { font-size: 14px; margin-top: -4px; }
+.chips span { font-size: 13px; padding: 6px 11px; }
+.rel { gap: 6px; }
+.rel li { grid-template-columns: 40px 1fr; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px; }
+.rel .art { --s: 40px; }
+.rel b { font-size: 15px; }
+.rel span { font-size: 13px; }
+.cta { border-radius: 30px; padding: clamp(24px, 5vw, 56px); }
+.cta h2 { font-size: clamp(28px, 3.6vw, 44px); }
+.cta p { font-size: 15px; }
+.demos a { padding: 12px; border-radius: 22px; gap: 12px; }
+.demos .art { --s: 42px; }
+.demos b { font-size: 15px; }
+.ticket { width: 188px; }
+.paper { padding: 14px 14px 20px; font-size: 11px; }
+.paper h3 { font-size: 17px; margin: 8px 0 4px; }
+.paper .ph { aspect-ratio: 16 / 11; }
+.paper .ph .art { --s: 76px; }
+.rail { margin-top: 36px; }
+#guests { margin-top: clamp(40px, 6vw, 72px) !important; }
+@media (max-width: 980px) {
+  .hero-cta { flex-wrap: wrap; }
+  .hero-vis { height: 500px; }
+  .hero-vis .p1 { --w: 230px; margin-left: -115px; top: 10px; }
+  .hero-vis .p2 { display: none; }
+  .note.n1 { left: 0; top: 250px; } .note.n2 { left: auto; right: 0; top: 380px; }
+  .viewer .txt { padding: 20px; }
+  .stage { min-height: 0; padding: 24px 16px; }
+  .dev .phone { --w: 200px; }
+  .launch { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  body { font-size: 15px; }
+  .hero { padding-top: calc(96px + env(safe-area-inset-top, 0px)); }
+  .status { font-size: 13px; }
+  .h1 { font-size: 34px; margin-top: 14px; }
+  .hero-sub { font-size: 15px; }
+  .btn { height: 44px; font-size: 14px; padding: 0 16px 0 5px; }
+  .btn .ic { width: 32px; height: 32px; }
+  .hero-cta { gap: 8px; }
+  .facts { grid-template-columns: 1fr 1fr; }
+  .fact { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+  .fact .art { --s: 34px; }
+  .fact b { font-size: 14px; }
+  .fact span { font-size: 12px; }
+  .h2 { font-size: 26px; }
+  .lede { font-size: 15px; }
+  .seg { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-radius: 999px; max-width: none; margin-inline: -4px; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button { flex: none; height: 38px; padding: 0 12px 0 4px; font-size: 13px; gap: 6px; }
+  .seg button .art { --s: 26px; }
+  .viewer { border-radius: 24px; }
+  .viewer h3 { font-size: 21px; }
+  .viewer p { font-size: 14px; }
+  .dev .phone { --w: 190px; }
+  .tablet { padding: 7px; border-radius: 18px; } .tablet .scr { border-radius: 12px; }
+  .laptop .lid { padding: 6px 6px 8px; border-radius: 12px 12px 4px 4px; }
+  .st, .lcard { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 12px; border-radius: 20px; }
+  .st .art, .lcard .art { --s: 40px; }
+  .sx b, .sx h3 { font-size: 15px; }
+  .gvis .phone { --w: 210px; }
+  .quest { width: 230px; bottom: 10px; }
+  .xp { top: 30px; }
+  .gc { padding: 14px; }
+  .gc .v { font-size: 20px; }
+  .gcards { grid-template-columns: 1fr 1fr; }
+  .chat { min-height: 340px; }
+  .ticket { width: 168px; }
+  .paper h3 { font-size: 15px; }
+  .tickets { padding: 30px 16px 24px; gap: 14px; }
+  .cta h2 { font-size: 28px; }
+}
 </style>
 </head>
 <body>
@@ -378,7 +524,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <div class="hero-copy">
         <span class="status" data-t="st">Пилот идёт · Samarkand и Zabey, Дананг</span>
         <h1 class="h1" data-t="h1">Весь ресторан <em>в одной системе</em></h1>
-        <p class="hero-sub" data-t="sub">QR-меню, касса, кухня, склад, финансы и команда. С игрой для персонала и ИИ-помощником Ян, который знает ваше заведение.</p>
+        <p class="hero-sub" data-t="sub">QR-меню, касса, кухня, склад и команда. С игрой для персонала и ИИ-помощником Ян.</p>
         <div class="hero-cta">
           <a class="btn btn-white" href="#demo"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span><span data-t="cta1">Открыть демо</span></a>
           <a class="btn btn-glass" href="#path"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span data-t="cta2">Как это работает</span></a>
@@ -407,7 +553,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <span class="eyebrow"><b>01</b><span data-t="e1">Гостю</span></span>
         <h2 class="h2" data-t="g_h">Заказывать <em>весело</em>, а не просто удобно</h2>
       </div>
-      <p class="lede rv" data-t="g_p">Гость сканирует QR и сразу в меню, на своём языке. Фото блюд, игры при выборе, вызов официанта и счёт, который легко поделить. Заказ сразу уходит на нужную станцию кухни.</p>
+      <p class="lede rv" data-t="g_p">QR на столе — и гость уже в меню на своём языке. Игры при выборе, вызов официанта, счёт на компанию.</p>
     </div></div>
     <div class="rail">
       <svg class="wire" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 10 Q 500 70 1020 10"/></svg>
@@ -471,7 +617,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           <span class="eyebrow"><b>02</b><span data-t="e2">Приложения</span></span>
           <h2 class="h2" data-t="a_h">У каждого своё приложение. <em>Данные одни.</em></h2>
         </div>
-        <p class="lede" data-t="a_p">Гость, официант, кухня и владелец видят одно и то же в реальном времени. Заказ по QR появляется у официанта и на экране кухни через секунду.</p>
+        <p class="lede" data-t="a_p">Гость, официант, кухня и владелец видят одно и то же в реальном времени.</p>
       </div>
       <div class="seg" role="tablist" aria-label="Приложения">
         <button role="tab" aria-selected="true" data-s="0"><img class="art" src="assets/art/menu-bare.svg" alt=""><span data-t="t1">Гость</span></button>
@@ -499,15 +645,15 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           <span class="eyebrow"><b>03</b><span data-t="e3">Путь заказа</span></span>
           <h2 class="h2" data-t="p_h">От QR на столе до <em>отчёта владельца</em></h2>
         </div>
-        <p class="lede" data-t="p_p">Одна цепочка без бумаги и пересказов. Каждый шаг записывается, и из него сами считаются квесты, склад, отчёты и подсказки Яна.</p>
+        <p class="lede" data-t="p_p">Каждый шаг записывается, и из него сами считаются квесты, склад и отчёты.</p>
       </div>
       <div class="steps" id="steps">
-        <div class="st"><div class="top"><img class="art" src="assets/art/menu-bare.svg" alt=""><span class="t">19:40</span></div><b data-t="p1"><em>1.</em> QR на столе</b><p data-t="p1s">Меню на языке гостя, заказ без ожидания</p></div>
-        <div class="st"><div class="top"><img class="art" src="assets/art/tray-bare.svg" alt=""><span class="t">19:40</span></div><b data-t="p2"><em>2.</em> Официант видит</b><p data-t="p2s">Подтверждает первый заказ стола и добавляет своё</p></div>
-        <div class="st"><div class="top"><img class="art" src="assets/art/kitchen-bare.svg" alt=""><span class="t">19:41</span></div><b data-t="p3"><em>3.</em> Станция готовит</b><p data-t="p3s">Горячий цех, холодный и бар — каждый видит только своё</p></div>
-        <div class="st"><div class="top"><img class="art" src="assets/art/dish-bare.svg" alt=""><span class="t">19:55</span></div><b data-t="p4"><em>4.</em> Готово к выдаче</b><p data-t="p4s">Официант получает сигнал, гость видит статус</p></div>
-        <div class="st"><div class="top"><img class="art" src="assets/art/check-bare.svg" alt=""><span class="t">20:30</span></div><b data-t="p5"><em>5.</em> Счёт и оплата</b><p data-t="p5s">Делим счёт, чаевые, оплата по QR, чек по закону страны</p></div>
-        <div class="st"><div class="top"><img class="art" src="assets/art/sales-bare.svg" alt=""><span class="t">20:31</span></div><b data-t="p6"><em>6.</em> Владелец знает</b><p data-t="p6s">Выручка, списание по техкартам и фудкост — сразу</p></div>
+        <div class="st"><img class="art" src="assets/art/menu-bare.svg" alt=""><div class="sx"><b data-t="p1"><em>1.</em> QR на столе</b><p data-t="p1s">Меню на языке гостя, заказ без ожидания</p></div><span class="t">19:40</span></div>
+        <div class="st"><img class="art" src="assets/art/tray-bare.svg" alt=""><div class="sx"><b data-t="p2"><em>2.</em> Официант видит</b><p data-t="p2s">Подтверждает первый заказ стола и добавляет своё</p></div><span class="t">19:40</span></div>
+        <div class="st"><img class="art" src="assets/art/kitchen-bare.svg" alt=""><div class="sx"><b data-t="p3"><em>3.</em> Станция готовит</b><p data-t="p3s">Горячий цех, холодный и бар — каждый видит только своё</p></div><span class="t">19:41</span></div>
+        <div class="st"><img class="art" src="assets/art/dish-bare.svg" alt=""><div class="sx"><b data-t="p4"><em>4.</em> Готово к выдаче</b><p data-t="p4s">Официант получает сигнал, гость видит статус</p></div><span class="t">19:55</span></div>
+        <div class="st"><img class="art" src="assets/art/check-bare.svg" alt=""><div class="sx"><b data-t="p5"><em>5.</em> Счёт и оплата</b><p data-t="p5s">Делим счёт, чаевые, оплата по QR, чек по закону страны</p></div><span class="t">20:30</span></div>
+        <div class="st"><img class="art" src="assets/art/sales-bare.svg" alt=""><div class="sx"><b data-t="p6"><em>6.</em> Владелец знает</b><p data-t="p6s">Выручка, списание по техкартам и фудкост — сразу</p></div><span class="t">20:31</span></div>
       </div>
     </div></div>
   </section>
@@ -523,7 +669,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <div class="rv">
         <span class="eyebrow"><b>04</b><span data-t="e4">Команде</span></span>
         <h2 class="h2" data-t="gm_h">Работа, в которую <em>хочется играть</em></h2>
-        <p class="lede" data-t="gm_p">Квесты, опыт, серии и командные цели с настоящими наградами. Всё считается само из событий системы — честно и без ручных таблиц.</p>
+        <p class="lede" data-t="gm_p">Квесты, опыт и командные цели с настоящими наградами. Всё считается само.</p>
         <div class="gcards">
           <div class="gc"><img class="art" src="assets/art/sales-bare.svg" alt=""><span class="k" data-t="gc1">Цель команды на неделю</span><span class="v" id="goalV">0%</span><div class="bar"><i id="goalBar"></i></div><p data-t="gc1s">41,2 из 60 млн ₫ · +300 тыс. каждому</p></div>
           <div class="gc"><img class="art" src="assets/art/checklist-bare.svg" alt=""><span class="k" data-t="gc2">Смены вовремя подряд</span><span class="v" id="streakN">0</span><div class="streak" id="streak"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
@@ -541,7 +687,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <div class="orb" aria-hidden="true"></div>
         <span class="eyebrow"><b>05</b><span data-t="e5">ИИ-помощник</span></span>
         <h2 class="h2" data-t="y_h">Ян знает ваше заведение <em>лучше отчётов</em></h2>
-        <p class="lede" data-t="y_p">Один помощник для всех ролей, работает на ваших настоящих данных. Отвечает гостям по меню, подсказывает официанту, находит причину падения выручки и сам предлагает действие. Важное меняется только после вашего подтверждения.</p>
+        <p class="lede" data-t="y_p">Один помощник для всех ролей, на ваших данных. Находит причину и предлагает действие, меняет только после вашего подтверждения.</p>
         <div class="roles"><span data-t="r1">Гостю: что заказать</span><span data-t="r2">Официанту: что предложить</span><span data-t="r3">Кухне: стоп-лист</span><span data-t="r4">Владельцу: анализ и решения</span><span data-t="r5">Меню по фото за минуты</span></div>
       </div>
       <div class="chat" id="chat" aria-live="polite">
@@ -564,7 +710,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           <span class="eyebrow"><b>06</b><span data-t="e6">Международно и надёжно</span></span>
           <h2 class="h2" data-t="gl_h">Любая страна. <em>Как швейцарские часы.</em></h2>
         </div>
-        <p class="lede" data-t="gl_p">Ядро не зависит от страны: оплата, чеки и налоги подключаются модулями. А если в зале пропал интернет, смена не останавливается.</p>
+        <p class="lede" data-t="gl_p">Оплата, чеки и налоги подключаются модулями. Без интернета смена не останавливается.</p>
       </div>
       <div class="glob">
         <div class="gcard rv">
@@ -597,12 +743,12 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           <span class="eyebrow"><b>07</b><span data-t="e7">Запуск</span></span>
           <h2 class="h2" data-t="l_h">Без интегратора. <em>За один день.</em></h2>
         </div>
-        <p class="lede" data-t="l_p">Заведение запускается само: три шага, около часа работы, дальше Ян помогает донастроить.</p>
+        <p class="lede" data-t="l_p">Три шага и около часа работы, без интегратора.</p>
       </div>
       <div class="launch">
-        <div class="lcard rv"><div class="top"><img class="art" src="assets/art/menu-bare.svg" alt=""><span class="time" data-t="l1t">~20 минут</span></div><h3 data-t="l1">1. Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></div>
-        <div class="lcard rv"><div class="top"><img class="art" src="assets/art/tables-bare.svg" alt=""><span class="time" data-t="l2t">~30 минут</span></div><h3 data-t="l2">2. Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></div>
-        <div class="lcard rv"><div class="top"><img class="art" src="assets/art/guests-bare.svg" alt=""><span class="time" data-t="l3t">~10 минут</span></div><h3 data-t="l3">3. Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></div>
+        <div class="lcard rv"><img class="art" src="assets/art/menu-bare.svg" alt=""><div class="sx"><h3 data-t="l1">1. Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></div><span class="time" data-t="l1t">~20 минут</span></div>
+        <div class="lcard rv"><img class="art" src="assets/art/tables-bare.svg" alt=""><div class="sx"><h3 data-t="l2">2. Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></div><span class="time" data-t="l2t">~30 минут</span></div>
+        <div class="lcard rv"><img class="art" src="assets/art/guests-bare.svg" alt=""><div class="sx"><h3 data-t="l3">3. Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></div><span class="time" data-t="l3t">~10 минут</span></div>
       </div>
     </div></div>
   </section>
@@ -613,7 +759,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <div class="mist" aria-hidden="true"><span></span><span></span><span></span></div>
       <div>
         <h2 data-t="c_h">Посмотрите yanyin в деле</h2>
-        <p data-t="c_p">Живой прототип на реальных меню наших пилотных заведений. Откройте с телефона, как гость, который отсканировал QR.</p>
+        <p data-t="c_p">Живой прототип на реальных меню наших пилотных заведений.</p>
       </div>
       <div class="demos">
         <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang" target="_blank" rel="noopener"><img class="art" src="assets/art/menu.svg" alt=""><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div></a>
@@ -640,31 +786,31 @@ document.documentElement.classList.add("js");
     nav1: "Guests", nav2: "Apps", nav3: "Team", nav4: "Yan", nav5: "Reliability", navcta: "Demo",
     st: "Pilot live · Samarkand and Zabey, Da Nang",
     h1: 'The whole restaurant <em>in one system</em>',
-    sub: "QR menu, POS, kitchen, stock, finance and team. With a game for staff and Yan, an AI assistant that knows your venue.",
+    sub: "QR menu, POS, kitchen, stock and team. With a game for staff and Yan, an AI assistant.",
     cta1: "Open the demo", cta2: "How it works",
     n1b: "Table 7 · QR order", n1s: "2 dishes sent to the kitchen", n2b: "+45,000 ₫ in tips", n2s: "straight to the waiter", n3b: "Quest complete", n3s: "+200 XP for the team",
     fa1: "1 day", fa1s: "from a menu photo to the first order", fa2: "Any language", fa2s: "the menu is translated for every guest", fa3: "Nothing to install", fa3s: "guests open the QR in a browser", fa4: "Works offline", fa4s: "the shift never stops",
-    e1: "Guests", g_h: 'Ordering that is <em>fun</em>, not just convenient', g_p: "Guests scan the QR and land in the menu, in their own language. Dish photos, games to help them choose, a call button and a bill that is easy to split. Every order goes straight to the right kitchen station.",
+    e1: "Guests", g_h: 'Ordering that is <em>fun</em>, not just convenient', g_p: "A QR on the table and the guest is in the menu, in their language. Games to choose, a call button, a bill for the group.",
     tk1: "Budget and mood — the wheel builds dinner for the table.", tk1t: "2 guests", tk2h: "Hookah builder", tk2a: "Strength", tk2b: "medium", tk2c: "Tobacco", tk2d: "Flavours", tk2t: "Total",
     tk3h: "A fair bill", tk3b: "Equally by 4", tk3d: "Tip", tk3e: "Payment", tk3t: "Each",
     tk4h: "Mystery dish", tk4: "The guest draws a card, the chef decides what comes out.", tk4t: "Mystery",
     tk5h: "One tap to call", tk5a: "Waiter", tk5x: "~2 min", tk5c: "Fresh coals", tk5t: "Status", tk5u: "cooking",
     tk6h: "Ask Yan", tk6: "“Something not spicy, with lamb?” — Yan answers from the real menu.", tk6t: "Any language",
-    e2: "Apps", a_h: 'Everyone gets their own app. <em>One set of data.</em>', a_p: "Guest, waiter, kitchen and owner see the same thing in real time. A QR order reaches the waiter and the kitchen screen in a second.",
+    e2: "Apps", a_h: 'Everyone gets their own app. <em>One set of data.</em>', a_p: "Guest, waiter, kitchen and owner see the same thing in real time.",
     t1: "Guest", t2: "Waiter", t3: "Kitchen and bar", t4: "Owner",
-    e3: "Order path", p_h: 'From the table QR to the <em>owner’s report</em>', p_p: "One chain with no paper and no retelling. Every step is recorded, and quests, stock, reports and Yan’s advice are counted from it automatically.",
+    e3: "Order path", p_h: 'From the table QR to the <em>owner’s report</em>', p_p: "Every step is recorded, and quests, stock and reports are counted from it.",
     p1: "<em>1.</em> QR on the table", p1s: "Menu in the guest’s language, order without waiting", p2: "<em>2.</em> The waiter sees it", p2s: "Confirms the table’s first order and adds their own", p3: "<em>3.</em> The station cooks", p3s: "Hot kitchen, cold kitchen and bar each see only their part", p4: "<em>4.</em> Ready at the pass", p4s: "The waiter gets a signal, the guest sees the status", p5: "<em>5.</em> Bill and payment", p5s: "Split the bill, tip, QR payment, a receipt that meets local law", p6: "<em>6.</em> The owner knows", p6s: "Revenue, stock by recipe cards and food cost — at once",
-    e4: "Team", gm_h: 'Work that feels <em>like a game</em>', gm_p: "Quests, XP, streaks and team goals with real rewards. All counted from system events — fair, with no spreadsheets.",
+    e4: "Team", gm_h: 'Work that feels <em>like a game</em>', gm_p: "Quests, XP and team goals with real rewards. All counted automatically.",
     q1: "Shashlik Sunday", q2: "7 of 10 portions · +200 XP",
     gc1: "Team goal this week", gc1s: "41.2 of 60M ₫ · +300k each", gc2: "On-time shifts in a row", gc3: "Tips this shift", gc3s: "Seen right away, not at month end", gc4: "Your own @ID", gc4s: "Reviews and XP stay with the person",
-    e5: "AI assistant", y_h: 'Yan knows your venue <em>better than reports</em>', y_p: "One assistant for every role, working on your real data. It answers guests about the menu, prompts waiters, finds why revenue dropped and proposes the fix. Anything important changes only after you confirm.",
+    e5: "AI assistant", y_h: 'Yan knows your venue <em>better than reports</em>', y_p: "One assistant for every role, on your data. It finds the cause and proposes a fix, changing things only after you confirm.",
     r1: "Guests: what to order", r2: "Waiters: what to suggest", r3: "Kitchen: stop-list", r4: "Owner: analysis and decisions", r5: "Menu from a photo in minutes",
     ch0: "owner console", m1: "Why was yesterday’s revenue lower than last Tuesday?", m2: "Down 18%. The main reason: shashlik ran out at 19:10, and it is 31% of evening sales. Table 12 also waited 24 minutes for the kitchen.", m3: "I suggest raising the lamb minimum to 8 kg and running a plov quest while shashlik is out.", m4: "Supplier order: lamb 8 kg · quest “Plov of the day” +200 XP", m5: "Edit", m6: "Confirm",
-    e6: "Global and reliable", gl_h: 'Any country. <em>Like a Swiss watch.</em>', gl_p: "The core doesn’t depend on the country: payments, receipts and taxes plug in as modules. And if the internet drops on the floor, the shift keeps going.",
+    e6: "Global and reliable", gl_h: 'Any country. <em>Like a Swiss watch.</em>', gl_p: "Payments, receipts and taxes plug in as modules. Offline, the shift keeps going.",
     gl1: "Your payments, receipts and tools", gl1s: "A venue connects what it already uses. A new country is a new module, the same system. Outlined items are coming later.", glg1: "Payments", cash: "Cash", glg2: "Receipts and tax", ofd: "Fiscal data operators", glg3: "Export and accounting", c1: "1C", glg4: "Hardware", prn: "Receipt printers", tab: "Kitchen tablet",
     gl2: "Reliability you can lean on", rl1: "The floor works offline", rl1s: "Orders wait on the device and go out when the connection is back", rl2: "An outside failure doesn’t stop the shift", rl2s: "External services get data through a queue, with no duplicates", rl3: "Other venues’ data is closed", rl3s: "Isolation in the database; we never store card data", rl4: "Restore to any minute", rl4s: "Backups and a 99.9% uptime target", rl5: "Data in your region", rl5s: "When the law says it must stay in the country",
-    e7: "Launch", l_h: 'No integrator. <em>One day.</em>', l_p: "A venue launches by itself: three steps, about an hour of work, then Yan helps fine-tune.", l1: "1. Photograph the menu", l1s: "Yan reads dishes, prices and descriptions and translates them. You check and publish.", l1t: "~20 minutes", l2: "2. Set up the tables", l2s: "Halls, tables and kitchen stations. Table QR codes print straight from the console.", l2t: "~30 minutes", l3: "3. Invite the team", l3s: "A link or QR: people sign in, pick an @ID and land in their app.", l3t: "~10 minutes",
-    c_h: "See yanyin at work", c_p: "A live prototype on the real menus of our pilot venues. Open it on a phone, like a guest who scanned the QR.", d1: "Guest menu", d2: "Hookah lounge", d3: "Waiter", d3s: "the team app", d4: "Owner", d4s: "the venue console",
+    e7: "Launch", l_h: 'No integrator. <em>One day.</em>', l_p: "Three steps and about an hour of work, no integrator.", l1: "1. Photograph the menu", l1s: "Yan reads dishes, prices and descriptions and translates them. You check and publish.", l1t: "~20 minutes", l2: "2. Set up the tables", l2s: "Halls, tables and kitchen stations. Table QR codes print straight from the console.", l2t: "~30 minutes", l3: "3. Invite the team", l3s: "A link or QR: people sign in, pick an @ID and land in their app.", l3t: "~10 minutes",
+    c_h: "See yanyin at work", c_p: "A live prototype on the real menus of our pilot venues.", d1: "Guest menu", d2: "Hookah lounge", d3: "Waiter", d3s: "the team app", d4: "Owner", d4s: "the venue console",
     ft: "The whole restaurant in one system. Da Nang · 2026",
   };
   const PANELS = {
