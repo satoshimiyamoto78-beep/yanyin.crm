@@ -30,6 +30,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { logAction } from "@/lib/demo-settings";
 import { kdsLiveStore, stationChanged } from "@/lib/live-sync";
+import { deviceToken, fetchStation, forgetDevice, markStation } from "@/lib/live-station";
 import { PersonPic } from "@/components/system/PersonPic";
 import { saveStopList, useStopList } from "@/lib/stoplist";
 import { TEAM } from "@/lib/demo-team";
@@ -77,8 +78,21 @@ import {
 
 /* ---------------------------------------------------------------- Demo clock */
 
-// 12:45 when the screen opens, then real time.
-const START = 12 * 3600 + 45 * 60;
+/** A tablet paired to a real venue (ADR-032) runs on the real time; the demo starts at 12:45. */
+const REAL = (() => {
+  if (typeof window === "undefined") return false;
+  try {
+    return new URLSearchParams(window.location.search).has("d") || !!localStorage.getItem("yanyin:device");
+  } catch {
+    return false;
+  }
+})();
+const START = REAL
+  ? (() => {
+      const d = new Date();
+      return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    })()
+  : 12 * 3600 + 45 * 60;
 /** The demo pairing code the admin console shows for a new station tablet. */
 export const PAIR_CODE = "4827";
 const clock = (() => {
@@ -207,11 +221,16 @@ function Screen({ menu }: { menu: Menu }) {
     kitchen: KITCHEN_RUN,
   });
   const demo = useMemo(() => demoKitchen(menu), [menu]);
-  const [orders, setOrders] = useState<KdsOrder[]>(demo.orders);
+  // A tablet paired to the venue works the real tickets from the database, not the demo queue.
+  const [device, setDevice] = useState<string | null>(null);
+  const [dbTickets, setDbTickets] = useState<KdsOrder[]>([]);
+  const offlineRef = useRef(false);
+  const [orders, setOrders] = useState<KdsOrder[]>(REAL ? [] : demo.orders);
   // Tickets sent by the waiters and the guests (live chain) join the demo queue.
   const liveTickets = kdsLiveStore.use();
   const all = [
     ...orders,
+    ...dbTickets,
     ...liveTickets
       .filter((o) => !orders.some((x) => x.id === o.id))
       // Its age on this screen's clock: sent N minutes ago is N minutes old here too.
@@ -248,7 +267,9 @@ function Screen({ menu }: { menu: Menu }) {
     setStation(read<Station | null>("yanyin:kds-station", null));
     // A cook or bartender on their own phone is signed in personally: no tablet pairing (kitchen.html?me=chef_dima).
     const personal = new URLSearchParams(window.location.search).get("me");
-    setPaired(personal ? true : read("yanyin:kds-paired", false));
+    const token = deviceToken();
+    setDevice(token);
+    setPaired(personal || token ? true : read("yanyin:kds-paired", false));
     if (personal && !read<Station | null>("yanyin:kds-station", null))
       setStation(personal.includes("bar") ? "bar" : "hot");
     setDark(read("yanyin:kds-dark", true));
@@ -267,8 +288,45 @@ function Screen({ menu }: { menu: Menu }) {
     noticeTimer.current = setTimeout(() => setNotice(null), 2800);
   }, []);
 
+  // The paired tablet reads the venue's open tickets every 4 seconds and when it wakes.
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!device) return;
+    let alive = true;
+    const pull = async () => {
+      if (document.visibilityState === "hidden") return;
+      const next = await fetchStation(device, menu, (ms) => hhmm(clock.at(ms)));
+      if (!alive) return;
+      if (!next) {
+        // Said once when the connection drops, not every 4 seconds.
+        if (!offlineRef.current) notify({ title: tr("No connection"), text: tr("Tickets will update when the tablet is back online"), tone: "orange" });
+        offlineRef.current = true;
+        return;
+      }
+      offlineRef.current = false;
+      const seen = known.current;
+      const added = seen ? next.filter((o) => !seen.has(o.id)) : [];
+      known.current = new Set(next.map((o) => o.id));
+      setDbTickets(next);
+      if (added.length) {
+        setFresh(added[added.length - 1]!.id);
+        if (soundRef.current) chime();
+        haptic("light");
+      }
+    };
+    void pull();
+    const id = setInterval(pull, 4000);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", pull);
+    };
+  }, [device, menu, notify, tr]);
+
   // New orders keep arriving: a chime, a flash, and the card joins the queue.
   useEffect(() => {
+    if (REAL) return;
     let k = 0;
     const id = setInterval(() => {
       const o = demo.nextOrder(k++, hhmm(clock.get()));
@@ -342,6 +400,15 @@ function Screen({ menu }: { menu: Menu }) {
   // A ticket whose last line is done lifts and fades first, then moves to "Ready to serve".
   const [leaving, setLeaving] = useState<string[]>([]);
   const commit = (o: KdsOrder, next: KdsOrder) => {
+    // A real ticket: shown at once, then saved; if the database refuses, the next read puts it back.
+    if (o.id.startsWith("db-") && device) {
+      setDbTickets((ts) => ts.map((x) => (x.id === o.id ? next : x)));
+      finishIfReady(next);
+      void markStation(device, o, next).then((ok) => {
+        if (!ok) notify({ title: tr("Not saved"), text: tr("Check the connection and try again"), tone: "orange" });
+      });
+      return;
+    }
     // A ticket from a waiter or a guest: the change goes back to their table at once.
     if (o.id.startsWith("w-")) {
       stationChanged(menu, next);
@@ -444,6 +511,9 @@ function Screen({ menu }: { menu: Menu }) {
         onUnpair={() => {
           write("yanyin:kds-paired", false);
           write("yanyin:kds-station", null);
+          forgetDevice();
+          setDevice(null);
+          setDbTickets([]);
           setStation(null);
           setPicking(false);
           setPaired(false);
@@ -599,7 +669,7 @@ function Screen({ menu }: { menu: Menu }) {
             <p className="text-[17px] leading-tight font-bold">{tr("Today")}</p>
             <p className="text-[12.5px] text-g-muted">
               {(() => {
-                const d = new Date(2026, 10, 14).toLocaleDateString(locale, {
+                const d = (REAL ? new Date() : new Date(2026, 10, 14)).toLocaleDateString(locale, {
                   weekday: "long",
                   day: "numeric",
                   month: "long",

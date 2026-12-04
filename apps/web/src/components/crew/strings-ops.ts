@@ -1,5 +1,9 @@
 /* Interface text for the screens added on the way to launch (login, onboarding, admin, platform), in Russian and Vietnamese, keyed by the English source. */
 export const RU_OPS: Record<string, string> = {
+  "No connection": "Нет связи",
+  "Tickets will update when the tablet is back online": "Тикеты обновятся, когда планшет снова будет в сети",
+  "Not saved": "Не сохранилось",
+  "Check the connection and try again": "Проверьте связь и повторите",
   "{dish} challenge": "Челлендж: {dish}",
   "Here is the quest. It appears for {who}, and each person decides whether to take it.": "Вот квест. Он появится у раздела «{who}», и каждый сам решит, брать ли его.",
   "Format": "Формат",
@@ -2550,6 +2554,10 @@ export const RU_OPS: Record<string, string> = {
   "@linh label and date the prepped herbs before the rush": "@linh подпишите и датируйте заготовленную зелень до пика",
 };
 export const VI_OPS: Record<string, string> = {
+  "No connection": "Mất kết nối",
+  "Tickets will update when the tablet is back online": "Phiếu sẽ cập nhật khi máy tính bảng có mạng lại",
+  "Not saved": "Chưa lưu",
+  "Check the connection and try again": "Kiểm tra kết nối và thử lại",
   "{dish} challenge": "Thử thách: {dish}",
   "Here is the quest. It appears for {who}, and each person decides whether to take it.": "Đây là nhiệm vụ. Nó hiện cho nhóm «{who}», và mỗi người tự quyết định có tham gia không.",
   "Format": "Hình thức",

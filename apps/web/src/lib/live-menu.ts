@@ -30,7 +30,7 @@ export type LiveOverlay = Map<string, LiveDish>;
 
 const norm = (s?: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
-async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promise<T | null> {
+export async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promise<T | null> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
