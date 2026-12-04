@@ -441,7 +441,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
 .paper .ph { aspect-ratio: 16 / 11; }
 .paper .ph .art { --s: 76px; }
 .rail { margin-top: 36px; }
-#guests { margin-top: clamp(40px, 6vw, 72px) !important; }
+#guests { margin-top: clamp(40px, 6vw, 72px) !important; padding-bottom: clamp(40px, 5vw, 64px); }
 @media (max-width: 980px) {
   .hero-cta { flex-wrap: wrap; }
   .hero-vis { height: 500px; }
@@ -494,6 +494,74 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
   .paper h3 { font-size: 15px; }
   .tickets { padding: 30px 16px 24px; gap: 14px; }
   .cta h2 { font-size: 28px; }
+}
+/* ===== v4: craft — illustrations with depth, crisp lines, one motion system ===== */
+:root { --ease: cubic-bezier(.22, 1, .36, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1); }
+/* illustrations: the app's soft tinted contact shadow, never clipped */
+img.art { filter: drop-shadow(0 3px 4px rgba(31, 60, 180, .16)) drop-shadow(0 1px 1px rgba(15, 20, 40, .08)); image-rendering: auto; }
+.yan-sec img.art, .cta img.art { filter: drop-shadow(0 4px 8px rgba(0, 0, 30, .28)); }
+/* phone: titanium edge, side buttons, inner bezel ring */
+.phone { box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 0 0 2px rgba(0,0,0,.6), 0 0 0 1px rgba(10, 12, 20, .35), 0 2px 4px rgba(10, 14, 30, .18), 0 34px 70px -30px rgba(12, 22, 70, .55); }
+.phone::before, .phone::after { content: ""; position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2a2d34, #5a5e68); }
+.phone::before { left: -2px; top: 22%; height: 9%; box-shadow: 0 calc(var(--w) * .2) 0 #3a3d45; }
+.phone::after { right: -2px; top: 28%; height: 14%; background: linear-gradient(270deg, #2a2d34, #5a5e68); }
+.phone .screen { box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.phone .screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,.10), rgba(255,255,255,0) 28%); }
+.tablet, .laptop .lid { box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 0 0 2px rgba(0,0,0,.55), 0 0 0 1px rgba(10,12,20,.3), 0 34px 70px -30px rgba(12,22,70,.5); }
+/* ticket wire: a real cord with constant thickness and a soft shadow */
+.rail svg.wire path { stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 1.6; vector-effect: non-scaling-stroke; opacity: 1; filter: drop-shadow(0 2px 1.5px rgba(15, 20, 40, .18)); }
+.ticket .clip { background: linear-gradient(180deg, #7aa0ff 0%, #2f5bff 45%, #2338c4 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.18), 0 3px 6px -1px rgba(20, 40, 120, .45); }
+.ticket .clip::after { box-shadow: inset 0 1px 1px rgba(0,0,0,.25); }
+.paper { background: linear-gradient(180deg, #fffefa, var(--paper) 40%, #f8f4e9); box-shadow: 0 1px 1px rgba(20,25,40,.06), 0 18px 30px -20px rgba(20,25,40,.5); }
+.paper .ln i { border-bottom-color: #c9c2b2; }
+/* steps: no stray top bars; the time pill carries the state */
+.st::before { display: none; }
+.st .t { transition: background .5s var(--ease), color .5s var(--ease); }
+.st.lit .t { background: var(--blue); color: #fff; }
+.st .art { transition: transform .6s var(--ease); }
+.st.lit .art { transform: scale(1.06); }
+/* buttons and interactive cards: one press language */
+.btn { transition: transform .35s var(--ease), background .25s, color .25s, box-shadow .35s var(--ease); }
+.btn .ic { transition: transform .45s var(--ease); }
+@media (hover: hover) {
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -14px rgba(20, 40, 140, .55); }
+  .btn:hover .ic { transform: translateX(2px) scale(1.04); }
+  .demos a:hover { transform: translateY(-2px); }
+  .seg button:not([aria-selected="true"]):hover { color: var(--ink); }
+}
+.btn:active { transform: scale(.97); transition-duration: .1s; }
+.demos a { transition: transform .35s var(--ease), background .25s; }
+/* segmented control with a sliding thumb */
+.seg { position: relative; isolation: isolate; }
+.seg .thumb { position: absolute; z-index: -1; top: 0; left: 0; height: 40px; border-radius: 999px; background: var(--card); box-shadow: var(--soft); transition: transform .5s var(--ease), width .5s var(--ease); will-change: transform; }
+.seg button[aria-selected="true"] { background: transparent; box-shadow: none; }
+.seg.no-thumb button[aria-selected="true"] { background: var(--card); box-shadow: var(--soft); }
+/* app viewer: device and text change with one curve */
+.dev { transform: translateY(14px) scale(.985); transition: opacity .45s var(--ease), transform .7s var(--ease); }
+.dev.on { transform: none; }
+.panel-in > * { animation: rise .55s var(--ease) both; }
+.panel-in > *:nth-child(2) { animation-delay: .04s; } .panel-in > *:nth-child(3) { animation-delay: .08s; }
+.panel-in > *:nth-child(4) { animation-delay: .12s; } .panel-in > *:nth-child(5) { animation-delay: .16s; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* reveal: one curve, children of grids arrive one after another */
+.rv { transition: opacity .7s var(--ease), transform .8s var(--ease); }
+.stag > * { transition: opacity .6s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--i, 0) * 60ms); }
+.stag.pre > * { opacity: 0; transform: translateY(18px); }
+.stag.rv.pre { opacity: 1; transform: none; }
+/* hero: a short staged entrance that ends in the resting layout */
+.js .hero-copy > *, .js .hero-vis > *, .js .facts > * { animation: rise .8s var(--ease) backwards; }
+.js .hero-copy > :nth-child(2) { animation-delay: .06s; } .js .hero-copy > :nth-child(3) { animation-delay: .12s; } .js .hero-copy > :nth-child(4) { animation-delay: .18s; }
+.js .hero-vis > .p1 { animation-delay: .14s; } .js .hero-vis > .p2 { animation-delay: .22s; }
+.js .hero-vis > .note { animation: rise .8s var(--ease) backwards, bob 7s ease-in-out 1s infinite; }
+.js .hero-vis > .n1 { animation-delay: .5s, 1.3s; } .js .hero-vis > .n2 { animation-delay: .62s, 3s; } .js .hero-vis > .n3 { animation-delay: .74s, 4.2s; }
+.js .facts > :nth-child(2) { animation-delay: .3s; } .js .facts > :nth-child(3) { animation-delay: .36s; } .js .facts > :nth-child(4) { animation-delay: .42s; } .js .facts > :nth-child(1) { animation-delay: .24s; }
+/* bars and dots */
+.bar i { transition: width 1.4s var(--ease); }
+.streak span { transition: background .35s var(--ease), transform .35s var(--ease); }
+.streak span.on { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) {
+  .stag.pre > * { opacity: 1; transform: none; }
+  .js .hero-copy > *, .js .hero-vis > *, .js .facts > * { animation: none !important; }
 }
 </style>
 </head>
@@ -619,7 +687,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         </div>
         <p class="lede" data-t="a_p">Гость, официант, кухня и владелец видят одно и то же в реальном времени.</p>
       </div>
-      <div class="seg" role="tablist" aria-label="Приложения">
+      <div class="seg" role="tablist" aria-label="Приложения"><span class="thumb" aria-hidden="true"></span>
         <button role="tab" aria-selected="true" data-s="0"><img class="art" src="assets/art/menu-bare.svg" alt=""><span data-t="t1">Гость</span></button>
         <button role="tab" aria-selected="false" data-s="1"><img class="art" src="assets/art/tray-bare.svg" alt=""><span data-t="t2">Официант</span></button>
         <button role="tab" aria-selected="false" data-s="2"><img class="art" src="assets/art/kitchen-bare.svg" alt=""><span data-t="t3">Кухня и бар</span></button>
@@ -647,7 +715,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         </div>
         <p class="lede" data-t="p_p">Каждый шаг записывается, и из него сами считаются квесты, склад и отчёты.</p>
       </div>
-      <div class="steps" id="steps">
+      <div class="steps stag" id="steps">
         <div class="st"><img class="art" src="assets/art/menu-bare.svg" alt=""><div class="sx"><b data-t="p1"><em>1.</em> QR на столе</b><p data-t="p1s">Меню на языке гостя, заказ без ожидания</p></div><span class="t">19:40</span></div>
         <div class="st"><img class="art" src="assets/art/tray-bare.svg" alt=""><div class="sx"><b data-t="p2"><em>2.</em> Официант видит</b><p data-t="p2s">Подтверждает первый заказ стола и добавляет своё</p></div><span class="t">19:40</span></div>
         <div class="st"><img class="art" src="assets/art/kitchen-bare.svg" alt=""><div class="sx"><b data-t="p3"><em>3.</em> Станция готовит</b><p data-t="p3s">Горячий цех, холодный и бар — каждый видит только своё</p></div><span class="t">19:41</span></div>
@@ -670,7 +738,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <span class="eyebrow"><b>04</b><span data-t="e4">Команде</span></span>
         <h2 class="h2" data-t="gm_h">Работа, в которую <em>хочется играть</em></h2>
         <p class="lede" data-t="gm_p">Квесты, опыт и командные цели с настоящими наградами. Всё считается само.</p>
-        <div class="gcards">
+        <div class="gcards stag">
           <div class="gc"><img class="art" src="assets/art/sales-bare.svg" alt=""><span class="k" data-t="gc1">Цель команды на неделю</span><span class="v" id="goalV">0%</span><div class="bar"><i id="goalBar"></i></div><p data-t="gc1s">41,2 из 60 млн ₫ · +300 тыс. каждому</p></div>
           <div class="gc"><img class="art" src="assets/art/checklist-bare.svg" alt=""><span class="k" data-t="gc2">Смены вовремя подряд</span><span class="v" id="streakN">0</span><div class="streak" id="streak"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
           <div class="gc"><img class="art" src="assets/art/tips-bare.svg" alt=""><span class="k" data-t="gc3">Чаевые за смену</span><span class="v">210 000 ₫</span><p data-t="gc3s">Видно сразу, а не в конце месяца</p></div>
@@ -723,7 +791,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         </div>
         <div class="gcard rv">
           <h3 data-t="gl2">Надёжность, на которую можно опереться</h3>
-          <ul class="rel">
+          <ul class="rel stag">
             <li><img class="art" src="assets/art/wifi-bare.svg" alt=""><div><b data-t="rl1">Без интернета зал работает</b><span data-t="rl1s">Заказы ждут на устройстве и уходят, когда связь вернётся</span></div></li>
             <li><img class="art" src="assets/art/orders-bare.svg" alt=""><div><b data-t="rl2">Сбой снаружи не ломает смену</b><span data-t="rl2s">Внешние сервисы получают данные через очередь, без дублей</span></div></li>
             <li><img class="art" src="assets/art/stop-bare.svg" alt=""><div><b data-t="rl3">Чужие данные закрыты</b><span data-t="rl3s">Изоляция на уровне базы; данные карт мы не храним</span></div></li>
@@ -745,10 +813,10 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         </div>
         <p class="lede" data-t="l_p">Три шага и около часа работы, без интегратора.</p>
       </div>
-      <div class="launch">
-        <div class="lcard rv"><img class="art" src="assets/art/menu-bare.svg" alt=""><div class="sx"><h3 data-t="l1">1. Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></div><span class="time" data-t="l1t">~20 минут</span></div>
-        <div class="lcard rv"><img class="art" src="assets/art/tables-bare.svg" alt=""><div class="sx"><h3 data-t="l2">2. Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></div><span class="time" data-t="l2t">~30 минут</span></div>
-        <div class="lcard rv"><img class="art" src="assets/art/guests-bare.svg" alt=""><div class="sx"><h3 data-t="l3">3. Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></div><span class="time" data-t="l3t">~10 минут</span></div>
+      <div class="launch stag">
+        <div class="lcard"><img class="art" src="assets/art/menu-bare.svg" alt=""><div class="sx"><h3 data-t="l1">1. Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></div><span class="time" data-t="l1t">~20 минут</span></div>
+        <div class="lcard"><img class="art" src="assets/art/tables-bare.svg" alt=""><div class="sx"><h3 data-t="l2">2. Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></div><span class="time" data-t="l2t">~30 минут</span></div>
+        <div class="lcard"><img class="art" src="assets/art/guests-bare.svg" alt=""><div class="sx"><h3 data-t="l3">3. Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></div><span class="time" data-t="l3t">~10 минут</span></div>
       </div>
     </div></div>
   </section>
@@ -761,7 +829,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <h2 data-t="c_h">Посмотрите yanyin в деле</h2>
         <p data-t="c_p">Живой прототип на реальных меню наших пилотных заведений.</p>
       </div>
-      <div class="demos">
+      <div class="demos stag">
         <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang" target="_blank" rel="noopener"><img class="art" src="assets/art/menu.svg" alt=""><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div></a>
         <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/zabey-danang" target="_blank" rel="noopener"><img class="art" src="assets/art/drink.svg" alt=""><div><b data-t="d2">Кальянная</b><span>Zabey · 18+</span></div></a>
         <a href="https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew" target="_blank" rel="noopener"><img class="art" src="assets/art/tray.svg" alt=""><div><b data-t="d3">Официант</b><span data-t="d3s">приложение команды</span></div></a>
@@ -843,6 +911,7 @@ document.documentElement.classList.add("js");
     nodes.forEach((n) => { const v = l === "en" ? EN[n.dataset.t] : n.dataset.ru; if (v != null) n.innerHTML = v; });
     langTx.textContent = l === "ru" ? "EN" : "RU";
     renderPanel();
+    if (typeof moveThumb === "function") requestAnimationFrame(moveThumb);
     try { localStorage.setItem("yy-lang", l); } catch {}
   }
   document.getElementById("lang").addEventListener("click", () => setLang(lang === "ru" ? "en" : "ru"));
@@ -856,11 +925,24 @@ document.documentElement.classList.add("js");
     const d = PANELS[lang][cur];
     panel.innerHTML = `<span class="who">${d.who}</span><h3>${d.h}</h3><p>${d.p}</p><ul>${d.li.map(([a, t]) => `<li><img class="art" src="assets/art/${a}-bare.svg" alt="">${t}</li>`).join("")}</ul><a class="btn btn-ink open" href="${LINKS[cur]}" target="_blank" rel="noopener"><span class="ic"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span>${OPEN[lang]}</a>`;
   }
+  const seg = document.querySelector(".seg"), thumb = seg.querySelector(".thumb");
+  function moveThumb() {
+    const b = tabs[cur];
+    if (!b || !b.offsetWidth) { seg.classList.add("no-thumb"); return; }
+    seg.classList.remove("no-thumb");
+    thumb.style.width = b.offsetWidth + "px";
+    thumb.style.height = b.offsetHeight + "px";
+    thumb.style.transform = `translate3d(${b.offsetLeft}px, ${b.offsetTop}px, 0)`;
+  }
+  addEventListener("resize", moveThumb, { passive: true });
   function pick(i) {
     cur = i;
     tabs.forEach((t, k) => t.setAttribute("aria-selected", String(k === i)));
     devs.forEach((d, k) => d.classList.toggle("on", k === i));
     renderPanel();
+    panel.classList.remove("panel-in"); void panel.offsetWidth; panel.classList.add("panel-in");
+    moveThumb();
+    if (tabs[i].scrollIntoView && seg.scrollWidth > seg.clientWidth) seg.scrollTo({ left: tabs[i].offsetLeft - 16, behavior: reduce ? "auto" : "smooth" });
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => { pick(i); auto = false; });
@@ -868,6 +950,8 @@ document.documentElement.classList.add("js");
   });
   setInterval(() => { if (auto && appsVisible && document.visibilityState === "visible") pick((cur + 1) % 4); }, 5600);
   setLang(lang);
+  moveThumb();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveThumb);
 
   // scroll: nav, hero parallax, steps
   const nav = document.getElementById("nav");
@@ -888,6 +972,7 @@ document.documentElement.classList.add("js");
   onScroll();
 
   // reveal and one-time animations
+  document.querySelectorAll(".stag").forEach((g) => { [...g.children].forEach((c, i) => c.style.setProperty("--i", i)); g.classList.add("rv"); });
   const rv = [...document.querySelectorAll(".rv")];
   rv.forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) el.classList.add("pre"); });
   const io = new IntersectionObserver((es) => {
