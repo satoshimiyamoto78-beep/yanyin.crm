@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
 <link rel="preload" as="image" href="assets/screens/menu.webp">
 <style>
-/* Layout (v7, founder 5 Dec): bottom dock as in the app (Find | menu) with Yan, who answers product questions;
+/* Layout (v8, founder 5 Dec): full-height hero — devices in the middle, title and facts at the bottom, a dim turning globe behind.
+   v7: bottom dock as in the app (Find | menu) with Yan, who answers product questions;
    icons without frames; brand logos in integrations; compact hero.
    v6: dark hero stage with three phones and a bottom-left headline (Nomad-like), one icon language
    of filled two-tone glyphs, a view switch to preview the desktop layout on a phone and the phone layout on a desktop.
@@ -225,20 +226,22 @@ footer { padding-bottom: 90px !important; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 
 /* ---------- hero: dark stage, product in the middle, headline bottom-left, facts bottom-right ---------- */
-.hero { position: relative; overflow: hidden; isolation: isolate; background: #04060d; color: #fff; padding-top: calc(84px + env(safe-area-inset-top, 0px)); }
+.hero { position: relative; overflow: hidden; isolation: isolate; background: #04060d; color: #fff; padding-top: calc(76px + env(safe-area-inset-top, 0px)); min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.hero > .gut { flex: 1; display: flex; }
+.hero > .gut > .wrap { flex: 1; display: flex; flex-direction: column; width: 100%; }
+#hg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(46% 42% at 50% 34%, rgba(47,91,255,.42), transparent 72%), radial-gradient(30% 24% at 50% 30%, rgba(143,178,255,.22), transparent 70%); }
-.hero-bg::before { content: ""; position: absolute; inset: 0; background: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.3px) 0 0 / 24px 24px; -webkit-mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); }
-.hero-bg::after { content: ""; position: absolute; left: 50%; top: 66%; width: 140%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; box-shadow: 0 -1px 0 rgba(143,178,255,.35), 0 -30px 80px -20px rgba(47,91,255,.35); }
-.hero-vis { position: relative; padding: 8px 0 12px; }
-.hv-laptop { position: relative; left: 50%; width: min(72%, 760px); transform: translateX(-44%); }
+.hero-vis { flex: 1; display: flex; align-items: center; padding: 8px 0 24px; }
+.hv-stage { position: relative; width: 100%; }
+.hv-laptop { position: relative; left: 50%; width: min(70%, 760px, calc((100svh - 340px) * 1.5)); transform: translateX(-44%); }
 .hv-laptop .lid { padding: 1.2% 1.2% 1.5%; border-radius: 18px 18px 6px 6px; background: linear-gradient(160deg, #4a4e58, #1b1d22 30%, #121317); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 40px 90px -30px rgba(47,91,255,.55); }
 .hv-laptop .scr { aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #fff; }
 .hv-laptop img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .hv-laptop .base { height: 12px; margin: 0 -6%; border-radius: 0 0 18px 18px; background: linear-gradient(#d4d7de, #8f939c); }
 .hv-laptop .base::after { content: ""; display: block; width: 16%; height: 4px; margin: 0 auto; border-radius: 0 0 6px 6px; background: #7f838c; }
-.hero-vis .hv-phone { --w: clamp(150px, 14vw, 200px); position: absolute; left: calc(50% - min(36%, 380px) - 1%); top: clamp(60px, 7vw, 100px); z-index: 2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 0 0 2px rgba(0,0,0,.6), 0 30px 60px -20px rgba(0,0,0,.8); }
-.hero-low { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: end; margin-top: 8px; position: relative; padding-bottom: clamp(40px, 6vw, 72px); }
+.hero-vis .hv-phone { --w: clamp(150px, 14vw, 200px); position: absolute; left: calc(50% - min(35%, 380px) - 1%); top: 12%; z-index: 2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 0 0 2px rgba(0,0,0,.6), 0 30px 60px -20px rgba(0,0,0,.8); }
+.hero-low { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: end; position: relative; padding-bottom: 44px; }
 .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.75); padding: 6px 12px 6px 10px; border-radius: 999px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.2); animation: live 2.4s ease-in-out infinite; }
 @keyframes live { 50% { box-shadow: 0 0 0 6px rgba(74,222,128,0); } }
@@ -263,11 +266,12 @@ footer { padding-bottom: 90px !important; }
 }
 @media (max-width: 640px) {
   .hero { padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
-  .hv-laptop { width: 80%; left: auto; margin-left: auto; transform: none; }
-  .hero-vis .hv-phone { --w: 82px; left: 2%; top: 14px; }
-  .hero-vis { padding-bottom: 20px; }
+  .hv-stage { padding-bottom: min(100px, calc((100svh - 520px) * .62)); }
+  .hv-laptop { width: min(86%, calc((100svh - 520px) * 1.6)); left: auto; margin-left: auto; transform: none; }
+  .hero-vis .hv-phone { --w: min(114px, calc((100svh - 520px) * .64)); left: 0; top: 40px; }
+  .hero-vis { padding: 12px 0 20px; }
   .dock .in { max-width: 300px; }
-  .hero-low { margin-top: 0; gap: 16px; padding-bottom: 36px; }
+  .hero-low { margin-top: 0; gap: 16px; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   .h1 { font-size: 34px; }
   .hero-side { gap: 16px; }
   .hero-sub { font-size: 14.5px; }
@@ -629,12 +633,12 @@ footer .logo .mk { width: 28px; height: 28px; font-size: 16px; border-radius: 9p
 
 <main id="top">
   <section class="hero">
-    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-bg" aria-hidden="true"><canvas id="hg"></canvas></div>
     <div class="gut"><div class="wrap">
-      <div class="hero-vis" aria-hidden="true">
+      <div class="hero-vis" aria-hidden="true"><div class="hv-stage">
         <div class="hv-laptop"><div class="lid"><div class="scr"><img src="assets/screens/hq.webp" alt="" width="1600" height="1000"></div></div><div class="base"></div></div>
         <div class="phone on-blue hv-phone"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/menu.webp" alt="" width="300" height="608"></div></div>
-      </div>
+      </div></div>
       <div class="hero-low">
         <div class="hero-copy">
           <h1 class="h1" data-t="h1">Весь ресторан <em>в одной системе</em></h1>
@@ -1228,6 +1232,30 @@ document.documentElement.classList.add("js");
       const lo = (bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8) / 10 - 180, la = (bin.charCodeAt(i * 2 + 2) | bin.charCodeAt(i * 2 + 3) << 8) / 10 - 90;
       const a = la * Math.PI / 180; D.push([Math.cos(a), Math.sin(a), lo * Math.PI / 180]);
     }
+    (function heroGlobe() {
+      const c = document.getElementById("hg"); if (!c) return;
+      const x = c.getContext("2d"); let l = -100 * Math.PI / 180, W = 0, H = 0, k = 1, raf = 0, run = true;
+      const ph = .32, cp = Math.cos(ph), sp = Math.sin(ph);
+      function size() { k = Math.min(2, devicePixelRatio || 1); W = c.clientWidth; H = c.clientHeight; c.width = W * k; c.height = H * k; }
+      function draw() {
+        x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
+        const R = Math.max(W * .62, H * .46), cx = W / 2, cy = H * (W < 700 ? .66 : .78);
+        const g = x.createRadialGradient(cx, cy, R * .96, cx, cy, R * 1.12); g.addColorStop(0, "rgba(47,107,255,.26)"); g.addColorStop(1, "rgba(47,107,255,0)");
+        x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R * 1.12, 0, 7); x.fill();
+        x.fillStyle = "#05081a"; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+        x.strokeStyle = "rgba(143,178,255,.28)"; x.lineWidth = 1; x.stroke();
+        const ds = Math.max(1.4, R / 260);
+        for (let i = 0; i < D.length; i++) {
+          const d = D[i], dl = d[2] + l, cd = Math.cos(dl), z = sp * d[1] + cp * d[0] * cd; if (z <= 0) continue;
+          const px = cx + R * d[0] * Math.sin(dl), py = cy - R * (cp * d[1] - sp * d[0] * cd); if (py > H || py < 0) continue;
+          x.fillStyle = `rgba(150,180,255,${(.10 + z * .34).toFixed(3)})`; x.fillRect(px - ds / 2, py - ds / 2, ds, ds);
+        }
+      }
+      function frame() { raf = 0; if (!run) return; l -= .0006; draw(); raf = requestAnimationFrame(frame); }
+      size(); draw();
+      addEventListener("resize", () => { size(); draw(); }, { passive: true });
+      if (!reduce) { new IntersectionObserver((es) => { run = es[0].isIntersecting; if (run && !raf) raf = requestAnimationFrame(frame); }).observe(c.parentElement); }
+    })();
     PLACES.forEach((c) => { const a = c.la * Math.PI / 180; c.cl = Math.cos(a); c.sl = Math.sin(a); c.r = c.lo * Math.PI / 180; });
     let lam = -95 * Math.PI / 180, phi = 18 * Math.PI / 180, vl = 0, W = 0, H = 0, R = 0, cx = 0, cy = 0, dpr = 1, sel = -1, tgt = null, drag = null, vis = false, idle = 0, raf = 0, moved = false;
     function size() {
