@@ -15,7 +15,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
 <link rel="preload" as="image" href="assets/screens/menu.webp">
 <style>
-/* Layout (v5, founder 5 Dec): one stylesheet, one compact scale. Sky hero with two phones, a facts strip,
+/* Layout (v6, founder 5 Dec): dark hero stage with three phones and a bottom-left headline (Nomad-like), one icon language
+   of filled two-tone glyphs, a view switch to preview the desktop layout on a phone and the phone layout on a desktop.
+   Earlier: one stylesheet, one compact scale. Sky hero with two phones, a facts strip,
    guest features beside a phone, the app viewer, the order path as a scroll-lit timeline, the team board,
    Yan, launch in a day, a dark client globe with country modules, demo links.
    Icons are one-colour 2D line icons from one sprite; no illustrations, no chips. */
@@ -61,11 +63,14 @@ p { margin: 0; }
 .fill { background: var(--fill); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 
-/* one icon system: 24-unit line icons, one colour, one stroke */
+/* icons: filled two-tone glyphs (32-unit, blue gradients) for content; thin line icons only for controls */
 .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.ib { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--blue-soft); color: var(--blue); }
-.ib.sm { width: 32px; height: 32px; border-radius: 10px; }
-.ib.sm .i { width: 17px; height: 17px; }
+.g { width: 24px; height: 24px; flex: none; display: block; }
+.ib { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(180deg, #f5f7ff, #e8eeff); box-shadow: inset 0 0 0 1px rgba(47,91,255,.08), inset 0 1px 0 #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ib { background: linear-gradient(180deg, #1b2240, #131830); box-shadow: inset 0 0 0 1px rgba(143,178,255,.12), inset 0 1px 0 rgba(255,255,255,.06); } }
+:root[data-theme="dark"] .ib { background: linear-gradient(180deg, #1b2240, #131830); box-shadow: inset 0 0 0 1px rgba(143,178,255,.12), inset 0 1px 0 rgba(255,255,255,.06); }
+.dark .ib { background: linear-gradient(180deg, #1b2240, #131830); box-shadow: inset 0 0 0 1px rgba(143,178,255,.12), inset 0 1px 0 rgba(255,255,255,.06); }
 
 /* type */
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
@@ -87,24 +92,41 @@ p { margin: 0; }
 .btn:active { transform: scale(.97); transition-duration: .1s; }
 @media (hover: hover) { .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -14px rgba(20,40,140,.55); } .btn:hover .ic { transform: translateX(2px); } }
 
-/* ---------- nav ---------- */
-.nav { position: fixed; inset: 0 0 auto; z-index: 50; padding-top: env(safe-area-inset-top, 0px); transition: background .3s, box-shadow .3s; }
-.nav .row { height: 64px; display: flex; align-items: center; gap: 28px; }
-.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -0.03em; color: #fff; }
-.logo i { width: 30px; height: 30px; border-radius: 9px; background: #fff; color: #2f5bff; display: grid; place-items: center; font-style: normal; font-size: 18px; font-weight: 800; transition: background .3s, color .3s; }
-.nav .links { display: flex; gap: 24px; margin-left: auto; }
-.nav .links a { text-decoration: none; color: rgba(255,255,255,.86); font-weight: 500; font-size: 14px; transition: color .2s; }
+/* ---------- nav: transparent over the dark hero, light glass after it ---------- */
+.nav { position: fixed; inset: 0 0 auto; z-index: 50; padding-top: env(safe-area-inset-top, 0px); transition: background .35s var(--ease), box-shadow .35s; }
+.nav .row { height: 68px; display: flex; align-items: center; gap: 32px; }
+.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; }
+.logo .mk { width: 32px; height: 32px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; font: 800 18px/1 var(--font); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -6px rgba(47,91,255,.7); }
+.logo .nm { display: grid; line-height: 1; }
+.logo .nm b { font-size: 17px; font-weight: 800; letter-spacing: -0.03em; }
+.logo .nm small { font-size: 9.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; opacity: .6; margin-top: 4px; }
+.nav .links { display: flex; gap: 28px; margin-left: auto; }
+.nav .links a { text-decoration: none; color: rgba(255,255,255,.72); font-weight: 500; font-size: 14px; transition: color .2s; }
 .nav .links a:hover { color: #fff; }
-.nav .right { display: flex; gap: 8px; align-items: center; }
-.lang { height: 38px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 600 13px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.lang .i { width: 16px; height: 16px; }
-.nav .btn { height: 38px; font-size: 14px; }
-.nav.solid { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); box-shadow: 0 1px 0 var(--line); }
-.nav.solid .logo, .nav.solid .links a { color: var(--ink); }
-.nav.solid .logo i { background: var(--grad); color: #fff; }
-.nav.solid .lang { background: var(--fill); color: var(--ink); }
-.nav.solid .btn-white { background: var(--ink); color: var(--bg); }
-@media (max-width: 900px) { .nav .links { display: none; } .nav .right { margin-left: auto; } }
+.nav .right { display: flex; gap: 10px; align-items: center; }
+.nav .ncta { height: 38px; padding: 0 18px; border-radius: 999px; background: #2f5bff; color: #fff; font: 600 14px/38px var(--font); text-decoration: none; box-shadow: 0 8px 20px -8px rgba(47,91,255,.8); transition: background .2s, transform .3s var(--ease); }
+.nav .ncta:hover { background: #3d6dff; }
+.lang, .burger { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); font: 700 11.5px var(--font); letter-spacing: .04em; cursor: pointer; display: grid; place-items: center; transition: box-shadow .2s, background .2s; }
+.lang:hover, .burger:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.6); }
+.burger { display: none; box-shadow: none; }
+.burger .i { width: 22px; height: 22px; }
+.nav.solid { background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px); box-shadow: 0 1px 0 var(--line); }
+.nav.solid .logo, .nav.solid .links a:hover, .nav.solid .burger { color: var(--ink); }
+.nav.solid .links a { color: var(--muted); }
+.nav.solid .lang { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.sheet { display: none; }
+@media (max-width: 900px) {
+  .nav .links, .nav .ncta { display: none; }
+  .nav .right { margin-left: auto; }
+  .burger { display: grid; }
+  .sheet { display: grid; position: fixed; inset: calc(68px + env(safe-area-inset-top, 0px)) 0 auto; z-index: 49; padding: 8px 20px 20px; background: color-mix(in srgb, #05070f 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease), transform .4s var(--ease); }
+  .sheet a { color: #fff; text-decoration: none; font-size: 20px; font-weight: 600; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.08); letter-spacing: -0.02em; }
+  .sheet a.cta2 { margin-top: 16px; border: 0; text-align: center; background: #2f5bff; border-radius: 999px; padding: 14px; font-size: 16px; }
+  .menu-open .sheet { opacity: 1; transform: none; pointer-events: auto; }
+  .menu-open .nav { background: #05070f; box-shadow: none; }
+  .menu-open .nav .logo, .menu-open .nav .burger { color: #fff; }
+  .menu-open .nav .lang { color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+}
 
 /* ---------- devices ---------- */
 .phone { --w: 270px; position: relative; width: var(--w); padding: calc(var(--w) * .035); border-radius: calc(var(--w) * .165); flex: none;
@@ -137,65 +159,53 @@ p { margin: 0; }
 .float { animation: bob 7s ease-in-out infinite; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 
-/* ---------- hero ---------- */
-.hero { position: relative; overflow: hidden; isolation: isolate; padding-top: calc(112px + env(safe-area-inset-top, 0px)); }
-.sky { position: absolute; inset: 0 0 auto; height: 100%; max-height: 980px; background: var(--sky); z-index: -2; }
-.mist { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-.mist span { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.45), rgba(255,255,255,0)); animation: drift 28s ease-in-out infinite alternate; }
-.mist span:nth-child(1) { width: 760px; height: 260px; left: -200px; top: 380px; }
-.mist span:nth-child(2) { width: 620px; height: 220px; right: -160px; top: 160px; animation-duration: 34s; animation-delay: -9s; }
-.mist span:nth-child(3) { width: 900px; height: 300px; left: 30%; top: 600px; animation-duration: 40s; animation-delay: -4s; }
-@keyframes drift { from { transform: translate3d(-40px, 0, 0); } to { transform: translate3d(60px, -18px, 0); } }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; min-height: 560px; }
-.hero-copy { color: #fff; display: grid; justify-items: start; padding-bottom: 40px; }
-.status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,.88); }
-.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.22); animation: live 2.4s ease-in-out infinite; }
-@keyframes live { 50% { box-shadow: 0 0 0 7px rgba(74,222,128,0); } }
-.h1 { font-size: clamp(36px, 4.6vw, 60px); font-weight: 800; line-height: 1.02; margin-top: 18px; letter-spacing: -0.035em; }
-.h1 em { font-style: normal; color: #cddaff; }
-.hero-sub { margin-top: 16px; font-size: clamp(15px, 1.3vw, 17px); max-width: 40ch; color: rgba(255,255,255,.88); }
-.hero-cta { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
-.hero-vis { position: relative; height: 620px; }
-.hero-vis .phone { position: absolute; will-change: transform; }
-.hero-vis .p1 { --w: 270px; right: 210px; top: 10px; z-index: 2; }
-.hero-vis .p2 { --w: 226px; right: 0; top: 130px; z-index: 1; }
-.hero-vis .n1 { left: -30px; top: 120px; }
-.hero-vis .n2 { left: -10px; top: 430px; }
-.hero-vis .n3 { right: -20px; top: 470px; }
-@media (max-width: 980px) {
-  .hero-grid { grid-template-columns: 1fr; min-height: 0; }
-  .hero-copy { padding-bottom: 8px; }
-  .hero-vis { height: 500px; max-width: 420px; width: 100%; margin: 0 auto; }
-  .hero-vis .p1 { --w: 230px; right: auto; left: 50%; margin-left: -115px; top: 10px; }
-  .hero-vis .p2 { display: none; }
-  .hero-vis .n1 { left: 0; top: 240px; } .hero-vis .n2 { left: auto; right: 0; top: 370px; } .hero-vis .n3 { display: none; }
+/* ---------- hero: dark stage, product in the middle, headline bottom-left, facts bottom-right ---------- */
+.hero { position: relative; overflow: hidden; isolation: isolate; background: #04060d; color: #fff; padding-top: calc(84px + env(safe-area-inset-top, 0px)); }
+.hero-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(46% 42% at 50% 34%, rgba(47,91,255,.42), transparent 72%), radial-gradient(30% 24% at 50% 30%, rgba(143,178,255,.22), transparent 70%); }
+.hero-bg::before { content: ""; position: absolute; inset: 0; background: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.3px) 0 0 / 24px 24px; -webkit-mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); }
+.hero-bg::after { content: ""; position: absolute; left: 50%; top: 66%; width: 140%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; box-shadow: 0 -1px 0 rgba(143,178,255,.35), 0 -30px 80px -20px rgba(47,91,255,.35); }
+.hero-vis { position: relative; height: clamp(360px, 44vw, 560px); -webkit-mask: linear-gradient(#000 62%, transparent 98%); mask: linear-gradient(#000 62%, transparent 98%); }
+.hero-vis .phone { position: absolute; left: 50%; top: 18px; will-change: transform; }
+.hero-vis .p1 { --w: clamp(210px, 21vw, 290px); z-index: 2; transform: translateX(-50%); }
+.hero-vis .p2, .hero-vis .p3 { --w: clamp(180px, 18vw, 250px); top: clamp(50px, 6vw, 80px); opacity: .9; }
+.hero-vis .p2 { transform: translateX(-118%) rotate(-7deg); }
+.hero-vis .p3 { transform: translateX(18%) rotate(7deg); }
+.hero-low { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 24px 48px; align-items: end; margin-top: calc(clamp(360px, 44vw, 560px) * -0.14); position: relative; padding-bottom: clamp(40px, 6vw, 72px); }
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.75); padding: 6px 12px 6px 10px; border-radius: 999px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.2); animation: live 2.4s ease-in-out infinite; }
+@keyframes live { 50% { box-shadow: 0 0 0 6px rgba(74,222,128,0); } }
+.h1 { font-size: clamp(40px, 5.8vw, 84px); font-weight: 800; line-height: .96; margin-top: 18px; letter-spacing: -0.05em; }
+.h1 em { font-style: normal; display: block; background: linear-gradient(90deg, #a9c3ff, #3d6dff 70%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .06em; }
+.hero-side { display: grid; gap: 22px; justify-items: end; text-align: right; }
+.hero-sub { font-size: 16px; max-width: 34ch; color: rgba(255,255,255,.72); line-height: 1.5; }
+.hero-cta { display: flex; gap: 10px; }
+.btn-line { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); padding: 0 20px; }
+.btn-line .i { width: 16px; height: 16px; stroke-width: 2; }
+@media (hover: hover) { .btn-line:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.6); } }
+.hero-stats { display: flex; gap: 28px; margin: 0; }
+.hero-stats div { text-align: left; }
+.hero-stats b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.hero-stats span { display: block; font-size: 12px; color: rgba(255,255,255,.55); margin-top: 2px; }
+@media (max-width: 900px) {
+  .hero-low { grid-template-columns: 1fr; margin-top: -60px; }
+  .hero-side { justify-items: start; text-align: left; }
+  .hero-vis .p2 { transform: translateX(-112%) rotate(-7deg); } .hero-vis .p3 { transform: translateX(12%) rotate(7deg); }
 }
 @media (max-width: 640px) {
-  .hero { padding-top: calc(92px + env(safe-area-inset-top, 0px)); }
-  .h1 { font-size: 34px; margin-top: 14px; }
+  .hero { padding-top: calc(76px + env(safe-area-inset-top, 0px)); }
+  .hero-vis { height: 380px; }
+  .hero-vis .p1 { --w: 196px; } .hero-vis .p2, .hero-vis .p3 { --w: 160px; top: 46px; }
+  .hero-vis .p2 { transform: translateX(-104%) rotate(-8deg); } .hero-vis .p3 { transform: translateX(4%) rotate(8deg); }
+  .h1 { font-size: 42px; margin-top: 14px; }
+  .hero-side { gap: 18px; }
   .hero-sub { font-size: 15px; }
-  .btn { height: 44px; font-size: 14px; padding: 0 16px 0 5px; }
-  .btn .ic { width: 32px; height: 32px; }
-  .hero-cta { gap: 8px; }
-}
-
-/* facts: one card, four cells divided by hairlines */
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--card); border-radius: 24px; box-shadow: var(--soft), 0 0 0 1px var(--line); position: relative; z-index: 2; }
-.fact { display: flex; gap: 12px; align-items: center; padding: 18px 20px; }
-.fact + .fact { border-left: 1px solid var(--line); }
-.fact b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
-.fact span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
-@media (max-width: 980px) {
-  .facts { grid-template-columns: 1fr 1fr; }
-  .fact:nth-child(3) { border-left: 0; }
-  .fact:nth-child(n+3) { border-top: 1px solid var(--line); }
-}
-@media (max-width: 640px) {
-  .fact { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
-  .fact .ib { width: 34px; height: 34px; border-radius: 10px; }
-  .fact .ib .i { width: 18px; height: 18px; }
-  .fact b { font-size: 14px; }
-  .fact span { font-size: 12px; }
+  .hero-cta { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; }
+  .hero-cta .btn { justify-content: center; padding: 0 14px 0 5px; }
+  .hero-cta .btn-line { padding: 0 14px; }
+  .hero-stats { width: 100%; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); }
+  .btn { height: 46px; font-size: 14px; }
+  .btn .ic { width: 34px; height: 34px; }
 }
 
 /* ---------- 01 guests: phone + feature list ---------- */
@@ -222,7 +232,8 @@ p { margin: 0; }
 .seg .thumb { position: absolute; z-index: -1; top: 0; left: 0; border-radius: 999px; background: var(--card); box-shadow: var(--soft); transition: transform .5s var(--ease), width .5s var(--ease), height .5s var(--ease); }
 .seg button { height: 42px; padding: 0 16px 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: color .25s; }
 .seg button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
-.seg button[aria-selected="true"] .i { color: var(--blue); }
+.seg button .g { width: 20px; height: 20px; opacity: .5; filter: grayscale(1); transition: opacity .3s, filter .3s; }
+.seg button[aria-selected="true"] .g { opacity: 1; filter: none; }
 .seg.no-thumb button[aria-selected="true"] { background: var(--card); box-shadow: var(--soft); }
 @media (hover: hover) { .seg button:not([aria-selected="true"]):hover { color: var(--ink); } }
 @media (max-width: 640px) {
@@ -238,7 +249,7 @@ p { margin: 0; }
 .viewer ul { list-style: none; padding: 0; margin: 20px 0 0; display: grid; }
 .viewer li { display: flex; gap: 12px; align-items: center; font-size: 14.5px; color: var(--ink-2); padding: 10px 0; border-top: 1px solid var(--line); }
 .viewer li:last-child { border-bottom: 1px solid var(--line); }
-.viewer li .i { color: var(--blue); }
+.viewer li .g { width: 22px; height: 22px; }
 .viewer .open { margin-top: 22px; justify-self: start; }
 .stage { position: relative; display: grid; place-items: center; padding: 28px 20px; background: radial-gradient(90% 70% at 50% 30%, var(--blue-soft), transparent 75%); }
 .dev { grid-area: 1 / 1; opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .45s var(--ease), transform .7s var(--ease); pointer-events: none; display: grid; place-items: center; width: 100%; }
@@ -265,15 +276,18 @@ p { margin: 0; }
 .path .head { position: sticky; top: 110px; }
 @media (max-width: 900px) { .path { grid-template-columns: 1fr; } .path .head { position: static; } }
 .tl { position: relative; list-style: none; padding: 0; margin: 0; }
-.tl::before, .tl .prog { content: ""; position: absolute; left: 19px; top: 20px; bottom: 20px; width: 2px; border-radius: 2px; background: var(--fill-2); }
-.tl .prog { background: var(--blue); transform-origin: top; transform: scaleY(var(--p, 0)); bottom: 20px; }
-.tl li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 10px 0 18px; }
-.tl .ib { position: relative; z-index: 1; background: var(--card); color: var(--muted); box-shadow: 0 0 0 1px var(--line); transition: background .5s var(--ease), color .5s var(--ease), box-shadow .5s var(--ease); }
-.tl li.lit .ib { background: var(--blue); color: #fff; box-shadow: 0 0 0 4px var(--blue-soft); }
-.tl b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; padding-top: 8px; }
-.tl p { font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
-.tl .t { font: 600 12px var(--mono); color: var(--muted); padding-top: 10px; transition: color .5s; }
+.tl::before, .tl .prog { content: ""; position: absolute; left: 23px; top: 24px; bottom: 40px; width: 2px; border-radius: 2px; background: var(--fill-2); }
+.tl .prog { background: linear-gradient(180deg, #9dbbff, #2f5bff); transform-origin: top; transform: scaleY(var(--p, 0)); }
+.tl li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 18px; align-items: start; padding-bottom: 26px; }
+.tl li:last-child { padding-bottom: 0; }
+.tl .node { position: relative; z-index: 1; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 0 0 6px var(--fill); transition: box-shadow .6s var(--ease); }
+.tl .node .g { opacity: .35; filter: grayscale(1); transition: opacity .6s var(--ease), filter .6s var(--ease), transform .6s var(--ease); }
+.tl li.lit .node { box-shadow: 0 0 0 2px #2f5bff, 0 0 0 7px var(--blue-soft), 0 10px 24px -10px rgba(47,91,255,.6); }
+.tl li.lit .node .g { opacity: 1; filter: none; transform: scale(1.04); }
+.tl .t { display: block; font: 600 12px var(--mono); color: var(--muted); padding-top: 3px; transition: color .5s; }
 .tl li.lit .t { color: var(--blue); }
+.tl b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; margin-top: 2px; }
+.tl p { font-size: 14px; color: var(--muted); margin-top: 3px; line-height: 1.45; max-width: 46ch; }
 
 /* ---------- 04 team: phone + one board ---------- */
 .stagebox .xp { position: absolute; right: 6%; top: 12%; background: var(--grad); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; box-shadow: 0 10px 24px -10px rgba(47,91,255,.6); animation-delay: -2s; }
@@ -285,7 +299,7 @@ p { margin: 0; }
 .board .goal { padding: 20px 22px; }
 .board .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .board .k { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.board .k .i { width: 16px; height: 16px; color: var(--blue); }
+.board .k .g { width: 18px; height: 18px; }
 .board .v { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .board .goal .bar { height: 8px; margin-top: 12px; }
 .board .goal p { font-size: 13px; color: var(--muted); margin-top: 8px; }
@@ -317,7 +331,7 @@ p { margin: 0; }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 .roles { list-style: none; padding: 0; margin: 22px 0 0; display: grid; }
 .roles li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; color: rgba(242,243,246,.86); }
-.roles li .i { color: #8fb2ff; }
+.roles li .g { width: 22px; height: 22px; }
 .chat { background: #121626; border-radius: 26px; padding: 18px; display: grid; gap: 10px; min-height: 380px; align-content: start; box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.06); }
 .chat .bar-top { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.06); margin-bottom: 4px; }
 .chat .bar-top i { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b9ccff, #2f6bff 45%, #1a2a9e 80%); }
@@ -366,7 +380,7 @@ p { margin: 0; }
 .gl-x { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .gl-x .i { width: 14px; height: 14px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
-.dot.live { background: #fff; box-shadow: 0 0 0 3px rgba(143,178,255,.35), 0 0 12px rgba(143,178,255,.9); }
+.dot.live { background: #fff; box-shadow: 0 0 0 3px rgba(143,178,255,.3), 0 0 10px 2px rgba(143,178,255,.7); }
 .dot.cell { background: transparent; box-shadow: inset 0 0 0 2px #8fb2ff; }
 .dot.soon { width: 8px; height: 8px; margin: 1px; background: rgba(143,178,255,.55); }
 .gl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 6px auto 0; max-width: 760px; border-radius: 22px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
@@ -380,19 +394,23 @@ p { margin: 0; }
   .gl-stats div:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.08); }
   .gl-stats b { font-size: 20px; }
 }
-.places { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 28px; }
-.places li { border-top: 1px solid var(--line); }
-.places button { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 4px 12px; align-items: center; text-align: left; padding: 12px 0; border: 0; background: none; cursor: pointer; }
-.places button b { font-size: 15px; font-weight: 600; }
-.places button span:not(.dot) { grid-column: 2; font-size: 13px; color: var(--muted); }
-.places button:hover b { color: #9fbcff; }
-.places button[aria-pressed="true"] b { color: #9fbcff; }
+.places { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.places button { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left; padding: 10px 14px 10px 10px; border: 0; border-radius: 18px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); cursor: pointer; transition: background .25s, box-shadow .25s, transform .35s var(--ease); }
+.places button:hover { background: rgba(255,255,255,.06); }
+.places button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(143,178,255,.55); background: rgba(47,91,255,.12); }
+.places .tx { min-width: 0; }
+.places b { display: block; font-size: 15px; font-weight: 600; }
+.places .tx span { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.places .tag { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.places .tag.live { color: #4ade80; }
+.places .tag.cell { color: #9fbcff; }
+@media (max-width: 640px) { .places { grid-template-columns: 1fr; } .places .tag { display: none; } }
 .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; margin-top: 18px; font-size: 13px; color: var(--muted); }
 .legend span { display: inline-flex; gap: 8px; align-items: center; }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
 @media (max-width: 900px) { .cols { grid-template-columns: 1fr; gap: 32px; } }
 .cols h3 { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
-.cols h3 .i { color: #8fb2ff; }
+.cols h3 .g { width: 22px; height: 22px; }
 .cols ul { list-style: none; padding: 0; margin: 14px 0 0; display: grid; }
 .cols li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
 .cols li .st { color: var(--muted); font-size: 13px; text-align: right; }
@@ -400,6 +418,22 @@ p { margin: 0; }
 .cols .rel li { display: grid; gap: 2px; }
 .cols .rel b { font-weight: 600; font-size: 14.5px; }
 .cols .rel span { color: var(--muted); font-size: 13px; }
+
+/* ---------- view switch: see the desktop layout on a phone, the phone layout on a desktop ---------- */
+.vsw { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 8px; border: 0; border-radius: 999px; background: rgba(12,14,22,.86); color: #fff; font: 600 13px var(--font); cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 12px 30px -12px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12); transition: transform .35s var(--ease); }
+.vsw:active { transform: scale(.96); }
+.vsw .g { width: 26px; height: 26px; }
+[data-frame] .vsw { display: none; }
+[data-frame] { scrollbar-width: none; } [data-frame]::-webkit-scrollbar { display: none; }
+.vbox { position: fixed; inset: 0; z-index: 100; background: rgba(4,6,13,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: grid; grid-template-rows: auto 1fr; opacity: 0; transition: opacity .35s var(--ease); }
+.vbox.on { opacity: 1; }
+.vbox .vbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 16px; color: #fff; font-size: 13px; }
+.vbox .vbar b { font-weight: 600; } .vbox .vbar span { color: rgba(255,255,255,.55); }
+.vbox .vbar button { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.vbox .vbar .i { width: 16px; height: 16px; }
+.vbox .stagev { position: relative; overflow: hidden; }
+.vbox iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; transform-origin: 0 0; }
+.vbox.ph iframe { border-radius: 40px; box-shadow: 0 0 0 10px #15171d, 0 0 0 11px rgba(255,255,255,.14), 0 40px 80px -30px rgba(0,0,0,.8); }
 
 /* ---------- CTA ---------- */
 .cta { position: relative; overflow: hidden; isolation: isolate; border-radius: 30px; padding: clamp(24px, 5vw, 56px); color: #fff; background: linear-gradient(180deg, #1b35d2, #2f5bff 45%, #6f93ff); display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px 50px; align-items: center; }
@@ -410,7 +444,7 @@ p { margin: 0; }
 @media (max-width: 480px) { .demos { grid-template-columns: 1fr; } }
 .demos a { text-decoration: none; background: rgba(255,255,255,.14); border-radius: 20px; padding: 12px 14px 12px 12px; display: flex; align-items: center; gap: 12px; transition: background .25s, transform .35s var(--ease); }
 .demos a:hover { background: rgba(255,255,255,.22); transform: translateY(-2px); }
-.demos .ib { background: rgba(255,255,255,.18); color: #fff; }
+.demos .ib { background: rgba(255,255,255,.95); box-shadow: none; }
 .demos b { display: block; font-size: 15px; font-weight: 600; }
 .demos span { display: block; font-size: 13px; color: rgba(255,255,255,.78); }
 .demos .go { margin-left: auto; opacity: .7; width: 18px; height: 18px; transition: transform .35s var(--ease); }
@@ -418,7 +452,7 @@ p { margin: 0; }
 footer { padding-block: 32px 48px; color: var(--muted); font-size: 14px; }
 footer .row { display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 24px; }
 footer .logo { color: var(--ink); font-size: 17px; }
-footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px; font-size: 16px; border-radius: 9px; }
+footer .logo .mk { width: 28px; height: 28px; font-size: 16px; border-radius: 9px; }
 
 /* ---------- motion: one curve; groups arrive one after another ---------- */
 .rv { transition: opacity .7s var(--ease), transform .8s var(--ease); }
@@ -426,12 +460,12 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
 .stag > * { transition: opacity .6s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--i, 0) * 60ms); }
 .stag.pre > * { opacity: 0; transform: translateY(16px); }
 .stag.rv.pre { opacity: 1; transform: none; }
-.js .hero-copy > *, .js .hero-vis > *, .js .facts { animation: rise .8s var(--ease) backwards; }
-.js .hero-copy > :nth-child(2) { animation-delay: .06s; } .js .hero-copy > :nth-child(3) { animation-delay: .12s; } .js .hero-copy > :nth-child(4) { animation-delay: .18s; }
-.js .hero-vis > .p1 { animation-delay: .14s; } .js .hero-vis > .p2 { animation-delay: .22s; }
-.js .hero-vis > .note { animation: rise .8s var(--ease) backwards, bob 7s ease-in-out 1s infinite; }
-.js .hero-vis > .n1 { animation-delay: .5s, 1.3s; } .js .hero-vis > .n2 { animation-delay: .62s, 3s; } .js .hero-vis > .n3 { animation-delay: .74s, 4.2s; }
-.js .facts { animation-delay: .3s; }
+.js .hero-copy > *, .js .hero-side > * { animation: rise .9s var(--ease) backwards; }
+.js .hero-copy > :nth-child(2) { animation-delay: .08s; }
+.js .hero-side > :nth-child(1) { animation-delay: .2s; } .js .hero-side > :nth-child(2) { animation-delay: .28s; } .js .hero-side > :nth-child(3) { animation-delay: .36s; }
+.js .hero-vis .phone { animation: lift 1.2s var(--ease) backwards; }
+.js .hero-vis .p2, .js .hero-vis .p3 { animation-delay: .15s; }
+@keyframes lift { from { opacity: 0; margin-top: 60px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .rv.pre, .stag.pre > *, .js .msg:not(.in) { opacity: 1; transform: none; }
@@ -442,53 +476,60 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h3M21 18v3"/></symbol>
-  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h8l-1 8 9-12h-8z"/></symbol>
-  <symbol id="i-lang" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M11 5c-1 4.5-3.5 7.5-7 9.5M6.5 9c1 2 2.8 3.8 5 5"/><path d="M13 21l4-10 4 10M14.4 18h5.2"/></symbol>
-  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/></symbol>
-  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8M16.9 11.3a10 10 0 0 1 2.1 1.7M3 3l18 18"/></symbol>
-  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7M5.6 5.6l5 5M13.4 13.4l5 5"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1.5 14h5M9.5 8h5M17.5 16h5"/></symbol>
-  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2.5 4.5h6a3.5 3.5 0 0 1 3.5 3.5v12.5a2.5 2.5 0 0 0-2.5-2.5h-7zM21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12.5a2.5 2.5 0 0 1 2.5-2.5h7z"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
-  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 2.5v19l2-1.2 2 1.2 2-1.2 2 1.2 2-1.2 2 1.2 2-1.2v-19l-2 1.2-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2-2 1.2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
-  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol>
-  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/></symbol>
-  <symbol id="i-chef" viewBox="0 0 24 24"><path d="M17 21a1 1 0 0 0 1-1v-5.4c0-.5.3-.8.7-1a4 4 0 0 0-2.1-7.6 5 5 0 0 0-9.2 0 4 4 0 0 0-2.1 7.6c.4.2.7.5.7 1V20a1 1 0 0 0 1 1zM6 17h12"/></symbol>
-  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></symbol>
-  <symbol id="i-cloche" viewBox="0 0 24 24"><path d="M3 19h18M5 16a7 7 0 0 1 14 0zM12 9V6.5M10 6h4"/></symbol>
-  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M18.1 10.4a5.5 5.5 0 1 1-7.7 7.7M7.5 6.5h1.2v4"/></symbol>
-  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4.5a2.5 2.5 0 0 0 2.6 3M17 6h2.5a2.5 2.5 0 0 1-2.6 3M12 14v4M8 21h8M9.5 18h5"/></symbol>
-  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
-  <symbol id="i-calcheck" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M9 15.5l2 2 4-4"/></symbol>
-  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
-  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
-  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 9.5v4l2.5 2M10 2.5h4"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
-  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14.5 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5v5.5h5.5M8.5 13h7M8.5 17h4"/></symbol>
-  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
-  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2.5h12V9M6 18H4.5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H18"/><rect x="6" y="14" width="12" height="7.5" rx="1"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12l2 2 4-4"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2.5 2.5 7.5l9.5 5 9.5-5z"/><path d="M2.5 16.5l9.5 5 9.5-5M2.5 12l9.5 5 9.5-5"/></symbol>
-  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3.5V8h4.5M12 7.5V12l3.5 2"/></symbol>
-  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="7.5" rx="2"/><rect x="2.5" y="13.5" width="19" height="7.5" rx="2"/><path d="M6.5 6.8h.01M6.5 17.3h.01"/></symbol>
-  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2.5M15 8V2.5M18 8v4.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V8z"/></symbol>
-  <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10.5h16V10M2.5 6.5 4.5 3h15l2 3.5v1a3 3 0 0 1-6.5.5 3 3 0 0 1-6 0 3 3 0 0 1-6.5-.5zM9.5 20.5v-5h5v5"/></symbol>
-  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
   <symbol id="i-drag" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M19 9l3 3-3 3M2 12h20"/></symbol>
+</svg>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9dbbff"/><stop offset=".5" stop-color="#3d6dff"/><stop offset="1" stop-color="#2530b0"/></linearGradient>
+    <linearGradient id="gB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9cdff"/><stop offset=".55" stop-color="#5f86ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient>
+    <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d8ff"/></linearGradient>
+  </defs>
+  <symbol id="g-qr" viewBox="0 0 32 32"><rect x="3.5" y="3.5" width="25" height="25" rx="7" fill="url(#gA)"/><rect x="8" y="8" width="6.5" height="6.5" rx="1.8" fill="url(#gC)"/><rect x="17.5" y="8" width="6.5" height="6.5" rx="1.8" fill="url(#gC)"/><rect x="8" y="17.5" width="6.5" height="6.5" rx="1.8" fill="url(#gC)"/><rect x="17.5" y="17.5" width="2.8" height="2.8" rx=".8" fill="url(#gC)"/><rect x="21.2" y="21.2" width="2.8" height="2.8" rx=".8" fill="url(#gC)"/></symbol>
+  <symbol id="g-zap" viewBox="0 0 32 32"><path d="M19 2.5 6.5 18.2h8.2L12.5 29.5 26 13.3h-8.4Z" fill="url(#gB)"/></symbol>
+  <symbol id="g-lang" viewBox="0 0 32 32"><path d="M8 4h11a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-5l-5 4v-4H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5Z" fill="url(#gA)"/><path d="M17 13h7a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5h-.5v3.2L19.6 28H17a5 5 0 0 1-5-5v-5a5 5 0 0 1 5-5Z" fill="url(#gC)"/><path d="M9 15.5l3-8 3 8M10 13h4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 19h7M20.5 17v2c0 3-1.5 5-3.5 6M19.5 21.5c1 1.6 2.4 2.8 4.5 3.5" fill="none" stroke="#3d6dff" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="g-phone" viewBox="0 0 32 32"><rect x="8" y="2.5" width="16" height="27" rx="4.5" fill="url(#gA)"/><rect x="10.5" y="6.5" width="11" height="17.5" rx="2" fill="url(#gC)" opacity=".9"/><rect x="13.5" y="26" width="5" height="1.6" rx=".8" fill="#fff" opacity=".8"/></symbol>
+  <symbol id="g-monitor" viewBox="0 0 32 32"><rect x="2.5" y="5" width="27" height="18" rx="4" fill="url(#gA)"/><rect x="5.5" y="8" width="21" height="12" rx="1.8" fill="url(#gC)" opacity=".9"/><path d="M12 23h8l1.5 4.5h-11Z" fill="url(#gB)"/></symbol>
+  <symbol id="g-wifioff" viewBox="0 0 32 32"><path d="M9.5 26a6.5 6.5 0 0 1-.8-13A8.5 8.5 0 0 1 25 12.2 7 7 0 0 1 24 26Z" fill="url(#gA)"/><path d="M6 5l20 23" stroke="url(#gC)" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="g-wheel" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="url(#gA)"/><path d="M16 16V3a13 13 0 0 1 13 13ZM16 16v13A13 13 0 0 1 3 16Z" fill="url(#gC)" opacity=".85"/><circle cx="16" cy="16" r="3.4" fill="#fff"/><circle cx="16" cy="16" r="1.5" fill="#3d6dff"/></symbol>
+  <symbol id="g-sliders" viewBox="0 0 32 32"><rect x="5" y="4" width="4" height="24" rx="2" fill="url(#gA)"/><rect x="14" y="4" width="4" height="24" rx="2" fill="url(#gA)"/><rect x="23" y="4" width="4" height="24" rx="2" fill="url(#gA)"/><circle cx="7" cy="19" r="4" fill="url(#gC)"/><circle cx="16" cy="10" r="4" fill="url(#gC)"/><circle cx="25" cy="22" r="4" fill="url(#gC)"/></symbol>
+  <symbol id="g-book" viewBox="0 0 32 32"><path d="M2.5 7c4.5-2 9-1.5 13 1.4V28c-4-2.6-8.5-3-13-1.4Z" fill="url(#gA)"/><path d="M29.5 7c-4.5-2-9-1.5-13 1.4V28c4-2.6 8.5-3 13-1.4Z" fill="url(#gB)"/><path d="M6 12c2.4-.6 4.8-.4 7 .6M6 16.5c2.4-.6 4.8-.4 7 .6M19 12.6c2.2-1 4.6-1.2 7-.6" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></symbol>
+  <symbol id="g-bell" viewBox="0 0 32 32"><path d="M16 3.5a8.5 8.5 0 0 0-8.5 8.5v6.2L4.5 23h23l-3-4.8V12A8.5 8.5 0 0 0 16 3.5Z" fill="url(#gA)"/><circle cx="16" cy="26" r="3.2" fill="url(#gC)"/></symbol>
+  <symbol id="g-receipt" viewBox="0 0 32 32"><path d="M6 3h20v26l-3.3-2-3.4 2-3.3-2-3.3 2-3.4-2L6 29Z" fill="url(#gA)"/><rect x="10" y="9" width="12" height="2.6" rx="1.3" fill="url(#gC)"/><rect x="10" y="14.5" width="12" height="2.6" rx="1.3" fill="url(#gC)"/><rect x="10" y="20" width="7" height="2.6" rx="1.3" fill="url(#gC)"/></symbol>
+  <symbol id="g-chat" viewBox="0 0 32 32"><path d="M7 5h18a4.5 4.5 0 0 1 4.5 4.5v10A4.5 4.5 0 0 1 25 24H14l-6.5 5v-5H7a4.5 4.5 0 0 1-4.5-4.5v-10A4.5 4.5 0 0 1 7 5Z" fill="url(#gA)"/><circle cx="10.5" cy="14.5" r="2" fill="url(#gC)"/><circle cx="16" cy="14.5" r="2" fill="url(#gC)"/><circle cx="21.5" cy="14.5" r="2" fill="url(#gC)"/></symbol>
+  <symbol id="g-clip" viewBox="0 0 32 32"><rect x="5.5" y="5" width="21" height="24.5" rx="5" fill="url(#gA)"/><rect x="11" y="2.5" width="10" height="6" rx="2.4" fill="url(#gC)"/><rect x="10" y="14" width="12" height="2.6" rx="1.3" fill="url(#gC)" opacity=".9"/><rect x="10" y="19.5" width="8" height="2.6" rx="1.3" fill="url(#gC)" opacity=".9"/></symbol>
+  <symbol id="g-chef" viewBox="0 0 32 32"><path d="M9.5 19.5a5.5 5.5 0 1 1 2.2-10.6 6.5 6.5 0 0 1 8.6 0 5.5 5.5 0 1 1 2.2 10.6Z" fill="url(#gC)"/><rect x="9" y="19" width="14" height="9.5" rx="2.6" fill="url(#gA)"/><rect x="11.5" y="22.5" width="9" height="2" rx="1" fill="#fff" opacity=".6"/></symbol>
+  <symbol id="g-chart" viewBox="0 0 32 32"><rect x="4" y="17" width="6" height="11" rx="2.4" fill="url(#gC)"/><rect x="13" y="11" width="6" height="17" rx="2.4" fill="url(#gB)"/><rect x="22" y="4" width="6" height="24" rx="2.4" fill="url(#gA)"/></symbol>
+  <symbol id="g-cloche" viewBox="0 0 32 32"><path d="M3.5 23a12.5 12.5 0 0 1 25 0Z" fill="url(#gA)"/><rect x="2" y="24" width="28" height="3.6" rx="1.8" fill="url(#gC)"/><circle cx="16" cy="8.4" r="2.4" fill="url(#gC)"/><path d="M9 18a7.5 7.5 0 0 1 5-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55"/></symbol>
+  <symbol id="g-coins" viewBox="0 0 32 32"><circle cx="20.5" cy="12" r="8.5" fill="url(#gB)"/><circle cx="12.5" cy="19.5" r="9" fill="url(#gA)"/><circle cx="12.5" cy="19.5" r="5.6" fill="none" stroke="url(#gC)" stroke-width="1.6"/><path d="M12.5 16.5v6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="g-trophy" viewBox="0 0 32 32"><path d="M8 7H5a4 4 0 0 0 4.2 5M24 7h3a4 4 0 0 1-4.2 5" fill="none" stroke="url(#gC)" stroke-width="2.4" stroke-linecap="round"/><path d="M8.5 3.5h15V12a7.5 7.5 0 0 1-15 0Z" fill="url(#gA)"/><rect x="14" y="19" width="4" height="5" fill="url(#gB)"/><rect x="9.5" y="23.5" width="13" height="5" rx="2" fill="url(#gB)"/><path d="M12.5 7.5v4a3.5 3.5 0 0 0 2 3.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55"/></symbol>
+  <symbol id="g-target" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="url(#gA)"/><circle cx="16" cy="16" r="8.6" fill="url(#gC)"/><circle cx="16" cy="16" r="4.4" fill="url(#gB)"/></symbol>
+  <symbol id="g-calcheck" viewBox="0 0 32 32"><rect x="3.5" y="6" width="25" height="23" rx="6" fill="url(#gA)"/><rect x="9" y="3" width="3.2" height="6.5" rx="1.6" fill="url(#gC)"/><rect x="19.8" y="3" width="3.2" height="6.5" rx="1.6" fill="url(#gC)"/><path d="M10.5 18.5l3.8 3.8 7.4-7.6" fill="none" stroke="url(#gC)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-at" viewBox="0 0 32 32"><rect x="2.5" y="6.5" width="27" height="19" rx="5" fill="url(#gA)"/><circle cx="11" cy="14" r="3.4" fill="url(#gC)"/><path d="M5.8 22.3c.9-2.6 2.8-3.8 5.2-3.8s4.3 1.2 5.2 3.8Z" fill="url(#gC)"/><rect x="19" y="12" width="7" height="2.4" rx="1.2" fill="#fff" opacity=".85"/><rect x="19" y="17" width="5" height="2.4" rx="1.2" fill="#fff" opacity=".6"/></symbol>
+  <symbol id="g-list" viewBox="0 0 32 32"><rect x="3" y="4.5" width="26" height="6.5" rx="3.2" fill="url(#gA)"/><rect x="3" y="12.8" width="26" height="6.5" rx="3.2" fill="url(#gB)"/><rect x="3" y="21" width="26" height="6.5" rx="3.2" fill="url(#gC)"/><circle cx="7.4" cy="7.75" r="1.6" fill="#fff"/><circle cx="7.4" cy="16" r="1.6" fill="#fff"/><circle cx="7.4" cy="24.25" r="1.6" fill="#3d6dff"/></symbol>
+  <symbol id="g-ban" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="url(#gA)"/><rect x="6.5" y="13.8" width="19" height="4.4" rx="2.2" fill="url(#gC)" transform="rotate(-45 16 16)"/></symbol>
+  <symbol id="g-timer" viewBox="0 0 32 32"><rect x="12.5" y="2" width="7" height="3.6" rx="1.8" fill="url(#gC)"/><circle cx="16" cy="18" r="12" fill="url(#gA)"/><path d="M16 11.5V18l4 2.8" fill="none" stroke="url(#gC)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-grid" viewBox="0 0 32 32"><rect x="3.5" y="3.5" width="11" height="11" rx="3.4" fill="url(#gA)"/><rect x="17.5" y="3.5" width="11" height="11" rx="3.4" fill="url(#gC)"/><rect x="3.5" y="17.5" width="11" height="11" rx="3.4" fill="url(#gB)"/><rect x="17.5" y="17.5" width="11" height="11" rx="3.4" fill="url(#gA)"/></symbol>
+  <symbol id="g-users" viewBox="0 0 32 32"><circle cx="21.5" cy="10" r="5" fill="url(#gC)"/><path d="M14.5 26c.5-5 3.5-8 7-8s6.5 3 7 8Z" fill="url(#gC)"/><circle cx="12" cy="11" r="5.8" fill="url(#gB)"/><path d="M2.5 28.5C3 22.7 7 19.3 12 19.3s9 3.4 9.5 9.2Z" fill="url(#gA)"/></symbol>
+  <symbol id="g-camera" viewBox="0 0 32 32"><rect x="10" y="5" width="12" height="6" rx="2.4" fill="url(#gA)"/><rect x="2.5" y="9" width="27" height="19" rx="5.5" fill="url(#gA)"/><circle cx="16" cy="18.5" r="6.2" fill="url(#gC)"/><circle cx="16" cy="18.5" r="3.2" fill="url(#gB)"/><circle cx="24.5" cy="13.5" r="1.4" fill="#fff" opacity=".8"/></symbol>
+  <symbol id="g-card" viewBox="0 0 32 32"><rect x="2.5" y="6.5" width="27" height="19" rx="5" fill="url(#gA)"/><rect x="2.5" y="11" width="27" height="3.6" fill="url(#gC)" opacity=".85"/><rect x="6.5" y="19" width="7" height="2.6" rx="1.3" fill="#fff" opacity=".8"/></symbol>
+  <symbol id="g-sheet" viewBox="0 0 32 32"><rect x="3.5" y="3.5" width="25" height="25" rx="6" fill="url(#gA)"/><path d="M3.5 11.5h25M3.5 20h25M12 11.5v17" stroke="url(#gC)" stroke-width="2" opacity=".85"/></symbol>
+  <symbol id="g-printer" viewBox="0 0 32 32"><rect x="9" y="3" width="14" height="9" rx="2" fill="url(#gC)"/><rect x="2.5" y="10" width="27" height="13" rx="4.5" fill="url(#gA)"/><rect x="9" y="18.5" width="14" height="10.5" rx="2" fill="url(#gC)"/><rect x="12" y="22" width="8" height="2" rx="1" fill="#3d6dff" opacity=".6"/><circle cx="24.5" cy="14.5" r="1.4" fill="#fff"/></symbol>
+  <symbol id="g-shield" viewBox="0 0 32 32"><path d="M16 2.8c2.6 2 6.2 3.4 10.5 3.6V15c0 6.6-4.4 11.3-10.5 14-6.1-2.7-10.5-7.4-10.5-14V6.4C9.8 6.2 13.4 4.8 16 2.8Z" fill="url(#gA)"/><path d="M11 16l3.6 3.6 6.6-7" fill="none" stroke="url(#gC)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="g-flame" viewBox="0 0 32 32"><path d="M16 2.5c1 5 6 7.5 8.5 12.5A9.5 9.5 0 1 1 7 16.5c.6-3 2.5-4.6 3.8-5.6.2 2.4 1.3 3.8 2.6 4.4C13 11 13.6 6.6 16 2.5Z" fill="url(#gA)"/><path d="M16 15.5c1.8 2 4 3.6 4 7a4 4 0 0 1-8 0c0-2.6 1.6-4.4 4-7Z" fill="url(#gC)"/></symbol>
+  <symbol id="g-store" viewBox="0 0 32 32"><path d="M5 13v14.5h22V13" fill="url(#gA)"/><path d="M4.5 4h23L30 11a4 4 0 0 1-7 2.5 4.5 4.5 0 0 1-7 .2 4.5 4.5 0 0 1-7-.2A4 4 0 0 1 2 11Z" fill="url(#gC)"/><rect x="12.5" y="19" width="7" height="8.5" rx="1.6" fill="url(#gC)"/></symbol>
+  <symbol id="g-server" viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="10.5" rx="4" fill="url(#gA)"/><rect x="3" y="17.5" width="26" height="10.5" rx="4" fill="url(#gB)"/><circle cx="8.5" cy="9.25" r="1.8" fill="url(#gC)"/><circle cx="8.5" cy="22.75" r="1.8" fill="url(#gC)"/><rect x="14" y="8" width="11" height="2.4" rx="1.2" fill="#fff" opacity=".6"/><rect x="14" y="21.5" width="11" height="2.4" rx="1.2" fill="#fff" opacity=".6"/></symbol>
+  <symbol id="g-pin" viewBox="0 0 32 32"><path d="M16 2.5a10.5 10.5 0 0 1 10.5 10.5c0 7.2-10.5 16.5-10.5 16.5S5.5 20.2 5.5 13A10.5 10.5 0 0 1 16 2.5Z" fill="url(#gA)"/><circle cx="16" cy="13" r="4.2" fill="url(#gC)"/></symbol>
 </svg>
 
 <header class="nav gut" id="nav">
   <div class="wrap row">
-    <a class="logo" href="#top" aria-label="yanyin"><i>y</i>yanyin</a>
+    <a class="logo" href="#top" aria-label="yanyin"><span class="mk">y</span><span class="nm"><b>yanyin</b><small data-t="tag">restaurant os</small></span></a>
     <nav class="links" aria-label="Разделы">
       <a href="#guests" data-t="nav1">Гостям</a>
       <a href="#apps" data-t="nav2">Приложения</a>
@@ -497,39 +538,48 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <a href="#global" data-t="nav5">Страны</a>
     </nav>
     <div class="right">
-      <button class="lang" id="lang" type="button" aria-label="Language"><svg class="i"><use href="#i-globe"/></svg><span id="langTx">EN</span></button>
-      <a class="btn btn-white plain" href="#demo" data-t="navcta">Демо</a>
+      <a class="ncta" href="#demo" data-t="navcta">Демо</a>
+      <button class="lang" id="lang" type="button" aria-label="Language"><span id="langTx">EN</span></button>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
     </div>
   </div>
 </header>
+<nav class="sheet" id="sheet" aria-label="Меню">
+  <a href="#guests" data-t="nav1">Гостям</a>
+  <a href="#apps" data-t="nav2">Приложения</a>
+  <a href="#team" data-t="nav3">Команде</a>
+  <a href="#yan" data-t="nav4">Ян</a>
+  <a href="#global" data-t="nav5">Страны</a>
+  <a class="cta2" href="#demo" data-t="cta1">Открыть демо</a>
+</nav>
 
 <main id="top">
   <section class="hero">
-    <div class="sky" aria-hidden="true"></div>
-    <div class="mist" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div class="gut"><div class="wrap hero-grid">
-      <div class="hero-copy">
-        <span class="status" data-t="st">Пилот идёт · Samarkand и Zabey, Дананг</span>
-        <h1 class="h1" data-t="h1">Весь ресторан <em>в одной системе</em></h1>
-        <p class="hero-sub" data-t="sub">QR-меню, касса, кухня, склад и команда. С игрой для персонала и ИИ-помощником Ян.</p>
-        <div class="hero-cta">
-          <a class="btn btn-white" href="#demo"><span class="ic"><svg class="i"><use href="#i-play"/></svg></span><span data-t="cta1">Открыть демо</span></a>
-          <a class="btn btn-glass" href="#path"><span class="ic"><svg class="i"><use href="#i-down"/></svg></span><span data-t="cta2">Как это работает</span></a>
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="gut"><div class="wrap">
+      <div class="hero-vis" aria-hidden="true">
+        <div class="phone on-blue p2"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/crew.webp" alt="" width="300" height="608"></div></div>
+        <div class="phone p3"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/roulette.webp" alt="" width="300" height="608"></div></div>
+        <div class="phone on-blue p1"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/menu.webp" alt="" width="300" height="608"></div></div>
+      </div>
+      <div class="hero-low">
+        <div class="hero-copy">
+          <span class="status" data-t="st">Пилот идёт · Samarkand и Zabey, Дананг</span>
+          <h1 class="h1" data-t="h1">Весь ресторан <em>в одной системе</em></h1>
+        </div>
+        <div class="hero-side">
+          <p class="hero-sub" data-t="sub">QR-меню, касса, кухня, склад и команда. С игрой для персонала и ИИ-помощником Ян.</p>
+          <div class="hero-cta">
+            <a class="btn btn-white" href="#demo"><span class="ic"><svg class="i"><use href="#i-play"/></svg></span><span data-t="cta1">Открыть демо</span></a>
+            <a class="btn btn-line" href="#path"><span data-t="cta2">Как это работает</span><svg class="i"><use href="#i-right"/></svg></a>
+          </div>
+          <div class="hero-stats">
+            <div><b data-t="fa1">1 день</b><span data-t="fa1s">до первого заказа</span></div>
+            <div><b data-t="fa2">Любой язык</b><span data-t="fa2s">меню для гостя</span></div>
+            <div><b data-t="fa3">Без установки</b><span data-t="fa3s">QR в браузере</span></div>
+          </div>
         </div>
       </div>
-      <div class="hero-vis" aria-hidden="true">
-        <div class="phone on-blue p1" data-par="-0.06"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/menu.webp" alt="" width="300" height="608"></div></div>
-        <div class="phone on-blue p2" data-par="0.04"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/crew.webp" alt="" width="300" height="608"></div></div>
-        <div class="note n1"><span class="ib"><svg class="i"><use href="#i-qr"/></svg></span><div><b data-t="n1b">Стол 7 · заказ по QR</b><span data-t="n1s">2 блюда ушли на кухню</span></div></div>
-        <div class="note n2"><span class="ib"><svg class="i"><use href="#i-coins"/></svg></span><div><b data-t="n2b">+45 000 ₫ чаевых</b><span data-t="n2s">сразу у официанта</span></div></div>
-        <div class="note n3"><span class="ib"><svg class="i"><use href="#i-trophy"/></svg></span><div><b data-t="n3b">Квест выполнен</b><span data-t="n3s">+200 XP команде</span></div></div>
-      </div>
-    </div></div>
-    <div class="gut"><div class="wrap facts">
-      <div class="fact"><span class="ib"><svg class="i"><use href="#i-zap"/></svg></span><div><b data-t="fa1">1 день</b><span data-t="fa1s">от фото меню до первого заказа</span></div></div>
-      <div class="fact"><span class="ib"><svg class="i"><use href="#i-lang"/></svg></span><div><b data-t="fa2">Любой язык</b><span data-t="fa2s">меню переводится для каждого гостя</span></div></div>
-      <div class="fact"><span class="ib"><svg class="i"><use href="#i-phone"/></svg></span><div><b data-t="fa3">Без установки</b><span data-t="fa3s">гость открывает QR в браузере</span></div></div>
-      <div class="fact"><span class="ib"><svg class="i"><use href="#i-wifioff"/></svg></span><div><b data-t="fa4">Без интернета</b><span data-t="fa4s">смена не останавливается</span></div></div>
     </div></div>
   </section>
 
@@ -539,19 +589,19 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <div class="stagebox rv" aria-hidden="true">
         <div class="phone"><div class="screen"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/roulette.webp" alt="" loading="lazy" width="300" height="608"></div></div>
         <div class="note a float"><img class="thumbimg" src="assets/photos/zabey-hookah.webp" alt="" loading="lazy"><div><b data-t="gn1">Кальян · Darkside</b><span data-t="gn1s">крепость 6 · 3 вкуса · 450 000 ₫</span></div></div>
-        <div class="note b float"><span class="ib"><svg class="i"><use href="#i-receipt"/></svg></span><div><b data-t="gn2">Счёт поровну на 4</b><span data-t="gn2s">по 287 500 ₫ · QR</span></div></div>
+        <div class="note b float"><span class="ib"><svg class="g"><use href="#g-receipt"/></svg></span><div><b data-t="gn2">Счёт поровну на 4</b><span data-t="gn2s">по 287 500 ₫ · QR</span></div></div>
       </div>
       <div class="rv">
         <span class="eyebrow"><b>01</b><span data-t="e1">Гостю</span></span>
         <h2 class="h2" data-t="g_h">Заказывать <em>весело</em>, а не просто удобно</h2>
         <p class="lede" data-t="g_p">QR на столе — и гость уже в меню на своём языке.</p>
         <ul class="feats stag">
-          <li><span class="ib"><svg class="i"><use href="#i-wheel"/></svg></span><div><b>Food Roulette</b><p data-t="f1s">Бюджет и настроение — колесо соберёт ужин на компанию</p></div></li>
-          <li><span class="ib"><svg class="i"><use href="#i-sliders"/></svg></span><div><b data-t="f2">Конструкторы</b><p data-t="f2s">Кальян, пицца, лимонад: гость собирает сам, цена считается сразу</p></div></li>
-          <li><span class="ib"><svg class="i"><use href="#i-book"/></svg></span><div><b data-t="f3">Меню на языке гостя</b><p data-t="f3s">Перевод, фото блюд, метки Halal и Veggie, поиск</p></div></li>
-          <li><span class="ib"><svg class="i"><use href="#i-bell"/></svg></span><div><b data-t="f4">Позвать одним касанием</b><p data-t="f4s">Официант, свежие угли, счёт — и живой статус заказа</p></div></li>
-          <li><span class="ib"><svg class="i"><use href="#i-receipt"/></svg></span><div><b data-t="f5">Счёт по-честному</b><p data-t="f5s">Поровну или по блюдам, чаевые, оплата по QR</p></div></li>
-          <li><span class="ib"><svg class="i"><use href="#i-chat"/></svg></span><div><b data-t="f6">Спросить Яна</b><p data-t="f6s">«Что не острое и с бараниной?» — ответ по настоящему меню</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-wheel"/></svg></span><div><b>Food Roulette</b><p data-t="f1s">Бюджет и настроение — колесо соберёт ужин на компанию</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-sliders"/></svg></span><div><b data-t="f2">Конструкторы</b><p data-t="f2s">Кальян, пицца, лимонад: гость собирает сам, цена считается сразу</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-book"/></svg></span><div><b data-t="f3">Меню на языке гостя</b><p data-t="f3s">Перевод, фото блюд, метки Halal и Veggie, поиск</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-bell"/></svg></span><div><b data-t="f4">Позвать одним касанием</b><p data-t="f4s">Официант, свежие угли, счёт — и живой статус заказа</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-receipt"/></svg></span><div><b data-t="f5">Счёт по-честному</b><p data-t="f5s">Поровну или по блюдам, чаевые, оплата по QR</p></div></li>
+          <li><span class="ib"><svg class="g"><use href="#g-chat"/></svg></span><div><b data-t="f6">Спросить Яна</b><p data-t="f6s">«Что не острое и с бараниной?» — ответ по настоящему меню</p></div></li>
         </ul>
       </div>
     </div></div>
@@ -566,10 +616,10 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <p class="lede" data-t="a_p">Гость, официант, кухня и владелец видят одно и то же в реальном времени.</p>
       </div>
       <div class="seg" role="tablist" aria-label="Приложения"><span class="thumb" aria-hidden="true"></span>
-        <button role="tab" aria-selected="true" data-s="0"><svg class="i"><use href="#i-book"/></svg><span data-t="t1">Гость</span></button>
-        <button role="tab" aria-selected="false" data-s="1"><svg class="i"><use href="#i-clip"/></svg><span data-t="t2">Официант</span></button>
-        <button role="tab" aria-selected="false" data-s="2"><svg class="i"><use href="#i-chef"/></svg><span data-t="t3">Кухня</span></button>
-        <button role="tab" aria-selected="false" data-s="3"><svg class="i"><use href="#i-chart"/></svg><span data-t="t4">Владелец</span></button>
+        <button role="tab" aria-selected="true" data-s="0"><svg class="g"><use href="#g-book"/></svg><span data-t="t1">Гость</span></button>
+        <button role="tab" aria-selected="false" data-s="1"><svg class="g"><use href="#g-clip"/></svg><span data-t="t2">Официант</span></button>
+        <button role="tab" aria-selected="false" data-s="2"><svg class="g"><use href="#g-chef"/></svg><span data-t="t3">Кухня</span></button>
+        <button role="tab" aria-selected="false" data-s="3"><svg class="g"><use href="#g-chart"/></svg><span data-t="t4">Владелец</span></button>
       </div>
       <div class="viewer">
         <div class="txt" id="panel" aria-live="polite"></div>
@@ -592,12 +642,12 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <p class="lede" data-t="p_p">Каждый шаг записывается, и из него сами считаются квесты, склад и отчёты.</p>
       </div>
       <ol class="tl" id="tl"><span class="prog" aria-hidden="true"></span>
-        <li><span class="ib"><svg class="i"><use href="#i-qr"/></svg></span><div><b data-t="p1">QR на столе</b><p data-t="p1s">Меню на языке гостя, заказ без ожидания</p></div><span class="t">19:40</span></li>
-        <li><span class="ib"><svg class="i"><use href="#i-clip"/></svg></span><div><b data-t="p2">Официант видит</b><p data-t="p2s">Подтверждает первый заказ стола и добавляет своё</p></div><span class="t">19:40</span></li>
-        <li><span class="ib"><svg class="i"><use href="#i-chef"/></svg></span><div><b data-t="p3">Станция готовит</b><p data-t="p3s">Горячий цех, холодный и бар — каждый видит только своё</p></div><span class="t">19:41</span></li>
-        <li><span class="ib"><svg class="i"><use href="#i-cloche"/></svg></span><div><b data-t="p4">Готово к выдаче</b><p data-t="p4s">Официант получает сигнал, гость видит статус</p></div><span class="t">19:55</span></li>
-        <li><span class="ib"><svg class="i"><use href="#i-card"/></svg></span><div><b data-t="p5">Счёт и оплата</b><p data-t="p5s">Делим счёт, чаевые, оплата по QR, чек по закону страны</p></div><span class="t">20:30</span></li>
-        <li><span class="ib"><svg class="i"><use href="#i-chart"/></svg></span><div><b data-t="p6">Владелец знает</b><p data-t="p6s">Выручка, списание по техкартам и фудкост — сразу</p></div><span class="t">20:31</span></li>
+        <li><span class="node"><svg class="g"><use href="#g-qr"/></svg></span><div><span class="t">19:40</span><b data-t="p1">QR на столе</b><p data-t="p1s">Меню на языке гостя, заказ без ожидания</p></div></li>
+        <li><span class="node"><svg class="g"><use href="#g-clip"/></svg></span><div><span class="t">19:40</span><b data-t="p2">Официант видит</b><p data-t="p2s">Подтверждает первый заказ стола и добавляет своё</p></div></li>
+        <li><span class="node"><svg class="g"><use href="#g-chef"/></svg></span><div><span class="t">19:41</span><b data-t="p3">Станция готовит</b><p data-t="p3s">Горячий цех, холодный и бар — каждый видит только своё</p></div></li>
+        <li><span class="node"><svg class="g"><use href="#g-cloche"/></svg></span><div><span class="t">19:55</span><b data-t="p4">Готово к выдаче</b><p data-t="p4s">Официант получает сигнал, гость видит статус</p></div></li>
+        <li><span class="node"><svg class="g"><use href="#g-card"/></svg></span><div><span class="t">20:30</span><b data-t="p5">Счёт и оплата</b><p data-t="p5s">Делим счёт, чаевые, оплата по QR, чек по закону страны</p></div></li>
+        <li><span class="node"><svg class="g"><use href="#g-chart"/></svg></span><div><span class="t">20:31</span><b data-t="p6">Владелец знает</b><p data-t="p6s">Выручка, списание по техкартам и фудкост — сразу</p></div></li>
       </ol>
     </div></div>
   </section>
@@ -608,7 +658,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <div class="stagebox rv" aria-hidden="true">
         <div class="phone"><div class="screen" style="--sb:#f4f5f8"><div class="sbar"><span>19:40</span><i></i><svg viewBox="0 0 40 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="1" width="3" height="11" rx="1"/><rect x="23" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="25" y="3" width="10" height="6" rx="1.5"/></svg></div><img src="assets/screens/crew-game.webp" alt="" loading="lazy" width="300" height="608"></div></div>
         <div class="xp float">+150 XP</div>
-        <div class="note quest float"><span class="ib"><svg class="i"><use href="#i-trophy"/></svg></span><div><b data-t="q1">Шашлычное воскресенье</b><span data-t="q2">7 из 10 порций · +200 XP</span><div class="bar"><i id="qbar"></i></div></div></div>
+        <div class="note quest float"><span class="ib"><svg class="g"><use href="#g-trophy"/></svg></span><div><b data-t="q1">Шашлычное воскресенье</b><span data-t="q2">7 из 10 порций · +200 XP</span><div class="bar"><i id="qbar"></i></div></div></div>
       </div>
       <div class="rv">
         <span class="eyebrow"><b>04</b><span data-t="e4">Команде</span></span>
@@ -616,14 +666,14 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <p class="lede" data-t="gm_p">Квесты, опыт и командные цели с настоящими наградами. Всё считается само.</p>
         <div class="board" id="board">
           <div class="goal">
-            <div class="row1"><span class="k"><svg class="i"><use href="#i-target"/></svg><span data-t="gc1">Цель команды на неделю</span></span><span class="v" id="goalV">0%</span></div>
+            <div class="row1"><span class="k"><svg class="g"><use href="#g-target"/></svg><span data-t="gc1">Цель команды на неделю</span></span><span class="v" id="goalV">0%</span></div>
             <div class="bar"><i id="goalBar"></i></div>
             <p data-t="gc1s">41,2 из 60 млн ₫ · +300 тыс. каждому</p>
           </div>
           <div class="trio">
-            <div><span class="k"><svg class="i"><use href="#i-calcheck"/></svg><span data-t="gc2">Вовремя подряд</span></span><span class="v"><span id="streakN">0</span></span><div class="streak" id="streak"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
-            <div><span class="k"><svg class="i"><use href="#i-coins"/></svg><span data-t="gc3">Чаевые за смену</span></span><span class="v">210 000 ₫</span><p data-t="gc3s">Видно сразу, а не в конце месяца</p></div>
-            <div><span class="k"><svg class="i"><use href="#i-at"/></svg><span data-t="gc4">Свой @ID</span></span><span class="v">@linh</span><p data-t="gc4s">Отзывы и опыт остаются за человеком</p></div>
+            <div><span class="k"><svg class="g"><use href="#g-calcheck"/></svg><span data-t="gc2">Вовремя подряд</span></span><span class="v"><span id="streakN">0</span></span><div class="streak" id="streak"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+            <div><span class="k"><svg class="g"><use href="#g-coins"/></svg><span data-t="gc3">Чаевые за смену</span></span><span class="v">210 000 ₫</span><p data-t="gc3s">Видно сразу, а не в конце месяца</p></div>
+            <div><span class="k"><svg class="g"><use href="#g-at"/></svg><span data-t="gc4">Свой @ID</span></span><span class="v">@linh</span><p data-t="gc4s">Отзывы и опыт остаются за человеком</p></div>
           </div>
         </div>
       </div>
@@ -639,11 +689,11 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <h2 class="h2" data-t="y_h">Ян знает ваше заведение <em>лучше отчётов</em></h2>
         <p class="lede" data-t="y_p">Один помощник для всех ролей, на ваших данных. Находит причину и предлагает действие, меняет только после вашего подтверждения.</p>
         <ul class="roles stag">
-          <li><svg class="i"><use href="#i-book"/></svg><span data-t="r1">Гостю: что заказать</span></li>
-          <li><svg class="i"><use href="#i-clip"/></svg><span data-t="r2">Официанту: что предложить</span></li>
-          <li><svg class="i"><use href="#i-ban"/></svg><span data-t="r3">Кухне: стоп-лист</span></li>
-          <li><svg class="i"><use href="#i-chart"/></svg><span data-t="r4">Владельцу: анализ и решения</span></li>
-          <li><svg class="i"><use href="#i-camera"/></svg><span data-t="r5">Меню по фото за минуты</span></li>
+          <li><svg class="g"><use href="#g-book"/></svg><span data-t="r1">Гостю: что заказать</span></li>
+          <li><svg class="g"><use href="#g-clip"/></svg><span data-t="r2">Официанту: что предложить</span></li>
+          <li><svg class="g"><use href="#g-ban"/></svg><span data-t="r3">Кухне: стоп-лист</span></li>
+          <li><svg class="g"><use href="#g-chart"/></svg><span data-t="r4">Владельцу: анализ и решения</span></li>
+          <li><svg class="g"><use href="#g-camera"/></svg><span data-t="r5">Меню по фото за минуты</span></li>
         </ul>
       </div>
       <div class="chat" id="chat" aria-live="polite">
@@ -667,9 +717,9 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
         <p class="lede" data-t="l_p">Три шага и около часа работы.</p>
       </div>
       <ol class="steps3 stag">
-        <li><div class="top"><span class="ib"><svg class="i"><use href="#i-camera"/></svg></span><span class="time" data-t="l1t">~20 минут</span></div><span class="n">01</span><h3 data-t="l1">Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></li>
-        <li><div class="top"><span class="ib"><svg class="i"><use href="#i-grid"/></svg></span><span class="time" data-t="l2t">~30 минут</span></div><span class="n">02</span><h3 data-t="l2">Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></li>
-        <li><div class="top"><span class="ib"><svg class="i"><use href="#i-users"/></svg></span><span class="time" data-t="l3t">~10 минут</span></div><span class="n">03</span><h3 data-t="l3">Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></li>
+        <li><div class="top"><span class="ib"><svg class="g"><use href="#g-camera"/></svg></span><span class="time" data-t="l1t">~20 минут</span></div><span class="n">01</span><h3 data-t="l1">Сфотографируйте меню</h3><p data-t="l1s">Ян распознает блюда, цены и описания и переведёт их. Вы проверяете и публикуете.</p></li>
+        <li><div class="top"><span class="ib"><svg class="g"><use href="#g-grid"/></svg></span><span class="time" data-t="l2t">~30 минут</span></div><span class="n">02</span><h3 data-t="l2">Расставьте столы</h3><p data-t="l2s">Залы, столы и станции кухни. QR-коды для столов печатаются прямо из кабинета.</p></li>
+        <li><div class="top"><span class="ib"><svg class="g"><use href="#g-users"/></svg></span><span class="time" data-t="l3t">~10 минут</span></div><span class="n">03</span><h3 data-t="l3">Пригласите команду</h3><p data-t="l3s">Ссылка или QR: человек входит, выбирает @ID и сразу в своём приложении.</p></li>
       </ol>
     </div></div>
   </section>
@@ -692,7 +742,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
       <ul class="places stag" id="places"></ul>
       <div class="cols">
         <div class="rv">
-          <h3><svg class="i"><use href="#i-sheet"/></svg><span data-t="co1">Учёт и выгрузка</span></h3>
+          <h3><svg class="g"><use href="#g-sheet"/></svg><span data-t="co1">Учёт и выгрузка</span></h3>
           <ul>
             <li><span>Excel / CSV</span><span class="st on" data-t="yes">есть</span></li>
             <li><span>Google Sheets</span><span class="st on" data-t="yes">есть</span></li>
@@ -702,7 +752,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           </ul>
         </div>
         <div class="rv">
-          <h3><svg class="i"><use href="#i-printer"/></svg><span data-t="co2">Оборудование</span></h3>
+          <h3><svg class="g"><use href="#g-printer"/></svg><span data-t="co2">Оборудование</span></h3>
           <ul>
             <li><span data-t="prn">Принтеры чеков и кухни</span><span class="st on" data-t="yes">есть</span></li>
             <li><span>Sunmi · iMin</span><span class="st on" data-t="yes">есть</span></li>
@@ -711,7 +761,7 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
           </ul>
         </div>
         <div class="rv">
-          <h3><svg class="i"><use href="#i-shield"/></svg><span data-t="co3">Как швейцарские часы</span></h3>
+          <h3><svg class="g"><use href="#g-shield"/></svg><span data-t="co3">Как швейцарские часы</span></h3>
           <ul class="rel">
             <li><b data-t="rl1">Без интернета зал работает</b><span data-t="rl1s">Заказы ждут на устройстве и уходят, когда связь вернётся</span></li>
             <li><b data-t="rl2">Сбой снаружи не ломает смену</b><span data-t="rl2s">Внешние сервисы получают данные через очередь, без дублей</span></li>
@@ -726,30 +776,32 @@ footer .logo i { background: var(--grad); color: #fff; width: 28px; height: 28px
   <!-- CTA -->
   <section class="sec gut" id="demo">
     <div class="wrap cta">
-      <div class="mist" aria-hidden="true"><span></span><span></span><span></span></div>
       <div>
         <h2 data-t="c_h">Посмотрите yanyin в деле</h2>
         <p data-t="c_p">Живой прототип на реальных меню наших пилотных заведений.</p>
       </div>
       <div class="demos stag">
-        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang" target="_blank" rel="noopener"><span class="ib"><svg class="i"><use href="#i-book"/></svg></span><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/zabey-danang" target="_blank" rel="noopener"><span class="ib"><svg class="i"><use href="#i-flame"/></svg></span><div><b data-t="d2">Кальянная</b><span>Zabey · 18+</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew" target="_blank" rel="noopener"><span class="ib"><svg class="i"><use href="#i-clip"/></svg></span><div><b data-t="d3">Официант</b><span data-t="d3s">приложение команды</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-hq.satoshi-miyamoto78.workers.dev/hq" target="_blank" rel="noopener"><span class="ib"><svg class="i"><use href="#i-chart"/></svg></span><div><b data-t="d4">Владелец</b><span data-t="d4s">кабинет заведения</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-book"/></svg></span><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/zabey-danang" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-flame"/></svg></span><div><b data-t="d2">Кальянная</b><span>Zabey · 18+</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-clip"/></svg></span><div><b data-t="d3">Официант</b><span data-t="d3s">приложение команды</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="https://yanyin-hq.satoshi-miyamoto78.workers.dev/hq" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-chart"/></svg></span><div><b data-t="d4">Владелец</b><span data-t="d4s">кабинет заведения</span></div><svg class="i go"><use href="#i-right"/></svg></a>
       </div>
     </div>
   </section>
 </main>
 
+<button class="vsw" id="vsw" type="button"><svg class="g"><use href="#g-monitor"/></svg><span id="vswTx">Как на компьютере</span></button>
+
 <footer class="gut">
   <div class="wrap row">
-    <a class="logo" href="#top"><i>y</i>yanyin</a>
+    <a class="logo" href="#top"><span class="mk">y</span><span class="nm"><b>yanyin</b></span></a>
     <span data-t="ft">Весь ресторан в одной системе. Дананг · 2026</span>
     <span>© 2026 yanyin</span>
   </div>
 </footer>
 
 <script>
+const SRC = "<!doctype html>" + document.documentElement.outerHTML;
 document.documentElement.classList.add("js");
 (() => {
   const EN = {
@@ -759,7 +811,7 @@ document.documentElement.classList.add("js");
     sub: "QR menu, POS, kitchen, stock and team. With a game for staff and Yan, an AI assistant.",
     cta1: "Open the demo", cta2: "How it works",
     n1b: "Table 7 · QR order", n1s: "2 dishes sent to the kitchen", n2b: "+45,000 ₫ in tips", n2s: "straight to the waiter", n3b: "Quest complete", n3s: "+200 XP for the team",
-    fa1: "1 day", fa1s: "from a menu photo to the first order", fa2: "Any language", fa2s: "the menu is translated for every guest", fa3: "Nothing to install", fa3s: "guests open the QR in a browser", fa4: "Works offline", fa4s: "the shift never stops",
+    tag: "restaurant os", fa1: "1 day", fa1s: "to the first order", fa2: "Any language", fa2s: "menu for the guest", fa3: "No install", fa3s: "QR in a browser", fa4: "Works offline", fa4s: "the shift never stops",
     e1: "Guests", g_h: 'Ordering that is <em>fun</em>, not just convenient', g_p: "A QR on the table and the guest is in the menu, in their language.",
     gn1: "Hookah · Darkside", gn1s: "strength 6 · 3 flavours · 450,000 ₫", gn2: "Split equally by 4", gn2s: "287,500 ₫ each · QR",
     f1s: "Budget and mood — the wheel builds dinner for the table", f2: "Builders", f2s: "Hookah, pizza, lemonade: the guest builds it, the price updates at once",
@@ -807,11 +859,13 @@ document.documentElement.classList.add("js");
     { t: "soon", la: 25.2, lo: 55.27, ru: { k: "Модуль страны", n: "ОАЭ", p: "Карты и кошельки через международного провайдера", m: "Stripe · Apple Pay · Google Pay" }, en: { k: "Country module", n: "UAE", p: "Cards and wallets through a global provider", m: "Stripe · Apple Pay · Google Pay" } },
     { t: "cell", la: 50.11, lo: 8.68, ru: { k: "Регион данных · позже", n: "Франкфурт", p: "Ячейка «Европа» для заведений ЕС", m: "Stripe · Adyen" }, en: { k: "Data region · later", n: "Frankfurt", p: "Europe cell for EU venues", m: "Stripe · Adyen" } },
   ];
+  const TILE = { live: "store", cell: "server", soon: "card" };
   const STATS = { ru: [["2", "заведения в пилоте"], ["1", "страна запущена"], ["4", "страны готовятся"], ["99,9%", "цель доступности"]], en: [["2", "pilot venues"], ["1", "country live"], ["4", "countries in progress"], ["99.9%", "uptime target"]] };
   const OPEN = { ru: "Открыть демо", en: "Open the demo" };
   const LINKS = ["https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang", "https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew", "https://yanyin-kitchen.satoshi-miyamoto78.workers.dev/kitchen", "https://yanyin-hq.satoshi-miyamoto78.workers.dev/hq"];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  const gi = (n) => `<svg class="g"><use href="#g-${n}"/></svg>`;
   let globe = null;
 
   // language
@@ -839,7 +893,7 @@ document.documentElement.classList.add("js");
   const devs = [...document.querySelectorAll(".dev")];
   function renderPanel() {
     const d = PANELS[lang][cur];
-    panel.innerHTML = `<span class="who">${d.who}</span><h3>${d.h}</h3><p>${d.p}</p><ul>${d.li.map(([a, t]) => `<li>${ic(a)}${t}</li>`).join("")}</ul><a class="btn btn-ink open" href="${LINKS[cur]}" target="_blank" rel="noopener"><span class="ic">${ic("play")}</span>${OPEN[lang]}</a>`;
+    panel.innerHTML = `<span class="who">${d.who}</span><h3>${d.h}</h3><p>${d.p}</p><ul>${d.li.map(([a, t]) => `<li>${gi(a)}${t}</li>`).join("")}</ul><a class="btn btn-ink open" href="${LINKS[cur]}" target="_blank" rel="noopener"><span class="ic">${ic("play")}</span>${OPEN[lang]}</a>`;
   }
   const seg = document.querySelector(".seg"), thumb = seg.querySelector(".thumb");
   function moveThumb() {
@@ -868,7 +922,7 @@ document.documentElement.classList.add("js");
   // places list under the globe
   const placesEl = document.getElementById("places");
   function renderPlaces() {
-    placesEl.innerHTML = PLACES.map((p, k) => `<li><button type="button" data-k="${k}" aria-pressed="false"><i class="dot ${p.t}"></i><b>${p[lang].n}</b><span>${p[lang].m}</span></button></li>`).join("");
+    placesEl.innerHTML = PLACES.map((p, k) => `<li><button type="button" data-k="${k}" aria-pressed="false"><span class="ib">${gi(TILE[p.t])}</span><span class="tx"><b>${p[lang].n}</b><span>${p[lang].m}</span></span><span class="tag ${p.t}">${p[lang].k}</span></button></li>`).join("");
     document.getElementById("gl-stats").innerHTML = STATS[lang].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
   }
   placesEl.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && globe) globe.open(+b.dataset.k, true); });
@@ -880,13 +934,19 @@ document.documentElement.classList.add("js");
   // scroll: nav, hero parallax, timeline progress
   const nav = document.getElementById("nav");
   const par = [...document.querySelectorAll("[data-par]")];
+  const hero = document.querySelector(".hero"); let heroH = hero.offsetHeight;
+  addEventListener("resize", () => { heroH = hero.offsetHeight; }, { passive: true });
+  const burger = document.getElementById("burger"), sheet = document.getElementById("sheet");
+  function menu(open) { document.documentElement.classList.toggle("menu-open", open); burger.setAttribute("aria-expanded", String(open)); }
+  burger.addEventListener("click", () => menu(!document.documentElement.classList.contains("menu-open")));
+  sheet.addEventListener("click", (e) => { if (e.target.closest("a")) menu(false); });
   const tl = document.getElementById("tl"), tlItems = [...tl.querySelectorAll("li")];
   let ticking = false;
   function onScroll() {
     if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       const y = scrollY;
-      nav.classList.toggle("solid", y > 30);
+      nav.classList.toggle("solid", y > heroH - 70);
       if (!reduce && y < 1200) par.forEach((el) => (el.style.transform = `translate3d(0, ${(y * +el.dataset.par).toFixed(1)}px, 0)`));
       const r = tl.getBoundingClientRect(), mark = innerHeight * 0.62;
       const p = Math.max(0, Math.min(1, (mark - r.top - 20) / (r.height - 40)));
@@ -936,6 +996,35 @@ document.documentElement.classList.add("js");
       setTimeout(() => { typing.classList.remove("on"); m.classList.add("in"); }, t); t += i === 0 ? 450 : 800;
     });
   }
+
+  // ===== View switch: the page itself in a frame at the other device width =====
+  (function () {
+    const btn = document.getElementById("vsw"), tx = document.getElementById("vswTx");
+    if (document.documentElement.hasAttribute("data-frame")) return;
+    const T = { ru: ["Как на компьютере", "Как на телефоне", "Вид компьютера", "Вид телефона"], en: ["Desktop view", "Phone view", "Desktop view", "Phone view"] };
+    const wantDesk = () => innerWidth < 900;
+    function label() { const d = wantDesk(); tx.textContent = T[lang][d ? 0 : 1]; btn.querySelector("use").setAttribute("href", d ? "#g-monitor" : "#g-phone"); }
+    label(); addEventListener("resize", label, { passive: true });
+    document.getElementById("lang").addEventListener("click", label);
+    btn.addEventListener("click", () => {
+      const desk = wantDesk(), w = desk ? 1440 : 390;
+      const box = document.createElement("div");
+      box.className = "vbox" + (desk ? "" : " ph");
+      box.innerHTML = `<div class="vbar"><b>${T[lang][desk ? 2 : 3]}</b><span>${w}px</span><button type="button" aria-label="Close">${ic("x")}</button></div><div class="stagev"><iframe title="preview"></iframe></div>`;
+      document.body.appendChild(box);
+      const fr = box.querySelector("iframe"), st = box.querySelector(".stagev");
+      fr.srcdoc = SRC.replace("<html", "<html data-frame");
+      function fit() {
+        const W = st.clientWidth, H = st.clientHeight;
+        if (desk) { const k = W / 1440; fr.style.width = "1440px"; fr.style.height = H / k + "px"; fr.style.transform = `scale(${k})`; }
+        else { const k = Math.min(1, (H - 40) / 844, (W - 40) / 390); fr.style.width = "390px"; fr.style.height = "844px"; fr.style.transform = `translate(${(W - 390 * k) / 2}px, ${(H - 844 * k) / 2}px) scale(${k})`; }
+      }
+      fit(); addEventListener("resize", fit);
+      requestAnimationFrame(() => box.classList.add("on"));
+      document.documentElement.style.overflow = "hidden";
+      box.querySelector(".vbar button").addEventListener("click", () => { removeEventListener("resize", fit); document.documentElement.style.overflow = ""; box.remove(); });
+    });
+  })();
 
   // ===== Client globe: dotted land, glowing points, drag to spin, tap a point =====
   globe = (function () {
