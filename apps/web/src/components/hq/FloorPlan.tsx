@@ -46,7 +46,7 @@ const seedPlan = (tables: FloorTable[]): Plan => {
 };
 let store: ReturnType<typeof createStore<Plan>> | null = null;
 const planStore = (tables: FloorTable[]) =>
-  (store ??= createStore<Plan>("yanyin:floor-plan", seedPlan(tables)));
+  (store ??= createStore<Plan>("yanyin:floor-plan", seedPlan(tables), { sync: "venue" }));
 
 const STATE: Record<FloorTable["status"], string> = {
   free: "bg-g-card text-g-ink ring-1 ring-g-line",

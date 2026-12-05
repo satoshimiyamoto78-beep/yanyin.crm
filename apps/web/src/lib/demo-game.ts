@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { createStore } from "./store";
+import { demo } from "./live";
 
 /*
  * The game layer of the venue (yanyin.quest): quests the admin runs, badges
@@ -153,7 +154,7 @@ export const BADGE_SEED: GameBadge[] = [
     close: [{ id: "staff-thao", value: 41 }],
   },
 ];
-export const badgeStore = createStore<GameBadge[]>("yanyin:badges", BADGE_SEED);
+export const badgeStore = createStore<GameBadge[]>("yanyin:badges", BADGE_SEED, { sync: "venue", live: BADGE_SEED.map((b) => ({ ...b, earned: [] })) });
 
 export type LiveQuest = {
   id: string;
@@ -186,7 +187,7 @@ export type QuestOpen = "all" | "hall" | "kitchen" | "bar";
 export const QUEST_OPEN: Record<QuestOpen, string> = { all: "Everyone", hall: "Hall", kitchen: "Kitchen", bar: "Bar" };
 
 /** Who took up which quests, by person: joining is the person's own choice. */
-export const joinedStore = createStore<Record<string, string[]>>("yanyin:quest-joined", {});
+export const joinedStore = createStore<Record<string, string[]>>("yanyin:quest-joined", {}, { sync: "venue" });
 
 export const LIVE_SEED: LiveQuest[] = [
   {
@@ -270,6 +271,7 @@ export const LIVE_SEED: LiveQuest[] = [
 export const liveStore = createStore<LiveQuest[]>(
   "yanyin:quests-live",
   LIVE_SEED,
+  { sync: "venue" },
 );
 
 export type DoneQuest = {
@@ -284,7 +286,7 @@ export type DoneQuest = {
   bonus: number;
   done: boolean;
 };
-export const DONE_SEED: DoneQuest[] = [
+export const DONE_SEED: DoneQuest[] = demo([
   {
     id: "d1",
     title: "Lemonade week",
@@ -351,7 +353,7 @@ export const DONE_SEED: DoneQuest[] = [
     bonus: 0,
     done: true,
   },
-];
+], []);
 
 /*
  * Today's shift as events (docs/07 §93). A quest is a rule over events, so a
@@ -376,7 +378,7 @@ const seed = (s: string) => {
 };
 const HALL = ["staff-linh", "staff-minh", "staff-an"];
 const KITCHEN = ["staff-dima", "staff-lan"];
-export const SHIFT_LOG: ShiftEvent[] = (() => {
+export const SHIFT_LOG: ShiftEvent[] = demo((() => {
   const out: ShiftEvent[] = [];
   for (let m = 10 * 60 + 5; m < 15 * 60 + 10; m += 7) {
     const k = String(m);
@@ -403,7 +405,7 @@ export const SHIFT_LOG: ShiftEvent[] = (() => {
       });
   }
   return out.reverse();
-})();
+})(), []);
 
 /** Progress of a new quest from today's events: per person, and the latest matching events for its feed. */
 export function recount(

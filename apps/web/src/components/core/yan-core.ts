@@ -11,6 +11,7 @@ import {
   yanStore,
 } from "@/lib/platform";
 import { OPEN_RE, bestFind, change, low, numIn, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
+import { LIVE } from "@/lib/live";
 
 type Tr = (en: string, v?: Record<string, string | number>) => string;
 
@@ -154,7 +155,7 @@ export function coreAgent(d: { tr: Tr; money: (n: number) => string; find: FindI
           { label: tr("Yan's cost"), value: `${money(ai)} · ${mrr ? Math.round((ai / mrr) * 100) : 0}%` },
         ],
         acts: [{ cmd: "find:billing", label: tr("Open billing"), risk: "read" }],
-        next: [tr("Who is at risk?"), tr("Extend the trial for Phở An"), tr("Yan's cost")],
+        next: [tr("Who is at risk?"), LIVE ? tr("Show plans") : tr("Extend the trial for Phở An"), tr("Yan's cost")],
       };
     }
 
@@ -242,9 +243,13 @@ export function coreAgent(d: { tr: Tr; money: (n: number) => string; find: FindI
       { text: tr("How is the platform?"), tone: "text-g-blue" },
       { text: tr("Who is at risk?"), tone: "text-g-orange" },
       { text: tr("Yan's cost"), tone: "text-g-teal" },
-      { text: tr("Extend the trial for Phở An"), tone: "text-g-green" },
-      { text: tr("Create promo code 30% for 3 months"), tone: "text-g-green" },
-      { text: tr("Open Zabey"), tone: "text-g-blue" },
+      ...(LIVE
+        ? VENUES.slice(0, 1).map((v) => ({ text: tr("Open {v}", { v: v.name }), tone: "text-g-blue" }))
+        : [
+            { text: tr("Extend the trial for Phở An"), tone: "text-g-green" },
+            { text: tr("Create promo code 30% for 3 months"), tone: "text-g-green" },
+            { text: tr("Open Zabey"), tone: "text-g-blue" },
+          ]),
       { text: tr("What can you do?"), tone: "text-g-teal" },
     ],
     answer,

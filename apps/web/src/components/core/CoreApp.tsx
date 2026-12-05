@@ -52,7 +52,9 @@ import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
-import { LiveCore } from "@/components/live/LiveConsoles";
+import { demo, LIVE } from "@/lib/live";
+import { platformLive, type PlatformLive } from "@/lib/console-live";
+import type { HealthVenue } from "./CoreMore";
 import { AccountPage } from "@/components/crew/Settings";
 import { YanChat } from "@/components/crew/YanChat";
 import { coreAgent } from "./yan-core";
@@ -99,15 +101,11 @@ type Section =
 export function CoreApp() {
   return (
     <ConsoleGate surface="core">
-      {({ access, live }) =>
-        live && access ? (
-          <LiveCore access={access} />
-        ) : (
-          <CrewPrefsProvider>
-            <Core />
-          </CrewPrefsProvider>
-        )
-      }
+      {() => (
+        <CrewPrefsProvider>
+          <Core />
+        </CrewPrefsProvider>
+      )}
     </ConsoleGate>
   );
 }
@@ -122,6 +120,8 @@ function Core() {
   const [profileOpen, setAccount] = useState(false);
   const [yan, setYan] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
+  // Live: the platform as the database has it, read again every 30 s (lib/console-live.ts).
+  const platform = platformLive.use();
   useEffect(() => {
     document.documentElement.dataset.console = "1";
     return () => {
@@ -178,7 +178,7 @@ function Core() {
     { id: "overview", label: tr("Overview"), icon: LayoutDashboard },
     { id: "venues", label: tr("Venues"), icon: Building2 },
     { id: "ai", label: tr("Yan"), icon: Sparkles },
-    { id: "support", label: tr("Support"), icon: LifeBuoy, badge: 2 },
+    { id: "support", label: tr("Support"), icon: LifeBuoy, badge: LIVE ? 0 : 2 },
   ];
   const groups = [
     { items: nav },
@@ -308,7 +308,7 @@ function Core() {
                   <span className="font-semibold text-white">
                     {tr("All systems normal")}
                   </span>{" "}
-                  · {tr("uptime 99.98%")}
+                  {!LIVE && <> · {tr("uptime 99.98%")}</>}
                 </p>
                 <p className="mt-2 text-[14px] text-white/70">MRR</p>
                 <p className="text-[40px] leading-none font-bold tracking-[-0.03em] tabular-nums">
@@ -346,7 +346,7 @@ function Core() {
               {sec === "journal" && <AuditView />}
               {sec === "health" && (
                 <HealthView
-                  venues={VENUES.map((v, k) => ({
+                  venues={LIVE ? liveHealth(platform) : VENUES.map((v, k) => ({
                     id: v.id,
                     name: v.name,
                     orders: Array.from({ length: 14 }, (_, i) => {
@@ -474,11 +474,11 @@ function Core() {
             art="trophy"
             title={tr("Yan's cost")}
             value={compactMoney(ai)}
-            sub={tr("{p}% of MRR", { p: Math.round((ai / mrr) * 100) })}
+            sub={mrr ? tr("{p}% of MRR", { p: Math.round((ai / mrr) * 100) }) : tr("no paid plans yet")}
           />
         </div>
     );
-    const needs = (
+    const needs = LIVE ? <LiveNeeds onOpen={setVenue} onGo={(x) => go(x as Section)} /> : (
         <section>
           <h3 className="mb-3 px-1 text-[20px] font-bold tracking-[-0.02em]">
             {tr("Needs you")}
@@ -548,6 +548,27 @@ const CORE_IDS = Object.keys(CORE_BLOCKS) as CoreBlock[];
 function Mrr() {
   const tr = useTr();
   const locale = useLocale();
+  const platform = platformLive.use();
+  if (LIVE) {
+    // Live: no subscriptions are billed yet, so the chart is what venues take through yanyin, by day.
+    const byDay = new Map((platform?.daily ?? []).map((x) => [x.day, x.gmv]));
+    // The database's clock, so the render stays pure.
+    const base = platform ? Date.parse(platform.now) : 0;
+    const days = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(base - (13 - i) * 86_400_000);
+      const key = d.toISOString().slice(0, 10);
+      return { short: d.toLocaleDateString(locale, { weekday: "short" }).replace(/\.$/, ""), date: String(d.getDate()), value: byDay.get(key) ?? 0 };
+    });
+    return (
+      <DaysCompareWidget
+        title={tr("Takings through yanyin")}
+        icon={<Activity size={13} strokeWidth={2.4} />}
+        days={days}
+        format={compactMoney}
+        todayNote={tr("tap a day to compare")}
+      />
+    );
+  }
   const vals = [0.6, 0.8, 1.0, 1.49, 1.49, 2.98, 2.98].map((m) => m * 1e6);
   const days = vals.map((value, i) => {
     const d = new Date(2026, 4 + i, 1);
@@ -703,7 +724,7 @@ function Venues({ onOpen }: { onOpen: (id: string) => void }) {
 
 function Billing() {
   const tr = useTr();
-  const rows = [
+  const rows = demo([
     {
       id: "INV-2611-01",
       venue: "Samarkand",
@@ -736,27 +757,27 @@ function Billing() {
       state: "paid",
       date: "1 Oct",
     },
-  ];
+  ], []);
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <IconStat
           art="sales"
           title="MRR"
-          value={compactMoney(2_980_000)}
-          sub={tr("+100% in a month")}
+          value={compactMoney(LIVE ? 0 : 2_980_000)}
+          sub={LIVE ? tr("billing starts with the first paid plan") : tr("+100% in a month")}
         />
         <IconStat
           art="guests"
           title={tr("Paying")}
-          value="2"
-          sub={tr("of 5 venues")}
+          value={LIVE ? "0" : "2"}
+          sub={tr("of {n} venues", { n: LIVE ? VENUES.length : 5 })}
         />
         <IconStat
           art="bookings"
           title={tr("On trial")}
-          value="1"
-          sub={tr("ends 17 Nov")}
+          value={LIVE ? "0" : "1"}
+          sub={LIVE ? tr("no trials") : tr("ends 17 Nov")}
         />
         <IconStat
           art="check"
@@ -827,7 +848,7 @@ function Billing() {
 function Support({ say }: { say: (t: string) => void }) {
   const tr = useTr();
   const [done, setDone] = useState<string[]>([]);
-  const tickets = [
+  const tickets = demo([
     {
       id: "s1",
       venue: "The Deck",
@@ -846,7 +867,9 @@ function Support({ say }: { say: (t: string) => void }) {
       text: "Add Korean to the guest menu",
       at: "yesterday",
     },
-  ];
+  ], []);
+  if (!tickets.length)
+    return <EmptyState art="bell" title={tr("No questions from venues")} text={tr("A question a venue sends from its console lands here.")} />;
   return (
     <div className="grid gap-2">
       {tickets.map((t) => {
@@ -894,5 +917,54 @@ function Support({ say }: { say: (t: string) => void }) {
         );
       })}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------ Live (ADR-035) */
+
+/** Venue health from the database: orders per day, people on the team, how far the setup got. */
+function liveHealth(d: PlatformLive | null): HealthVenue[] {
+  return (d?.venues ?? [])
+    .filter((v) => v.status !== "deleted")
+    .map((v) => ({
+      id: v.slug,
+      name: v.name,
+      orders: v.orders14 ?? [],
+      staffActive: v.members,
+      staff: v.members,
+      lastSeen: v.lastSeen ? new Date(v.lastSeen).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never",
+      setup: (v.tables > 0 ? 40 : 0) + (v.devices > 0 ? 30 : 0) + (v.members > 0 ? 30 : 0),
+    }));
+}
+
+/** What needs the founder now, from the real venues: paused, no team yet, no orders yet, tablets never online. */
+function LiveNeeds({ onOpen, onGo }: { onOpen: (id: string) => void; onGo: (s: string) => void }) {
+  const tr = useTr();
+  const d = platformLive.use();
+  const rows: { id: string; badge: string; tone: string; title: string; sub: string; on: () => void }[] = [];
+  for (const v of d?.venues ?? []) {
+    if (v.status === "deleted") continue;
+    if (v.status === "paused")
+      rows.push({ id: `p${v.slug}`, badge: "!", tone: "chip-gray", title: tr("{v}: paused", { v: v.name }), sub: tr("Guests cannot order"), on: () => onOpen(v.slug) });
+    if (!v.members)
+      rows.push({ id: `m${v.slug}`, badge: "0", tone: "chip-orange", title: tr("{v}: nobody on the team yet", { v: v.name }), sub: tr("Send the owner an invite code"), on: () => onOpen(v.slug) });
+    if (!v.orders30)
+      rows.push({ id: `o${v.slug}`, badge: "0", tone: "chip-blue", title: tr("{v}: no orders yet", { v: v.name }), sub: tr("Help them with the first shift"), on: () => onOpen(v.slug) });
+    if (v.devices && !v.lastSeen)
+      rows.push({ id: `d${v.slug}`, badge: String(v.devices), tone: "chip-orange", title: tr("{v}: tablets never came online", { v: v.name }), sub: tr("Pair the station screens"), on: () => onOpen(v.slug) });
+  }
+  return (
+    <section>
+      <h3 className="mb-3 px-1 text-[20px] font-bold tracking-[-0.02em]">{tr("Needs you")}</h3>
+      {rows.length ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          {rows.map((r) => (
+            <ListRow key={r.id} onClick={r.on} badge={r.badge} badgeTone={r.tone} title={r.title} sub={r.sub} />
+          ))}
+        </div>
+      ) : (
+        <ListRow onClick={() => onGo("venues")} badge="0" badgeTone="chip-green" title={tr("All calm")} sub={tr("Nothing needs you right now")} />
+      )}
+    </section>
   );
 }

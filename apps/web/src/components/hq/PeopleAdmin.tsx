@@ -43,7 +43,7 @@ import { useTr } from "@/components/crew/prefs";
 
 export const templateStore = createStore<Record<string, ChecklistTemplate>>(
   "yanyin:checklist-templates",
-  {},
+  {}, { sync: "venue" }
 );
 
 const PHASES: ChecklistItem["phase"][] = ["open", "during", "close"];

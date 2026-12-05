@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { clockNow } from "@/lib/live";
 import { PayslipSheet, TimesheetView } from "./Payroll";
 import {
   clockStore,
@@ -61,7 +62,11 @@ import { useLocale, useTr } from "@/components/crew/prefs";
  */
 
 type Tab = "today" | "plan" | "history" | "timesheet";
-const NOW = 12.75; // 12:45, the demo clock
+/** The hour now as a number (12.75 = 12:45): the real one live, the demo clock otherwise. */
+const hourNow = () => {
+  const [h, m] = clockNow().split(":").map(Number);
+  return h! + m! / 60;
+};
 const SPAN = OPEN_TO - OPEN_FROM;
 const STATIONS: Exclude<Station, "admin">[] = ["hall", "bar", "kitchen"];
 const ST_LABEL: Record<Station, string> = {
@@ -209,15 +214,15 @@ function TodayView({
   const cov = useMemo(() => coverage(week, TODAY), [week]);
   const holes = gaps(cov);
   const opened = toH(shift.openedAt);
-  const elapsed = Math.max(0, NOW - opened);
+  const elapsed = Math.max(0, hourNow() - opened);
   const rows = staff
     .map((p) => ({ p, plan: week[p.id]?.[TODAY] ?? null, c: clock[p.id] }))
     .filter((r) => r.plan || r.c);
   const lateOf = (r: (typeof rows)[number]) =>
     r.plan && r.c ? Math.round((toH(r.c.in) - r.plan.from) * 60) : 0;
   const working = rows.filter((r) => r.c && !r.c.out);
-  const later = rows.filter((r) => !r.c && r.plan && r.plan.from > NOW);
-  const missing = rows.filter((r) => !r.c && r.plan && r.plan.from <= NOW);
+  const later = rows.filter((r) => !r.c && r.plan && r.plan.from > hourNow());
+  const missing = rows.filter((r) => !r.c && r.plan && r.plan.from <= hourNow());
   const gone = rows.filter((r) => r.c?.out);
   const lateN = working.filter((r) => lateOf(r) > 5).length;
   const peekRow = rows.find((r) => r.p.id === peek);
@@ -260,13 +265,13 @@ function TodayView({
                 className="absolute inset-y-0 rounded-full bg-gradient-to-r from-[#6c96ff] to-[#2f5bff] transition-[width] duration-700"
                 style={{
                   left: pct(opened),
-                  width: `calc(${pct(NOW)} - ${pct(opened)})`,
+                  width: `calc(${pct(hourNow())} - ${pct(opened)})`,
                 }}
               />
             )}
             <span
               className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0b1020] bg-white shadow-[0_0_0_4px_rgba(255,255,255,0.15)]"
-              style={{ left: pct(NOW) }}
+              style={{ left: pct(hourNow()) }}
             />
           </div>
           <div className="mt-1.5 flex justify-between text-[11px] text-white/40 tabular-nums">
@@ -334,7 +339,7 @@ function TodayView({
                   <span
                     key={x.h}
                     title={`${hm(x.h)} · ${x.have}/${x.need}`}
-                    className={`h-7 flex-1 rounded-[6px] ${x.need === 0 && x.have === 0 ? "bg-g-card" : x.have < x.need ? "bg-g-orange" : x.have > x.need ? "bg-g-blue" : "bg-g-blue/45"} ${x.h < NOW ? "opacity-45" : ""}`}
+                    className={`h-7 flex-1 rounded-[6px] ${x.need === 0 && x.have === 0 ? "bg-g-card" : x.have < x.need ? "bg-g-orange" : x.have > x.need ? "bg-g-blue" : "bg-g-blue/45"} ${x.h < hourNow() ? "opacity-45" : ""}`}
                     style={{
                       animation: `rise 0.4s ${i * 18}ms both cubic-bezier(0.22,1,0.36,1)`,
                     }}
@@ -342,7 +347,7 @@ function TodayView({
                 ))}
                 <span
                   className="pointer-events-none absolute -inset-y-1 w-0.5 rounded-full bg-g-ink"
-                  style={{ left: pct(NOW) }}
+                  style={{ left: pct(hourNow()) }}
                 />
               </div>
             </div>
@@ -409,7 +414,7 @@ function TodayView({
                       tr("{t} · +{n} min", { t: r.c.in, n: late }),
                     ]
                   : ["chip-green", tr("in {t}", { t: r.c.in })]
-                : r.plan && r.plan.from <= NOW
+                : r.plan && r.plan.from <= hourNow()
                   ? ["chip-red", tr("not in yet")]
                   : ["chip-gray", tr("comes at {t}", { t: hm(r.plan!.from) })];
             return (
@@ -472,7 +477,7 @@ function TodayView({
                       onClick: () => (
                         clockStore.set({
                           ...clock,
-                          [peekRow.p.id]: { ...peekRow.c!, out: "12:45" },
+                          [peekRow.p.id]: { ...peekRow.c!, out: clockNow() },
                         }),
                         notify(
                           tr("{name} clocked out", { name: peekRow.p.name }),
@@ -488,7 +493,7 @@ function TodayView({
                       onClick: () => (
                         clockStore.set({
                           ...clock,
-                          [peekRow.p.id]: { in: "12:45" },
+                          [peekRow.p.id]: { in: clockNow() },
                         }),
                         notify(
                           tr("{name} clocked in", { name: peekRow.p.name }),
@@ -658,7 +663,7 @@ function OpenFlow({
             haptic("success");
             shiftStore.set({
               open: true,
-              openedAt: "12:45",
+              openedAt: clockNow(),
               openedBy: "huong",
               float: Number(float) || 0,
             });
@@ -1111,7 +1116,7 @@ function PlanView({
                   {day === TODAY && (
                     <span
                       className="absolute inset-y-0 w-px bg-g-ink/40"
-                      style={{ left: pct(NOW) }}
+                      style={{ left: pct(hourNow()) }}
                     />
                   )}
                   {plan ? (

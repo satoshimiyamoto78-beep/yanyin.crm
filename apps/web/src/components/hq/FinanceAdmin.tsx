@@ -20,7 +20,9 @@ import {
   lineAmount,
   MONTH_FULL,
   MONTHS,
-  NOV_FORECAST,
+  CUR,
+  MONTH_YEAR,
+  monthForecast,
   paidStore,
   PAYROLL,
   PNL,
@@ -86,13 +88,13 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
   const costsOf = (mi: number) =>
     PNL.flatMap((g) => g.lines).reduce((n, l) => n + amount(l, mi), 0);
   const takings = TAKINGS[m]!;
-  const prevTakings = m ? r1000(TAKINGS[m - 1]! * (m === 5 ? 14 / 31 : 1)) : 0;
+  const prevTakings = m ? r1000(TAKINGS[m - 1]! * (m === 5 ? CUR.passed / CUR.prevTotal : 1)) : 0;
   const costs = costsOf(m);
   const profit = takings - costs;
-  const prevCosts = m ? r1000(costsOf(m - 1) * (m === 5 ? 14 / 31 : 1)) : 0;
+  const prevCosts = m ? r1000(costsOf(m - 1) * (m === 5 ? CUR.passed / CUR.prevTotal : 1)) : 0;
   const prevProfit = prevTakings - prevCosts;
   const profits = MONTHS.map((_, i) => TAKINGS[i]! - costsOf(i));
-  const maxT = Math.max(...TAKINGS);
+  const maxT = Math.max(1, ...TAKINGS);
 
   type Row = {
     id: string;
@@ -120,9 +122,9 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
           ? r1000(
               amount(l, m - 1) *
                 (m === 5 && l.fixed === undefined
-                  ? 14 / 31
+                  ? CUR.passed / CUR.prevTotal
                   : m === 5
-                    ? 14 / 30
+                    ? CUR.passed / CUR.total
                     : 1),
             )
           : 0,
@@ -168,7 +170,7 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
             key={m}
             className="animate-rise min-w-[136px] text-center text-[15px] font-semibold"
           >
-            {tr(MONTH_FULL[month])} 2026
+            {tr(MONTH_FULL[month]!)} {MONTH_YEAR[m]}
           </span>
           <button
             type="button"
@@ -182,7 +184,7 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
         </span>
         {m === 5 && (
           <span className="chip-blue rounded-full px-3 py-1.5 text-[12.5px] font-semibold">
-            {tr("14 of 30 days · forecast {sum}", { sum: money(NOV_FORECAST) })}
+            {tr("{d} of {n} days · forecast {sum}", { d: String(CUR.passed), n: String(CUR.total), sum: money(monthForecast()) })}
           </span>
         )}
         <button
@@ -206,7 +208,7 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
           [tr("Profit"), profit, prevProfit, false],
           [
             tr("Margin"),
-            Math.round((profit / takings) * 1000) / 10,
+            Math.round((profit / Math.max(1, takings)) * 1000) / 10,
             Math.round((prevProfit / Math.max(1, prevTakings)) * 1000) / 10,
             false,
           ],
@@ -269,7 +271,7 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
                 <span
                   className={`w-full rounded-[10px] ${i === m ? "bg-g-blue" : "bg-g-blue/45"}`}
                   style={{
-                    height: `${Math.max(4, (profits[i]! / TAKINGS[i]!) * 100)}%`,
+                    height: `${Math.max(4, (profits[i]! / Math.max(1, TAKINGS[i]!)) * 100)}%`,
                   }}
                 />
               </span>
@@ -366,7 +368,7 @@ export function FinanceAdmin({ notify }: { notify: (t: string) => void }) {
                   label: tr("% of takings"),
                   render: (r) => (
                     <span className="text-g-muted">
-                      {((r.now / takings) * 100).toFixed(1)}%
+                      {takings ? ((r.now / takings) * 100).toFixed(1) : "0"}%
                     </span>
                   ),
                 },
@@ -656,7 +658,7 @@ function LineSheet({
       <div className="grid gap-4 px-5 pt-2 pb-10">
         <div>
           <p className="text-[13px] font-semibold text-g-blue">
-            {tr(MONTH_FULL[MONTHS[m]!])} 2026 ·{" "}
+            {tr(MONTH_FULL[MONTHS[m]!]!)} {MONTH_YEAR[m]} ·{" "}
             {tr("{n} operations", { n: ops.length })}
           </p>
           <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em]">

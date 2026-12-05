@@ -16,6 +16,9 @@ import {
   type Station,
 } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { LIVE } from "@/lib/live";
+import { hqLive } from "@/lib/console-live";
+import { clockStore } from "@/lib/demo-shifts";
 import { PeekCard, useLongPress } from "@/components/guest/motion";
 import { PeekActions } from "@/components/system/PeekParts";
 import { PersonPic } from "@/components/system/PersonPic";
@@ -147,8 +150,40 @@ export type StaffStats = {
 const seed = (id: string) =>
   [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
 
+/** Live (ADR-035): this person's real day from the venue's orders and payments; no game yet. */
+function liveStats(p: Person): StaffStats {
+  const d = hqLive.get();
+  const today = new Date().toDateString();
+  const mine = (d?.orders ?? []).filter((o) => o.waiterId === p.id && new Date(o.openedAt).toDateString() === today);
+  const ids = new Set(mine.map((o) => o.id));
+  const pays = (d?.payments ?? []).filter((x) => x.status === "confirmed" && x.orderId && ids.has(x.orderId));
+  const sales = pays.reduce((n, x) => n + x.amount, 0);
+  const tips = pays.reduce((n, x) => n + x.tip, 0);
+  const clock = clockStore.get()[p.id];
+  return {
+    level: 1,
+    xp: 0,
+    next: 750,
+    since: clock?.in && !clock.out ? clock.in : undefined,
+    rating: 0,
+    hoursWeek: 0,
+    shiftsWeek: 0,
+    late: 0,
+    checklist: [0, 0],
+    today: [
+      { label: "Orders", value: String(mine.length) },
+      { label: "Sales", value: compactMoney(sales) },
+      { label: "Tips", value: compactMoney(tips) },
+      { label: "Average check", value: compactMoney(mine.length ? Math.round(sales / mine.length) : 0) },
+    ],
+    quests: [],
+    badges: [],
+  };
+}
+
 /** Steady demo numbers per person and kind of work. */
 export function staffStats(p: Person): StaffStats {
+  if (LIVE) return liveStats(p);
   const s = seed(p.id);
   const g = groupOf(p);
   const level = 3 + (s % 7);

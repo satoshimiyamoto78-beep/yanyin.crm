@@ -1,11 +1,12 @@
 import type { ChecklistRun, ChecklistTemplate, Person } from "@yanyin/domain";
+import { demo } from "./live";
 
 /*
  * Demo team of the pilot venue, each with their @ID, roles and stations, and
  * the shift checklists. The backend replaces this with real staff profiles.
  * Three bartenders share the bar: tickets go to the bar, one of them takes it.
  */
-export const TEAM: Person[] = [
+export const TEAM: Person[] = demo([
   {
     id: "staff-linh",
     handle: "linh",
@@ -84,7 +85,7 @@ export const TEAM: Person[] = [
     stations: [],
     onShift: false,
   },
-];
+], []);
 
 export const personById = (id: string) => TEAM.find((p) => p.id === id);
 

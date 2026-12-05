@@ -21,6 +21,9 @@ import {
   type Period,
 } from "@/lib/demo-money";
 import { RECIPES, STOCK } from "@/lib/demo-stock";
+import { LIVE } from "@/lib/live";
+import { seedIds } from "@/lib/console-live";
+import { hourOf, hqSales, salesIn, salesOn, sum, weekdayOf, type Sale } from "@/lib/live-sales";
 import { Sheet } from "@/components/guest/ui";
 import { WidgetCard } from "@/components/system/Widgets";
 import { PersonPic } from "@/components/system/PersonPic";
@@ -56,6 +59,19 @@ const REPORTS: [Report, string][] = [
   ["refunds", "Discounts and refunds"],
 ];
 const full = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** Live: dishes sold in these orders, by the menu's dish id. */
+function soldBy(rows: Sale[]) {
+  const m = new Map<string, { qty: number; revenue: number }>();
+  for (const s of rows)
+    for (const [id, qty, price] of s.items) {
+      if (!id) continue;
+      const k = seedIds.get(id) ?? id;
+      const cur = m.get(k) ?? { qty: 0, revenue: 0 };
+      m.set(k, { qty: cur.qty + qty, revenue: cur.revenue + qty * price });
+    }
+  return m;
+}
 
 type DishRow = {
   it: MenuItem;
@@ -94,11 +110,15 @@ export function ReportsAdmin({
       (a, b) => a + b,
       0,
     );
+  // Live: every figure below is a sum over the venue's paid orders (lib/live-sales.ts).
+  const salesRead = hqSales.use();
+  const periodSales = LIVE ? salesIn(start, len) : [];
+  const prevSales = LIVE ? salesIn(start + len, len) : [];
   const takings = sumDays(start);
   const prev = sumDays(start + len);
-  const bills = Math.round(takings / 1_020_000);
-  const prevBills = Math.round(prev / 1_000_000);
-  const tips = Math.round(takings * 0.055);
+  const bills = LIVE ? periodSales.length : Math.round(takings / 1_020_000);
+  const prevBills = LIVE ? prevSales.length : Math.round(prev / 1_000_000);
+  const tips = LIVE ? sum(periodSales, "tip") : Math.round(takings * 0.055);
   const label = (() => {
     const end = dayDate(start);
     const from = dayDate(start + len - 1);
@@ -114,6 +134,42 @@ export function ReportsAdmin({
   // Dishes: quantity per period from popularity and price, cost from tech cards where they exist.
   const dishes = useMemo<DishRow[]>(() => {
     const cats = menu.categories;
+    if (LIVE) {
+      const now = soldBy(salesIn(start, len));
+      const before = soldBy(salesIn(start + len, len));
+      const rows = cats.flatMap((c) =>
+        c.items
+          .filter((it) => now.has(it.id))
+          .map((it) => {
+            const { qty, revenue } = now.get(it.id)!;
+            const recipe = RECIPES.find((r) => r.dish.toLowerCase() === dish(it.name).toLowerCase());
+            // Cost only from a tech card; without one it stays 0 rather than guessed.
+            const unitCost = recipe
+              ? recipe.uses.reduce((n, [id, q]) => n + (STOCK.find((x) => x.id === id)?.cost ?? 0) * q, 0)
+              : 0;
+            const cost = Math.round(qty * unitCost);
+            return {
+              it,
+              cat: dish(c.name),
+              qty,
+              revenue,
+              cost,
+              margin: revenue - cost,
+              pct: revenue ? Math.round(((revenue - cost) / revenue) * 100) : 0,
+              share: 0,
+              abc: "C" as const,
+              prevQty: Math.max(1, before.get(it.id)?.qty ?? 0),
+            };
+          }),
+      );
+      const total = Math.max(1, rows.reduce((n, r) => n + r.revenue, 0));
+      const sorted = [...rows].sort((a, b) => b.revenue - a.revenue);
+      let run = 0;
+      return sorted.map((r) => {
+        run += r.revenue / total;
+        return { ...r, share: (r.revenue / total) * 100, abc: run <= 0.8 ? "A" : run <= 0.95 ? "B" : "C" };
+      });
+    }
     const rows = cats.flatMap((c) =>
       c.items
         .filter((i) => i.price > 0)
@@ -166,7 +222,9 @@ export function ReportsAdmin({
       share: (r.revenue / total) * 100,
       abc: cum[i]! <= 0.8 ? "A" : cum[i]! <= 0.95 ? "B" : "C",
     }));
-  }, [menu, dish, period, back, len]);
+    // salesRead: read again when new sales arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu, dish, period, back, len, start, salesRead]);
   const dishTotal = dishes.reduce((n, r) => n + r.revenue, 0);
   const catRows = menu.categories
     .map((c) => {
@@ -181,7 +239,24 @@ export function ReportsAdmin({
       };
     })
     .filter((c) => c.revenue > 0);
-  const staff = TEAM.filter(
+  const staff = LIVE
+    ? TEAM.map((p) => {
+        const mine = periodSales.filter((x) => x.waiterId === p.id);
+        const rev = sum(mine);
+        return {
+          p,
+          rev,
+          bills: mine.length,
+          avg: mine.length ? Math.round(rev / mine.length) : 0,
+          tips: sum(mine, "tip"),
+          hours: 0,
+          perHour: 0,
+          upsell: 0,
+          rating: "—",
+          prev: sum(prevSales.filter((x) => x.waiterId === p.id)),
+        };
+      }).filter((r) => r.bills > 0)
+    : TEAM.filter(
     (p) => p.roles.includes("waiter") || p.roles.includes("bartender"),
   ).map((p, i) => {
     const share = [0.31, 0.27, 0.16, 0.12, 0.1][i] ?? 0.04;
@@ -225,20 +300,32 @@ export function ReportsAdmin({
       when: tr("every Monday"),
     },
   ];
+  if (LIVE) {
+    const total = Math.max(1, takings);
+    for (const p of pays) p.share = sum(periodSales.filter((x) => (x.method ?? "card") === p.id)) / total;
+  }
   const sales = days.map((d) => {
     const t = dayTakings(d);
-    const bl = Math.round(t / 1_020_000);
+    const on = LIVE ? salesOn(d) : [];
+    const bl = LIVE ? on.length : Math.round(t / 1_020_000);
     return {
       d,
       date: dayDate(d),
       takings: t,
       bills: bl,
-      guests: Math.round(bl * 2.4),
-      avg: Math.round(t / bl),
-      tips: Math.round(t * 0.055),
+      guests: LIVE ? on.reduce((n, x) => n + (x.guests ?? 0), 0) : Math.round(bl * 2.4),
+      avg: bl ? Math.round(t / bl) : 0,
+      tips: LIVE ? sum(on, "tip") : Math.round(t * 0.055),
       prev: dayTakings(d + 7),
     };
   });
+  // Live busy hours: takings by weekday and hour over the period, 10:00 to 23:00.
+  const heat = new Map<string, number>();
+  for (const x of periodSales) {
+    const k = `${weekdayOf(x.at)}-${hourOf(x.at)}`;
+    heat.set(k, (heat.get(k) ?? 0) + x.amount);
+  }
+  const heatMax = Math.max(1, ...heat.values());
   const grow = [...dishes].sort(
     (a, b) => b.qty / b.prevQty - a.qty / a.prevQty,
   );
@@ -385,7 +472,7 @@ export function ReportsAdmin({
                     <span
                       className={`block w-full rounded-[4px] ${s.date.getDay() === 0 || s.date.getDay() === 6 ? "bg-g-blue" : "bg-g-blue/45"}`}
                       style={{
-                        height: `${(s.takings / 70e6) * 100}%`,
+                        height: `${(s.takings / (LIVE ? Math.max(1, ...sales.map((x) => x.takings)) : 70e6)) * 100}%`,
                         animation: `rise 0.4s ${Math.min(i, 30) * 15}ms both cubic-bezier(0.22,1,0.36,1)`,
                       }}
                     />
@@ -404,7 +491,7 @@ export function ReportsAdmin({
                 icon={<TrendingUp size={13} strokeWidth={2.4} />}
               >
                 <div className="mt-2 grid gap-1">
-                  {grow.slice(0, 4).map((d) => (
+                  {grow.filter((d) => !LIVE || d.qty > d.prevQty).slice(0, 4).map((d) => (
                     <button
                       key={d.it.id}
                       type="button"
@@ -426,7 +513,12 @@ export function ReportsAdmin({
                 icon={<TrendingDown size={13} strokeWidth={2.4} />}
               >
                 <div className="mt-2 grid gap-1">
+                  {LIVE && !grow.some((d) => d.qty < d.prevQty) && (
+                    <p className="py-1.5 text-[13.5px] text-g-muted">{tr("Nothing sells less than before")}</p>
+                  )}
                   {grow
+                    // Live: only dishes that really sold less than the period before.
+                    .filter((d) => !LIVE || d.qty < d.prevQty)
                     .slice(-4)
                     .reverse()
                     .map((d) => (
@@ -885,14 +977,15 @@ export function ReportsAdmin({
                       const curve =
                         Math.exp(-((hour - 13) ** 2) / 3) * 0.7 +
                         Math.exp(-((hour - 20) ** 2) / 4);
-                      const v =
-                        curve *
-                        (wd === 5 || wd === 6 || wd === 0 ? 1.3 : 1) *
-                        (0.85 + rnd(`${wd}${h}`) * 0.3);
+                      const v = LIVE
+                        ? ((heat.get(`${wd}-${hour}`) ?? 0) / heatMax) * 1.4
+                        : curve *
+                          (wd === 5 || wd === 6 || wd === 0 ? 1.3 : 1) *
+                          (0.85 + rnd(`${wd}${h}`) * 0.3);
                       return (
                         <span
                           key={h}
-                          title={`${hour}:00 · ${compactMoney(v * 6e6)}`}
+                          title={`${hour}:00 · ${compactMoney(LIVE ? (heat.get(`${wd}-${hour}`) ?? 0) : v * 6e6)}`}
                           className="h-8 rounded-[6px] bg-g-blue"
                           style={{
                             opacity: 0.08 + Math.min(1, v / 1.4) * 0.92,
@@ -993,10 +1086,12 @@ function DishSheet({
   );
   const n = Math.min(len, 30);
   const daily = Array.from({ length: n }, (_, i) =>
-    Math.max(0, Math.round((d.qty / len) * (0.5 + rnd(d.it.id + i) * 1.1))),
+    LIVE
+      ? (soldBy(salesOn(n - 1 - i)).get(d.it.id)?.qty ?? 0)
+      : Math.max(0, Math.round((d.qty / len) * (0.5 + rnd(d.it.id + i) * 1.1))),
   );
   const max = Math.max(1, ...daily);
-  const unit = d.cost / d.qty;
+  const unit = d.qty ? d.cost / d.qty : 0;
   const sellers = TEAM.filter(
     (p) => p.roles.includes("waiter") || p.roles.includes("bartender"),
   ).slice(0, 4);
@@ -1153,13 +1248,14 @@ function DaySheet({ back, onClose }: { back: number; onClose: () => void }) {
   const t = dayTakings(back);
   const hours = Array.from({ length: 14 }, (_, h) => {
     const hour = h + 10;
+    if (LIVE) return sum(salesOn(back).filter((x) => hourOf(x.at) === hour));
     return (
       Math.exp(-((hour - 13) ** 2) / 3) * 0.7 +
       Math.exp(-((hour - 20) ** 2) / 4) * (0.85 + rnd(`${back}${h}`) * 0.3)
     );
   });
-  const sum = hours.reduce((a, b) => a + b, 0);
-  const max = Math.max(...hours);
+  const total = Math.max(1e-9, hours.reduce((a, b) => a + b, 0));
+  const max = Math.max(1e-9, ...hours);
   return (
     <Sheet open onClose={onClose} label={tr("Day")}>
       <div className="grid gap-4 px-5 pt-2 pb-10">
@@ -1205,7 +1301,7 @@ function DaySheet({ back, onClose }: { back: number; onClose: () => void }) {
           <p className="mt-2 text-[12.5px] text-g-muted">
             {tr("Peak at {h}:00 · {sum}", {
               h: hours.indexOf(max) + 10,
-              sum: compactMoney((max / sum) * t),
+              sum: compactMoney((max / total) * t),
             })}
           </p>
         </WidgetCard>

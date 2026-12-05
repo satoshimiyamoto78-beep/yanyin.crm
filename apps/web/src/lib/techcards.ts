@@ -35,7 +35,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+
 
 export const techStore = createStore<Record<string, TechCard>>(
   "yanyin:techcards",
-  {},
+  {}, { sync: "venue" }
 );
 
 /** The saved card, else the seed recipe by the dish's English name, else an empty card. */

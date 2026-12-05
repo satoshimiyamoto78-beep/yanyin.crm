@@ -9,7 +9,7 @@ import { createStore } from "./store";
  */
 
 export type Clock = { in?: string; out?: string };
-export const clockStore = createStore<Record<string, Clock>>("yanyin:clock", {});
+export const clockStore = createStore<Record<string, Clock>>("yanyin:clock", {}, { sync: "venue", live: {} });
 
 /** `area`: work of the hall or of a station; a person sees the tasks of the roles they hold. */
 export type Task = { id: string; title: string; to: string; by: string; due?: string; at: string; done?: { at: string }; area?: "hall" | "station" };
@@ -17,7 +17,7 @@ export const tasksStore = createStore<Task[]>("yanyin:tasks-v2", [
   { id: "t-seed-1", title: "@linh change the tablecloth on table 12 before the birthday", to: "staff-linh", by: "staff-huong", due: "17:00", at: "11:40", area: "hall" },
   { id: "t-seed-3", title: "@linh label and date the prepped herbs before the rush", to: "staff-linh", by: "staff-huong", due: "16:30", at: "11:50", area: "station" },
   { id: "t-seed-2", title: "@thao_bar count the syrups after the delivery", to: "staff-thao", by: "staff-huong", due: "15:00", at: "10:10", done: { at: "14:20" } },
-]);
+], { sync: "venue" });
 
 /**
  * One message. `to` is the conversation: missing means the whole shift's chat;
@@ -33,7 +33,7 @@ export const chatStore = createStore<ChatMsg[]>("yanyin:chat-v2", [
   { id: "c3", by: "staff-minh", text: "Taking table 4 while @linh is on break", at: "12:41" },
   { id: "d1", by: "staff-huong", text: "Can you stay until 23:00 on Friday? Big booking at 20:00", at: "11:52", to: dmKey("staff-huong", "staff-linh") },
   { id: "d2", by: "staff-thao", text: "Thanks for the help with the ice earlier", at: "12:05", to: dmKey("staff-thao", "staff-linh") },
-]);
+], { sync: "venue" });
 
 /** How many messages of each conversation a person has seen, keyed "<person>:<thread>". */
 export const chatSeenStore = createStore<Record<string, number>>("yanyin:chat-seen", {});

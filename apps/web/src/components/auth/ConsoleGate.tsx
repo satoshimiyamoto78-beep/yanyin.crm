@@ -4,6 +4,8 @@ import { LogOut, ShieldAlert } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authRpc, failed, signOut, useAccess, type Access, type VenueAccess } from "@/lib/auth";
 import { createStore } from "@/lib/store";
+import { docsState, startDocs } from "@/lib/cloud-docs";
+import { keepLoading, loadHq, loadPlatform } from "@/lib/console-live";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { AuthFrame } from "./LoginApp";
@@ -18,6 +20,59 @@ import { AuthFrame } from "./LoginApp";
 
 export const demoChoice = createStore<boolean>("yanyin:console-demo", false);
 export const LIVE_SITE = process.env.NEXT_PUBLIC_SPLIT === "1";
+
+/**
+ * Before the live console renders: start the document sync and read the
+ * venue (hq) or the platform (core), so every widget opens on real rows.
+ */
+function LiveBoot({
+  surface,
+  access,
+  venue,
+  children,
+}: {
+  surface: "hq" | "core";
+  access: Access;
+  venue: VenueAccess | null;
+  children: ReactNode;
+}) {
+  const tr = useTr();
+  const docs = docsState.use();
+  const [data, setData] = useState<"loading" | "ready" | "error">("loading");
+  const location = venue?.locationId;
+  const self = { id: access.userId, name: access.name || access.email.split("@")[0]!, roles: venue?.roles ?? [] };
+  const selfKey = JSON.stringify(self);
+  useEffect(() => {
+    const me = JSON.parse(selfKey) as typeof self;
+    const load = () =>
+      (surface === "core" ? loadPlatform(me) : loadHq(location!, me)).then((r) =>
+        setData((cur) => (failed(r) ? (cur === "ready" ? "ready" : "error") : "ready")),
+      );
+    const stopDocs = startDocs(surface === "core" ? { scope: "platform" } : { scope: "venue", location });
+    void load();
+    const stopLoad = keepLoading(load);
+    return () => {
+      stopDocs();
+      stopLoad();
+    };
+  }, [surface, location, selfKey]);
+  if (data === "error" || (docs === "error" && data !== "ready"))
+    return (
+      <AuthFrame step={0} onBack={() => {}} title={tr("No connection")} sub={tr("Could not read the venue. Check the internet and try again.")}>
+        <div className="grid gap-3 pt-6">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="press flex h-14 items-center justify-center rounded-full bg-g-blue text-[16px] font-semibold text-white"
+          >
+            {tr("Try again")}
+          </button>
+        </div>
+      </AuthFrame>
+    );
+  if (data !== "ready" || docs === "loading" || docs === "idle") return <Waiting />;
+  return <>{children}</>;
+}
 
 const mounted = () => () => {};
 function useMounted() {
@@ -85,7 +140,13 @@ export function ConsoleGate({
         <NoAccess surface={surface} email={access.email} />
       </CrewPrefsProvider>
     );
-  return <>{children({ access, venue: venue ?? null, live: true })}</>;
+  return (
+    <CrewPrefsProvider>
+      <LiveBoot surface={surface} access={access} venue={venue ?? null}>
+        {children({ access, venue: venue ?? null, live: true })}
+      </LiveBoot>
+    </CrewPrefsProvider>
+  );
 }
 
 function Waiting() {

@@ -4,7 +4,9 @@ import { Banknote, CalendarDays, Moon, Repeat, Send, Stethoscope, Sun } from "lu
 import { useState } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
-import { rnd } from "@/lib/demo-money";
+import { CUR, dayDate, rnd } from "@/lib/demo-money";
+import { LIVE } from "@/lib/live";
+import { salesIn, sum } from "@/lib/live-sales";
 import { hrStore, requestsStore, type HR, type Request } from "@/lib/demo-hr";
 import { TEAM } from "@/lib/demo-team";
 import { logAction } from "@/lib/demo-settings";
@@ -22,9 +24,11 @@ import { useTr } from "@/components/crew/prefs";
  * the request lands in the admin's Requests at once.
  */
 
-const DAYS = 30;
-const TODAY = 19; // demo: 19th of the month, the rest is planned
-const WEEKEND = (d: number) => [6, 7].includes(((d + 5) % 7) + 1); // 1 Nov 2026 is a Sunday
+// Demo: the 19th of a 30-day month; live: the real month (lib/demo-money.ts CUR).
+const DAYS = LIVE ? CUR.total : 30;
+const TODAY = LIVE ? CUR.passed : 19;
+const WEEKEND = (d: number) =>
+  LIVE ? [0, 6].includes(dayDate(TODAY - d).getDay()) : [6, 7].includes(((d + 5) % 7) + 1); // demo: 1 Nov 2026 is a Sunday
 /** A unique id stamp, called only from event handlers. */
 const stamp = () => Date.now();
 
@@ -33,6 +37,8 @@ export function hoursOf(id: string): number[] {
   return Array.from({ length: DAYS }, (_, i) => {
     const d = i + 1;
     if (d > TODAY) return 0;
+    // Live: hours come from clock-ins, which the database does not hold yet, so none are counted.
+    if (LIVE) return 0;
     const r = rnd(id + d);
     if (r < 0.28) return 0;
     return Math.round((7 + rnd(id + "h" + d) * 4) * 2) / 2;
@@ -58,7 +64,8 @@ export function payslipOf(id: string, h: HR | undefined) {
     sub: pay === "hourly" ? `${worked} h × ${compactMoney(rate)}` : pay === "shift" ? `${shifts} × ${compactMoney(rate)}` : "",
     amount: base,
   });
-  const sales = 18_000_000 + Math.round(rnd(id + "s") * 40) * 1_000_000;
+  const mine = LIVE ? salesIn(0, TODAY).filter((x) => x.waiterId === id) : [];
+  const sales = LIVE ? sum(mine) : 18_000_000 + Math.round(rnd(id + "s") * 40) * 1_000_000;
   if (x("sales")) lines.push({ label: "Share of own sales", sub: `${x("sales")}% × ${compactMoney(sales)}`, amount: (sales * x("sales")!) / 100 });
   if (x("perShift")) lines.push({ label: "Bonus per shift", sub: `${shifts} × ${compactMoney(x("perShift")!)}`, amount: shifts * x("perShift")! });
   if (x("night")) lines.push({ label: "Night hours", sub: `${night} h × +${x("night")}%`, amount: (hourRate * night * x("night")!) / 100 });
@@ -66,7 +73,7 @@ export function payslipOf(id: string, h: HR | undefined) {
   if (x("overtime")) lines.push({ label: "Overtime", sub: `${over} h × +${x("overtime")}%`, amount: (hourRate * over * (100 + x("overtime")!)) / 100 });
   for (const l of h?.ledger ?? [])
     lines.push({ label: l.kind === "bonus" ? "Bonus" : l.kind === "fine" ? "Fine" : "Advance", sub: l.note, amount: l.kind === "bonus" ? l.amount : -l.amount });
-  const tips = 900_000 + Math.round(rnd(id + "t") * 30) * 100_000;
+  const tips = LIVE ? sum(mine, "tip") : 900_000 + Math.round(rnd(id + "t") * 30) * 100_000;
   let total = lines.reduce((n, l) => n + l.amount, 0);
   if (x("minimum") && total < x("minimum")!) {
     lines.push({ label: "Monthly minimum", sub: compactMoney(x("minimum")!), amount: x("minimum")! - total });

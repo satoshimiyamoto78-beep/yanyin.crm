@@ -30,7 +30,8 @@ import {
   type AccountId,
   type Expense,
 } from "@/lib/demo-books";
-import { dayTakings, MONTH_FULL, MONTHS, PNL } from "@/lib/demo-money";
+import { LIVE } from "@/lib/live";
+import { CUR, dayTakings, MONTH_FULL, MONTHS, PNL } from "@/lib/demo-money";
 import { Sheet } from "@/components/guest/ui";
 import { WidgetCard } from "@/components/system/Widgets";
 import { Switch } from "@/components/system/Kit";
@@ -673,7 +674,7 @@ export function BudgetView({
   const plan = budgetStore.use();
   const [edit, setEdit] = useState<string | null>(null);
   const [val, setVal] = useState("");
-  const share = m === 5 ? 14 / 30 : 1; // the current month is half gone: compare with the plan so far
+  const share = m === 5 ? CUR.passed / CUR.total : 1; // the current month is half gone: compare with the plan so far
   const totalPlan = LINES.reduce((n, l) => n + (plan[l.id] ?? 0) * share, 0);
   const totalFact = LINES.reduce((n, l) => n + factOf(l.id), 0);
   return (
@@ -797,8 +798,8 @@ export function ForecastView() {
       expenses
         .filter((e) => e.status === "due" && Math.max(0, e.dueIn) === i)
         .reduce((n, e) => n + e.amount, 0) +
-      (i === 1 ? 68_400_000 : i === 16 ? 70_000_000 : 0) +
-      (i === 6 ? 85_600_000 : 0);
+      // Demo: wages and the supplier run; live counts only the bills recorded above.
+      (LIVE ? 0 : (i === 1 ? 68_400_000 : i === 16 ? 70_000_000 : 0) + (i === 6 ? 85_600_000 : 0));
     return { i, income, out };
   });
   let bal = start;

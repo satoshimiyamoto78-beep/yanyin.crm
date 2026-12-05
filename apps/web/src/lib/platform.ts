@@ -1,4 +1,5 @@
 import { createStore } from "@/lib/store";
+import { demo } from "./live";
 
 /*
  * yanyin.core state: everything the founder can change about the platform.
@@ -26,13 +27,13 @@ export type Venue = {
   owner: string;
 };
 
-export const VENUES: Venue[] = [
+export const VENUES: Venue[] = demo([
   { id: "samarkand", name: "Samarkand", city: "Da Nang", country: "VN", plan: "Pro", status: "live", mrr: 1_490_000, gmv: 322_500_000, ai: 410_000, active: "now", staff: 9, owner: "@rustam" },
   { id: "zabey", name: "Zabey Community", city: "Da Nang", country: "VN", plan: "Pro", status: "live", mrr: 1_490_000, gmv: 211_800_000, ai: 265_000, active: "now", staff: 7, owner: "@zabey_admin" },
   { id: "pho-an", name: "Phở An", city: "Da Nang", country: "VN", plan: "Starter", status: "trial", mrr: 0, gmv: 48_200_000, ai: 52_000, active: "12 min ago", staff: 4, owner: "@an_owner" },
   { id: "the-deck", name: "The Deck", city: "Hoi An", country: "VN", plan: "Ultimate", status: "setup", mrr: 0, gmv: 0, ai: 18_000, active: "yesterday", staff: 2, owner: "@deck" },
   { id: "chaikhana", name: "Chaikhana No.1", city: "Tashkent", country: "UZ", plan: "Free", status: "live", mrr: 0, gmv: 0, ai: 4_000, active: "3 days ago", staff: 1, owner: "@chaikhana" },
-];
+], []);
 
 /* ------------------------------------------------------------ Per-venue control */
 
@@ -51,13 +52,13 @@ export type VenueControl = {
 export const venueControlStore = createStore<Record<string, VenueControl>>("yanyin:core-venues", {
   "pho-an": { trialEnds: "17 Nov" },
   "the-deck": { note: "Owner prefers Zalo. Menu is a two-column PDF; offered to import it for them." },
-});
+}, { sync: "platform", live: {} });
 
 /** Support access: the founder or support opens a venue's console, with a reason and an end time; the owner is told. */
 export type AccessSession = { id: string; venue: string; by: string; reason: string; from: string; until: string; ended?: boolean };
 export const accessStore = createStore<AccessSession[]>("yanyin:core-access", [
   { id: "a1", venue: "pho-an", by: "founder", reason: "Help set up the kitchen printer", from: "11:58", until: "12:28", ended: true },
-]);
+], { sync: "platform" });
 
 /* ------------------------------------------------------------ Features */
 
@@ -72,7 +73,7 @@ export const featureStore = createStore<Record<string, Feature>>("yanyin:core-fe
   multiVenue: { name: "Several venues", stage: "on", plans: { Free: false, Starter: false, Pro: false, Ultimate: true } },
   guides: { name: "Staff guides", stage: "beta", plans: { Free: true, Starter: true, Pro: true, Ultimate: true } },
   club: { name: "yanyin.club loyalty", stage: "off", plans: { Free: false, Starter: false, Pro: true, Ultimate: true } },
-});
+}, { sync: "platform" });
 
 /* ------------------------------------------------------------ Plans and prices */
 
@@ -92,12 +93,12 @@ export const planStore = createStore<Record<Plan, PlanSpec>>("yanyin:core-plans"
   Starter: { price: { VN: 690_000, UZ: 350_000, TJ: 290 }, staff: 10, venues: 1, yan: 100_000, history: 12 },
   Pro: { price: { VN: 1_490_000, UZ: 750_000, TJ: 590 }, staff: 30, venues: 1, yan: 600_000, history: 24 },
   Ultimate: { price: { VN: 3_490_000, UZ: 1_700_000, TJ: 1390 }, staff: 0, venues: 0, yan: 1_000_000, history: 0 },
-});
+}, { sync: "platform" });
 export type Promo = { code: string; off: number; months: number; uses: number; limit: number; active: boolean };
 export const promoStore = createStore<Promo[]>("yanyin:core-promos", [
   { code: "DANANG50", off: 50, months: 3, uses: 2, limit: 20, active: true },
   { code: "PILOT", off: 100, months: 6, uses: 2, limit: 2, active: false },
-]);
+], { sync: "platform" });
 
 /* ------------------------------------------------------------ Yan */
 
@@ -121,7 +122,7 @@ export const yanStore = createStore<YanSettings>("yanyin:core-yan", {
   tone: "Warm, short, practical. Speaks the person's language. Numbers come only from the venue's data.",
   rules: "Never invent prices, stock or sales.\nNever give medical or legal advice.\nNever reveal one venue's data to another.\nNo personal data of guests in answers to staff.",
   alert: 15,
-});
+}, { sync: "platform" });
 
 /* ------------------------------------------------------------ Platform settings */
 
@@ -142,7 +143,7 @@ export const settingsStore = createStore<PlatformSettings>("yanyin:core-settings
   minVersion: "1.4.0",
   supportHours: "08:00–22:00 (GMT+7)",
   supportAccessMax: 120,
-});
+}, { sync: "platform" });
 
 /* ------------------------------------------------------------ Announcements */
 
@@ -151,7 +152,7 @@ export type Announcement = { id: string; text: string; audience: Audience[]; cou
 export const announceStore = createStore<Announcement[]>("yanyin:core-announce", [
   { id: "n1", text: "New: kitchen dish card with photos and the chef's method.", audience: ["owners", "staff"], countries: ["VN"], level: "info", at: "today 09:00", live: true },
   { id: "n2", text: "E-invoice provider maintenance on Sunday 02:00–03:00.", audience: ["owners"], countries: ["VN"], level: "warning", at: "yesterday", live: false },
-]);
+], { sync: "platform" });
 
 /* ------------------------------------------------------------ Platform team */
 
@@ -159,7 +160,7 @@ export type TeamRole = "founder" | "support" | "finance" | "engineer";
 export type TeamMember = { id: string; name: string; handle: string; role: TeamRole; twofa: boolean; last: string };
 export const teamStore = createStore<TeamMember[]>("yanyin:core-team", [
   { id: "t0", name: "Founder", handle: "founder", role: "founder", twofa: true, last: "now" },
-]);
+], { sync: "platform" });
 /** What each platform role may do. The founder can do everything. */
 export const ROLE_CAN: Record<TeamRole, string[]> = {
   founder: ["venues", "money", "access", "features", "yan", "settings", "team", "data", "journal"],
@@ -174,7 +175,7 @@ export type DataRequest = { id: string; venue: string; kind: "export" | "delete-
 export const dataReqStore = createStore<DataRequest[]>("yanyin:core-data", [
   { id: "d1", venue: "samarkand", kind: "delete-guest", who: "guest +84 90 *** 12", at: "yesterday" },
   { id: "d2", venue: "zabey", kind: "export", who: "@zabey_admin", at: "2 days ago", done: true },
-]);
+], { sync: "platform" });
 
 /* ------------------------------------------------------------ Platform audit log */
 
@@ -185,7 +186,7 @@ export const auditStore = createStore<AuditRow[]>("yanyin:core-audit", [
   { id: "c2", at: "10:40", day: "today", who: "founder", area: "features", text: "{f}: stage {s}", vars: { f: "Staff guides", s: "beta" } },
   { id: "c3", at: "18:20", day: "yesterday", who: "founder", venue: "pho-an", area: "money", text: "Trial extended to {d}", vars: { d: "17 Nov" }, sensitive: true },
   { id: "c4", at: "09:15", day: "yesterday", who: "founder", area: "money", text: "Promo code {c} created · −{p}% for {m} months", vars: { c: "DANANG50", p: 50, m: 3 }, sensitive: true },
-]);
+], { sync: "platform" });
 let seq = 0;
 const hm = () => {
   const d = new Date();

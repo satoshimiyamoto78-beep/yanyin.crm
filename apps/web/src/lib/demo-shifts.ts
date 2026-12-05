@@ -126,11 +126,11 @@ export const TODAY = 5;
 
 export const scheduleStore = createStore<Record<string, Plan[]>>(
   "yanyin:schedule-v2",
-  WEEK_SEED,
+  WEEK_SEED, { sync: "venue", live: {} }
 );
 export const publishedStore = createStore<boolean>(
   "yanyin:schedule-published",
-  true,
+  true, { sync: "venue", live: false }
 );
 
 /** Who clocked in today and when (the waiter's app does it with one tap at the door). */
@@ -144,7 +144,7 @@ export const clockStore = createStore<
   "staff-minh": { in: "10:07" },
   "staff-lan": { in: "09:58" },
   "staff-an": { in: "11:56" },
-});
+}, { sync: "venue", live: {} });
 
 export type ShiftState = {
   open: boolean;
@@ -157,7 +157,7 @@ export const shiftStore = createStore<ShiftState>("yanyin:shift-v2", {
   openedAt: "09:52",
   openedBy: "huong",
   float: 2_000_000,
-});
+}, { sync: "venue", live: { open: false, openedAt: "", openedBy: "", float: 0 } });
 
 export type ShiftEvent = {
   at: string;
@@ -276,7 +276,7 @@ export const SEED_HISTORY: ShiftReport[] = DAY_TAKINGS.map((m, i) => {
 });
 export const historyStore = createStore<ShiftReport[]>(
   "yanyin:shift-history",
-  SEED_HISTORY,
+  SEED_HISTORY, { sync: "venue" }
 );
 
 export const hm = (h: number) =>

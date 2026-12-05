@@ -87,7 +87,7 @@ export const printersStore = createStore<PrinterDef[]>("yanyin:printers", [
     status: "paper",
     bridge: "Bar tablet",
   },
-]);
+], { sync: "venue" });
 
 export type MoneyRules = {
   vat: number;
@@ -110,7 +110,7 @@ export const moneyRulesStore = createStore<MoneyRules>("yanyin:money-rules", {
   tipsAsk: true,
   tipsTo: "person",
   rounding: "1000",
-});
+}, { sync: "venue" });
 
 export type Discount = {
   id: string;
@@ -159,7 +159,7 @@ export const discountsStore = createStore<Discount[]>("yanyin:discounts", [
     reason: true,
     on: true,
   },
-]);
+], { sync: "venue" });
 export type Promo = {
   id: string;
   name: string;
@@ -197,7 +197,7 @@ export const promosStore = createStore<Promo[]>("yanyin:promos", [
     to: "23:00",
     on: false,
   },
-]);
+], { sync: "venue" });
 
 export type Hours = {
   week: { open: boolean; from: string; to: string }[];
@@ -238,7 +238,7 @@ export const hoursStore = createStore<Hours>("yanyin:hours", {
     { id: "h3", date: "29 Jan", label: "Tết (Lunar New Year)", closed: true },
     { id: "h4", date: "30 Jan", label: "Tết, day 2", closed: true },
   ],
-});
+}, { sync: "venue", live: { week: [0, 1, 2, 3, 4, 5, 6].map(() => ({ open: true, from: "10:00", to: "23:00" })), kitchenStops: 30, holidays: [] } });
 
 export type Regional = {
   legal: string;
@@ -255,7 +255,7 @@ export const regionalStore = createStore<Regional>("yanyin:regional", {
   staffLang: "auto",
   receiptFooter: "Thank you! Wi-Fi: Samarkand_Guest",
   invoiceSeries: "1C26TSK",
-});
+}, { sync: "venue", live: { legal: "", currency: "VND", timezone: "Asia/Ho_Chi_Minh", staffLang: "auto", receiptFooter: "", invoiceSeries: "" } });
 
 /* ------------------------------------------------------------ Journal */
 
@@ -412,7 +412,7 @@ export const journalStore = createStore<JournalRow[]>("yanyin:journal", [
     text: "Paid supplier Hải Sản Đà Nẵng · 3,450,000 ₫",
     sensitive: true,
   },
-]);
+], { sync: "venue" });
 let seq = 0;
 /** Every change goes here: who, when, where, what. */
 export function logAction(

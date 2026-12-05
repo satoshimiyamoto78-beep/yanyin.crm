@@ -166,7 +166,7 @@ export const SEED_MOVES: Move[] = (() => {
   });
   return out;
 })();
-export const movesStore = createStore<Move[]>("yanyin:moves", SEED_MOVES);
+export const movesStore = createStore<Move[]>("yanyin:moves", SEED_MOVES, { sync: "venue" });
 
 export const balanceOf = (id: AccountId, moves: Move[]) => {
   const a = ACCOUNTS.find((x) => x.id === id)!;
@@ -308,7 +308,7 @@ export const SEED_EXPENSES: Expense[] = [
 ];
 export const expensesStore = createStore<Expense[]>(
   "yanyin:expenses-v2",
-  SEED_EXPENSES,
+  SEED_EXPENSES, { sync: "venue" }
 );
 
 /** The month's plan per P&L line (what the owner allows), in VND. */
@@ -328,7 +328,7 @@ export const SEED_BUDGET: Record<string, number> = {
 };
 export const budgetStore = createStore<Record<string, number>>(
   "yanyin:budget",
-  SEED_BUDGET,
+  SEED_BUDGET, { sync: "venue", live: {} }
 );
 
 /** Months the owner closed (no more changes; the accountant gets the package). */
@@ -337,4 +337,4 @@ export const closedStore = createStore<string[]>("yanyin:closed-months", [
   "Jul",
   "Aug",
   "Sep",
-]);
+], { sync: "venue" });

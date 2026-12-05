@@ -87,7 +87,7 @@ export const settingsStore = createStore<Settings>("yanyin:venue-settings", {
     { id: "t1", name: "Kitchen tablet", station: "Hot kitchen", seen: "now" },
     { id: "t2", name: "Bar tablet", station: "Bar", seen: "now" },
   ],
-});
+}, { sync: "venue", live: { name: "", address: "", langs: ["en", "vi", "ru"], photo: ["landscape"], wifiName: "", wifiPass: "", pay: { cash: true, card: true, vietqr: true, momo: false }, einvoice: [], tax: "", tablets: [] } });
 const PAIR_CODE = "4827";
 
 type Page =
@@ -188,7 +188,7 @@ export function SettingsAdmin({
             icon={FileCheck2}
             title={tr("E-invoices")}
             sub={
-              s.einvoice[0] === "none"
+              !s.einvoice[0] || s.einvoice[0] === "none"
                 ? tr("Not connected")
                 : `${s.einvoice[0]!.toUpperCase()} · ${tr("connected")}`
             }

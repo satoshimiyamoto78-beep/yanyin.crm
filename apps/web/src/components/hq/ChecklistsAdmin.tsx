@@ -25,6 +25,9 @@ import { Sheet } from "@/components/guest/ui";
 import { PersonPic } from "@/components/system/PersonPic";
 import { WidgetCard } from "@/components/system/Widgets";
 import { useTr } from "@/components/crew/prefs";
+import { EmptyState } from "@/components/system/Kit";
+import { LIVE } from "@/lib/live";
+import { shiftStore } from "@/lib/demo-shifts";
 import { templateStore, TemplateEditor } from "./PeopleAdmin";
 import { Ring } from "./ShiftsAdmin";
 
@@ -73,6 +76,8 @@ export function ChecklistsAdmin({
 }) {
   const tr = useTr();
   const saved = templateStore.use();
+  const shiftOpen = shiftStore.use().open;
+  const now = LIVE ? new Date().toTimeString().slice(0, 5) : NOW;
   const [tab, setTab] = useState<Tab>("today");
   const [edit, setEdit] = useState<string | null>(null);
   const [day, setDay] = useState<{ key: string; d: number } | null>(null);
@@ -83,8 +88,10 @@ export function ChecklistsAdmin({
     tpl: tplOf(l.key),
     run: runs[l.key]!,
     color: COLORS[i % 3]!,
-    p: checklistProgress(tplOf(l.key), runs[l.key]!, NOW),
-  }));
+    p: checklistProgress(tplOf(l.key), runs[l.key]!, now),
+  }))
+    // Live: nothing is late while the shift is closed.
+    .map((r) => (LIVE && !shiftOpen ? { ...r, p: { ...r.p, late: [] } } : r));
   const done = rows.reduce((n, r) => n + r.p.done, 0);
   const total = rows.reduce((n, r) => n + r.p.total, 0);
   const name = (id: string) => team.find((p) => p.id === id);
@@ -312,7 +319,14 @@ export function ChecklistsAdmin({
           </>
         )}
 
-        {tab === "history" && (
+        {tab === "history" && LIVE && (
+          <EmptyState
+            art="checklist"
+            title={tr("No history yet")}
+            text={tr("Each closed shift adds its lists here.")}
+          />
+        )}
+        {tab === "history" && !LIVE && (
           <>
             <WidgetCard
               title={tr("Two weeks")}

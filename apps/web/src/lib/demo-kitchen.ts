@@ -8,6 +8,9 @@ import {
   type MenuItem,
   type Station,
 } from "@yanyin/domain";
+import { LIVE } from "./live";
+import { hqLive } from "./console-live";
+import { liveKitchenOf } from "./hq-floor-live";
 
 /*
  * Demo data for the station screen (bar and kitchen). Samarkand runs three
@@ -96,6 +99,7 @@ const lineOf = (
 
 /** The queue at 12:45 and a pool of orders that keep arriving. */
 export function demoKitchen(menu: Menu) {
+  if (LIVE) return liveKitchenOf(menu, hqLive.get());
   const items = allItems(menu).filter((i) => i.price > 0);
   const find = (re: RegExp) =>
     items.find((i) => re.test(i.name.en ?? "")) ?? items[0]!;

@@ -1,4 +1,5 @@
 import { createStore } from "./store";
+import { demo } from "./live";
 
 /*
  * Demo stock of the pilot venue: what is on the shelves, how fast it goes,
@@ -48,7 +49,7 @@ export type Purchase = {
   lines: PurchaseLine[];
 };
 
-export const SUPPLIERS: Supplier[] = [
+export const SUPPLIERS: Supplier[] = demo([
   {
     id: "meat",
     name: "Da Nang Meat Co.",
@@ -84,9 +85,9 @@ export const SUPPLIERS: Supplier[] = [
     days: "Mon · Thu",
     cats: ["Drinks"],
   },
-];
+], []);
 
-export const STOCK: StockItem[] = [
+export const STOCK: StockItem[] = demo([
   {
     id: "lamb",
     name: "Lamb",
@@ -307,10 +308,10 @@ export const STOCK: StockItem[] = [
     cost: 15_000,
     supplier: "drinks",
   },
-];
+], []);
 
 /** Tech cards: what one portion of a dish takes from stock (written off on every sale). */
-export const RECIPES: { dish: string; uses: [string, number][] }[] = [
+export const RECIPES: { dish: string; uses: [string, number][] }[] = demo([
   {
     dish: "Samarkand plov",
     uses: [
@@ -389,7 +390,7 @@ export const RECIPES: { dish: string; uses: [string, number][] }[] = [
       ["onion", 0.03],
     ],
   },
-];
+], []);
 
 const QTY: Record<string, number> = {
   lamb: 18.5,
@@ -419,7 +420,7 @@ const QTY: Record<string, number> = {
 /** Levels on the shelf now (changes with deliveries, write-offs and counts). */
 export const stockStore = createStore<Record<string, number>>(
   "yanyin:stock",
-  QTY,
+  QTY, { sync: "venue", live: {} }
 );
 
 /** Every change to stock, newest first. */
@@ -442,7 +443,7 @@ export const movementsStore = createStore<Record<string, Movement[]>>(
       { at: "Yesterday", kind: "sale", qty: -6.2, note: "Sales of the day" },
       { at: "Yesterday", kind: "count", qty: -0.4, note: "Evening count" },
     ],
-  },
+  }, { sync: "venue", live: {} }
 );
 
 export const purchasesStore = createStore<Purchase[]>("yanyin:purchases", [
@@ -473,7 +474,7 @@ export const purchasesStore = createStore<Purchase[]>("yanyin:purchases", [
       { item: "beef", qty: 10 },
     ],
   },
-]);
+], { sync: "venue" });
 
 export const daysLeft = (qty: number, perDay: number) =>
   perDay > 0 ? qty / perDay : Infinity;
@@ -505,7 +506,7 @@ export const prepsStore = createStore<Prep[]>("yanyin:preps", [
   { id: "prep-zirvak", name: "Plov base (zirvak)", unit: "kg", uses: [["lamb", 2], ["carrot", 3], ["onion", 1.5], ["oil", 0.8]], yields: 6, keepsHours: 24, qty: 1.4, madeAt: "Today 09:30" },
   { id: "prep-dough", name: "Samsa dough", unit: "kg", uses: [["flour", 3], ["water", 1.5], ["oil", 0.3]], yields: 4.5, keepsHours: 24, qty: 0.6, madeAt: "Today 08:40" },
   { id: "prep-salad", name: "Cut vegetables for salads", unit: "kg", uses: [["tomato", 2], ["cucumber", 2], ["herbs", 0.3]], yields: 4, keepsHours: 12, qty: 2.1, madeAt: "Today 10:15" },
-]);
+], { sync: "venue" });
 /** Days until what is on the shelf expires (the oldest batch). */
 export const expiryStore = createStore<Record<string, number>>("yanyin:expiry", {
   cream: 1,
@@ -514,4 +515,4 @@ export const expiryStore = createStore<Record<string, number>>("yanyin:expiry", 
   chicken: 2,
   lamb: 3,
   tomato: 3,
-});
+}, { sync: "venue", live: {} });

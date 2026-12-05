@@ -195,7 +195,7 @@ const incidentsStore = createStore<Incident[]>("yanyin:core-incidents", [
       { at: "19:07", text: "Reconnected; tickets were kept on the tablets and synced." },
     ],
   },
-]);
+], { sync: "platform" });
 const SERVICES = ["Ordering", "Station screens", "Payments (VietQR)", "E-invoices", "Yan", "Realtime"];
 
 export function IncidentsView({ say }: { say: (t: string) => void }) {

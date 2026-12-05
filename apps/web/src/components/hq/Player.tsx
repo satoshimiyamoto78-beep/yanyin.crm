@@ -28,6 +28,7 @@ import {
 import { useMemo, useState, type ReactNode } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { LIVE } from "@/lib/live";
 import { createStore } from "@/lib/store";
 import { nowHM, tasksStore } from "@/lib/team-stores";
 import { Sheet } from "@/components/guest/ui";
@@ -90,7 +91,7 @@ type Badge = {
 };
 type Extra = { xp: number; quests: string[]; badges: string[]; log: Row[] };
 
-const extras = createStore<Record<string, Extra>>("yanyin:staff-extra", {});
+const extras = createStore<Record<string, Extra>>("yanyin:staff-extra", {}, { sync: "venue" });
 const none: Extra = { xp: 0, quests: [], badges: [], log: [] };
 
 const QUESTS: Quest[] = [
@@ -201,7 +202,7 @@ function player(
     k: number,
     how: string,
     raise: string,
-  ): Skill => ({ id, name, value: 48 + ((s * k) % 47), how, raise });
+  ): Skill => ({ id, name, value: LIVE ? 0 : 48 + ((s * k) % 47), how, raise });
   const skills: Skill[] = [
     hall
       ? skill(

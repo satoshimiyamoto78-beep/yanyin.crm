@@ -93,7 +93,10 @@ import {
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
-import { LiveHq } from "@/components/live/LiveConsoles";
+import { LIVE } from "@/lib/live";
+import { clockStore, shiftStore } from "@/lib/demo-shifts";
+import { hqLive, liveSelf, seedIds } from "@/lib/console-live";
+import { dishIds } from "@/lib/live-station";
 import type { VenueAccess } from "@/lib/auth";
 import { cloudVenue, useMenuPublish } from "@/lib/venue-sync";
 import { AccountPage } from "@/components/crew/Settings";
@@ -161,8 +164,9 @@ type Tab =
   | "venues"
   | "settings";
 type Section = Exclude<Tab, "overview" | "more">;
-const ME = "staff-huong";
-const OWNER = "staff-owner";
+/** Who is signed in: on a live console the real person (ADR-035), in the demo the admin Huong or the owner. */
+const ME = () => (LIVE ? liveSelf.id : "staff-huong");
+const OWNER = () => (LIVE ? liveSelf.id : "staff-owner");
 const noop = () => () => {};
 /** Sections with the books: the owner opens them, the admin does not see them (ADR in docs/04). */
 const OWNER_ONLY: Section[] = ["finance", "reports", "venues"];
@@ -175,15 +179,11 @@ const total5 = (subtotal: number, tip: number) =>
 export function HqApp({ menu }: { menu: Menu }) {
   return (
     <ConsoleGate surface="hq" slug={menu.venue.slug}>
-      {({ access, venue, live }) =>
-        live && access && venue ? (
-          <LiveHq menu={menu} venue={venue} access={access} />
-        ) : (
-          <CrewPrefsProvider>
-            <Console menu={menu} venue={venue} />
-          </CrewPrefsProvider>
-        )
-      }
+      {({ venue }) => (
+        <CrewPrefsProvider>
+          <Console menu={menu} venue={venue} />
+        </CrewPrefsProvider>
+      )}
     </ConsoleGate>
   );
 }
@@ -197,11 +197,13 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const [roles, setRoles] = useState(false);
   const [profileOpen, setAccount] = useState(false);
   // Owner or admin: the same console, the owner also sees money (hq.html?as=owner).
-  const owner = useSyncExternalStore(
+  const asOwner = useSyncExternalStore(
     noop,
     () => new URLSearchParams(window.location.search).get("as") === "owner",
     () => false,
   );
+  // Live: the books open for the venue's owner (and the founder), never by a link.
+  const owner = LIVE ? !!venue?.roles.includes("owner") : asOwner;
   const [quick, setQuick] = useState(false);
   const [inviting, setInviting] = useState(false);
   const desktop = useDesktop();
@@ -213,10 +215,28 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     };
   }, []);
   const [rawTeam, setTeam] = useState<Person[]>(TEAM);
+  // Live: the team is the venue's members, read again with the rest (lib/console-live.ts).
+  const liveRead = hqLive.use();
+  const [teamRead, setTeamRead] = useState(liveRead);
+  if (LIVE && teamRead !== liveRead) {
+    setTeamRead(liveRead);
+    setTeam([...TEAM]);
+  }
+  // Live: on shift = clocked in and not out yet; the time is the real one.
+  const clocks = clockStore.use();
+  const shiftOpen = shiftStore.use().open;
+  const now = LIVE ? new Date().toTimeString().slice(0, 5) : NOW;
   // Everyone's chosen @ID (a waiter may have picked a new one in their app).
   const handles = useHandles();
-  const team = useMemo(() => withHandles(rawTeam, handles), [rawTeam, handles]);
-  const me = team.find((p) => p.id === (owner ? OWNER : ME))!;
+  const team = useMemo(
+    () =>
+      withHandles(
+        LIVE ? rawTeam.map((p) => ({ ...p, onShift: !!clocks[p.id]?.in && !clocks[p.id]?.out })) : rawTeam,
+        handles,
+      ),
+    [rawTeam, handles, clocks],
+  );
+  const me = team.find((p) => p.id === (owner ? OWNER() : ME()))!;
   const [person, setPerson] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [hrFor, setHrFor] = useState<string | null>(null);
@@ -230,7 +250,9 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     "tables" | "kitchen" | "news" | "stop" | "check" | "checklists"
   >("yanyin:hq-strip", ["tables", "kitchen", "news", "stop", "check", "checklists"]);
   const [draft, setDraft] = useState("");
-  const [runs, setRuns] = useState<Record<string, ChecklistRun>>({
+  const [runs, setRuns] = useState<Record<string, ChecklistRun>>(() => LIVE
+    ? { waiter: { ...WAITER_RUN, marks: {} }, bar: { ...BAR_RUN, marks: {} }, kitchen: { ...KITCHEN_RUN, marks: {} } }
+    : {
     waiter: {
       ...WAITER_RUN,
       marks: {
@@ -246,14 +268,22 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const [yan, setYan] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [notice, setNotice] = useState<IslandNotice | null>(null);
-  const baseFloor = useMemo(() => demoFloor(menu), [menu]);
+  // Live: the floor and the kitchen are the database's, read again every 30 s (lib/console-live.ts).
+  const liveData = hqLive.use();
+  const [, idsReady] = useState(0);
+  useEffect(() => {
+    if (LIVE) void dishIds(menu).then((m) => (m.forEach((v, k) => seedIds.set(k, v)), idsReady((n) => n + 1)));
+  }, [menu]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const baseFloor = useMemo(() => demoFloor(menu), [menu, liveData, seedIds.size]);
   // The tables are live: the same state as the waiters, the kitchen and the guests.
   const liveTables = tablesStore(baseFloor).use();
   const floor = useMemo(
     () => ({ ...baseFloor, tables: liveTables }),
     [baseFloor, liveTables],
   );
-  const kitchen = useMemo(() => demoKitchen(menu), [menu]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const kitchen = useMemo(() => demoKitchen(menu), [menu, liveData, seedIds.size]);
   const items = useMemo(() => allItems(menu), [menu]);
   const money = useCallback(
     (n: number) => formatMoney(n, floor.venue.currency, "en"),
@@ -333,21 +363,23 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     .map((o) => o.at)
     .sort()[0];
   const waitMin = oldest
-    ? 12 * 60 + 45 - (Number(oldest.slice(0, 2)) * 60 + Number(oldest.slice(3)))
+    ? Number(now.slice(0, 2)) * 60 + Number(now.slice(3)) - (Number(oldest.slice(0, 2)) * 60 + Number(oldest.slice(3)))
     : 0;
   const lists: { key: string; tpl: ChecklistTemplate; who: string }[] = [
     {
       key: "waiter",
       tpl: WAITER_CHECKLIST,
-      who: `@${team.find((p) => p.id === "staff-linh")?.handle}`,
+      who: LIVE ? "@hall" : `@${team.find((p) => p.id === "staff-linh")?.handle}`,
     },
     { key: "bar", tpl: BAR_CHECKLIST, who: "@bar" },
     { key: "kitchen", tpl: KITCHEN_CHECKLIST, who: "@kitchen" },
   ];
   const progress = lists.map((l) => ({
     ...l,
-    p: checklistProgress(l.tpl, runs[l.key]!, NOW),
-  }));
+    p: checklistProgress(l.tpl, runs[l.key]!, now),
+  }))
+    // Live: nothing is late while the shift is closed.
+    .map((l) => (LIVE && !shiftOpen ? { ...l, p: { ...l.p, late: [] } } : l));
   const stopped = items.filter((i) => stop.includes(i.id));
   const onShift = team.filter((p) => p.onShift);
   const listDone = progress.reduce((n, l) => n + l.p.done, 0);
@@ -449,7 +481,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const send = () => {
     if (!draft.trim() || !recipients.length) return;
     haptic("success");
-    postNews({ by: ME, text: draft.trim(), at: NOW, to: recipients, read: [] });
+    postNews({ by: ME(), text: draft.trim(), at: now, to: recipients, read: [] });
     notify({
       title: tr("Sent to {n} person|Sent to {n} people", {
         n: recipients.length,
@@ -463,7 +495,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     {
       handle: "all",
       label: tr("Everyone on shift"),
-      count: onShift.filter((p) => p.id !== ME).length,
+      count: onShift.filter((p) => p.id !== ME()).length,
     },
     {
       handle: "bar",
@@ -577,7 +609,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
       art: "bell",
       body: (
         <>
-          <TasksAdmin team={team} me={ME} notify={say} />
+          <TasksAdmin team={team} me={ME()} notify={say} />
           {/* Who to write to, one tap: the groups as chips above the field. */}
           <div className="no-scrollbar -mx-5 mt-6 flex gap-2 overflow-x-auto px-5">
             {groups.map((g) => (
@@ -605,7 +637,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
             <MentionInput
               value={draft}
               onChange={setDraft}
-              people={team.filter((p) => p.id !== ME)}
+              people={team.filter((p) => p.id !== ME())}
               groups={groups}
               placeholder={tr(
                 "@linh please check table 7 · @bar new syrups at 14:00",
@@ -706,7 +738,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     },
     venues: {
       title: tr("All venues"),
-      sub: tr("Samarkand and Zabey together and side by side"),
+      sub: tr(LIVE ? "Your venues together and side by side" : "Samarkand and Zabey together and side by side"),
       art: "floor",
       body: <MultiVenue notify={say} />,
     },
@@ -907,9 +939,9 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
                 <div className="mt-9 flex items-center justify-between gap-3 px-5">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[14px] text-white/70">
-                      <span className="size-1.5 shrink-0 rounded-full bg-[#5ce0a0]" />
+                      <span className={`size-1.5 shrink-0 rounded-full ${shiftOpen || !LIVE ? "bg-[#5ce0a0]" : "bg-white/50"}`} />
                       <span className="font-semibold text-white">
-                        {tr("Shift is on")}
+                        {shiftOpen || !LIVE ? tr("Shift is on") : tr("Shift is closed")}
                       </span>
                       <span className="text-white/45">·</span>
                       {tr("Taken today")}
@@ -1276,7 +1308,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
       {person && team.some((x) => x.id === person) && (
         <PersonPage
           p={team.find((x) => x.id === person)!}
-          self={person === ME}
+          self={person === ME()}
           me={me.id}
           disabled={offIds.includes(person)}
           onClose={() => setPerson(null)}
@@ -1325,7 +1357,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
           template={lists.find((l) => l.key === openList)!.tpl}
           run={runs[openList]!}
           onChange={(r) => setRuns((rs) => ({ ...rs, [openList]: r }))}
-          me={ME}
+          me={ME()}
           setBy={CHECKLIST_OWNER}
           onClose={() => setOpenList(null)}
           onFinish={() => undefined}

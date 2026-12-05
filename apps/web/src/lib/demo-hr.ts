@@ -106,7 +106,7 @@ export const SEED_ROLES: RoleDef[] = [
   { id: "cook", name: "Cook", perms: ["stop.edit"] },
   { id: "host", name: "Host", perms: ["orders.take"] },
 ];
-export const rolesStore = createStore<RoleDef[]>("yanyin:roles", SEED_ROLES);
+export const rolesStore = createStore<RoleDef[]>("yanyin:roles", SEED_ROLES, { sync: "venue" });
 
 export type Request = {
   id: string;
@@ -176,7 +176,7 @@ export const SEED_REQUESTS: Request[] = [
 ];
 export const requestsStore = createStore<Request[]>(
   "yanyin:requests",
-  SEED_REQUESTS,
+  SEED_REQUESTS, { sync: "venue" }
 );
 
 export type Invite = {
@@ -204,7 +204,7 @@ export const invitesStore = createStore<Invite[]>("yanyin:invites", [
     sent: "14 Nov",
     status: "sent",
   },
-]);
+], { sync: "venue" });
 
 export type PayType = "hourly" | "salary" | "shift";
 export type LedgerRow = {
@@ -444,12 +444,12 @@ export const SEED_HR: Record<string, HR> = {
     notes: [],
   },
 };
-export const hrStore = createStore<Record<string, HR>>("yanyin:hr", SEED_HR);
+export const hrStore = createStore<Record<string, HR>>("yanyin:hr", SEED_HR, { sync: "venue", live: {} });
 
 /** Per-person exceptions to their roles' rights (true: allowed, false: taken away). */
 export const overridesStore = createStore<
   Record<string, Record<string, boolean>>
->("yanyin:perm-overrides", {});
+>("yanyin:perm-overrides", {}, { sync: "venue" });
 
 /*
  * Joining (docs/07 §93): the venue has one team link. A person installs the
@@ -471,7 +471,7 @@ export const teamLinkStore = createStore<TeamLink>("yanyin:team-link", {
   approve: true,
   role: "waiter",
   joined: 9,
-});
+}, { sync: "venue", live: { code: "", open: false, approve: true, role: "waiter", joined: 0 } });
 export type JoinRequest = {
   id: string;
   name: string;
@@ -500,4 +500,4 @@ export const joinStore = createStore<JoinRequest[]>("yanyin:join-requests", [
     at: "yesterday",
     status: "new",
   },
-]);
+], { sync: "venue" });

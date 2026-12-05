@@ -1,4 +1,6 @@
 import { createStore } from "./store";
+import { demo, fill, LIVE } from "./live";
+import { hqSales, salesOn, sum, todayKey, type Sale } from "./live-sales";
 
 /*
  * Demo money of the pilot venue for the owner's Finance and Reports. Every
@@ -14,18 +16,54 @@ export function rnd(key: string) {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-export const MONTHS = ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"] as const;
-export const MONTH_FULL: Record<(typeof MONTHS)[number], string> = {
+/** The six months Finance shows, oldest first; on a live console the last six calendar months. */
+export const MONTHS: string[] = ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+export const MONTH_YEAR: number[] = [2026, 2026, 2026, 2026, 2026, 2026];
+const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTH_FULL: Record<string, string> = {
+  Jan: "January",
+  Feb: "February",
+  Mar: "March",
+  Apr: "April",
+  May: "May",
   Jun: "June",
   Jul: "July",
   Aug: "August",
   Sep: "September",
   Oct: "October",
   Nov: "November",
+  Dec: "December",
 };
+/** The current month: days passed, its length, the length of the month before. */
+export const CUR = { passed: 14, total: 30, prevTotal: 31 };
 /** Takings per month (November so far: 14 of 30 days). */
-export const TAKINGS = [968e6, 1041e6, 1112e6, 1087e6, 1156e6, 612e6];
-export const NOV_FORECAST = 1294e6;
+export const TAKINGS = demo([968e6, 1041e6, 1112e6, 1087e6, 1156e6, 612e6], [0, 0, 0, 0, 0, 0]);
+export const NOV_FORECAST = demo(1294e6, 0);
+/** The current month's takings at this pace by its end. */
+export const monthForecast = () =>
+  LIVE ? Math.round(((TAKINGS[5] ?? 0) / Math.max(1, CUR.passed)) * CUR.total) : NOV_FORECAST;
+
+/** Live: the months, their takings and the current month's days, from the paid orders. */
+export function applySales(rows: Sale[]) {
+  const [y, mo, d] = todayKey().split("-").map(Number) as [number, number, number];
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const t = new Date(Date.UTC(y, mo - 1 - (5 - i), 1));
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth() };
+  });
+  const key = (yy: number, mm: number) => `${yy}-${String(mm + 1).padStart(2, "0")}`;
+  const by = new Map<string, number>();
+  for (const s of rows) {
+    const k = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit" }).format(new Date(s.at)).slice(0, 7);
+    by.set(k, (by.get(k) ?? 0) + s.amount);
+  }
+  fill(MONTHS, months.map((x) => SHORT[x.m]!));
+  fill(MONTH_YEAR, months.map((x) => x.y));
+  fill(TAKINGS, months.map((x) => by.get(key(x.y, x.m)) ?? 0));
+  CUR.passed = d;
+  CUR.total = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  CUR.prevTotal = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate();
+}
+if (LIVE) applySales(hqSales.get());
 
 export type PnlLine = {
   id: string;
@@ -76,7 +114,8 @@ export const PNL: PnlGroup[] = [
 
 /** A line's amount in month m; fixed costs count by the days passed in the current month. */
 export const lineAmount = (l: PnlLine, takings: number, m: number) =>
-  Math.round(
+  // Live: a cost counts only once it is recorded (Finance, Expenses), never estimated.
+  LIVE ? 0 : Math.round(
     (l.fixed !== undefined
       ? l.fixed * (m === 5 ? 14 / 30 : 1)
       : takings * l.share * (0.94 + rnd(`${l.id}${m}`) * 0.12)) / 1000,
@@ -110,6 +149,7 @@ const WHO: Record<string, string[]> = {
 };
 /** The operations behind a P&L line for a month: what the line is made of. */
 export function entries(lineId: string, total: number, m: number): Entry[] {
+  if (LIVE) return [];
   const who = WHO[lineId] ?? ["Other"];
   const n =
     lineId === "rent" || lineId === "software"
@@ -143,7 +183,7 @@ export function entries(lineId: string, total: number, m: number): Entry[] {
 /** Expenses the owner adds by hand, by month index and line. */
 export const extraStore = createStore<{ m: number; line: string; e: Entry }[]>(
   "yanyin:expenses",
-  [],
+  [], { sync: "venue" }
 );
 
 /** Payroll for November by person: hours, hourly rate, tips, quest bonuses, paid or not. */
@@ -155,7 +195,7 @@ export const PAYROLL: {
   tips: number;
   bonus: number;
   paid: boolean;
-}[] = [
+}[] = demo([
   {
     id: "staff-huong",
     role: "Admin",
@@ -228,10 +268,10 @@ export const PAYROLL: {
     bonus: 0,
     paid: false,
   },
-];
+], []);
 export const paidStore = createStore<string[]>(
   "yanyin:paid",
-  PAYROLL.filter((p) => p.paid).map((p) => p.id),
+  PAYROLL.filter((p) => p.paid).map((p) => p.id), { sync: "venue" }
 );
 
 /** Upcoming payments: the owner's calendar of money going out. */
@@ -240,7 +280,7 @@ export const UPCOMING: {
   text: string;
   amount: number;
   kind: "rent" | "tax" | "payroll" | "supplier";
-}[] = [
+}[] = demo([
   {
     date: "15 Nov",
     text: "Payroll 1–15 November",
@@ -260,10 +300,10 @@ export const UPCOMING: {
     amount: 120_000_000,
     kind: "rent",
   },
-];
+], []);
 
 /** Money on hand now. */
-export const BALANCES: { label: string; amount: number; note: string }[] = [
+export const BALANCES: { label: string; amount: number; note: string }[] = demo([
   {
     label: "Bank account · VPBank",
     amount: 412_800_000,
@@ -276,7 +316,7 @@ export const BALANCES: { label: string; amount: number; note: string }[] = [
   },
   { label: "Safe", amount: 22_150_000, note: "counted at last closing" },
   { label: "MoMo wallet", amount: 3_900_000, note: "withdrawn on Mondays" },
-];
+], []);
 
 /* ------------------------------------------------------------ Reports */
 
@@ -291,12 +331,17 @@ export const PERIOD_DAYS: Record<Period, number> = {
 
 /** Takings of one day, by a day offset back from today (0 = today, 14 Nov 2026). */
 export function dayTakings(back: number) {
+  if (LIVE) return sum(salesOn(back));
   const d = new Date(2026, 10, 14 - back);
   const wd = d.getDay(); // 0 Sun
   const base = [47, 36, 34, 37, 41, 55, 62][wd]! * 1e6;
   return Math.round((base * (0.88 + rnd(`d${back}`) * 0.24)) / 1000) * 1000;
 }
-export const dayDate = (back: number) => new Date(2026, 10, 14 - back);
+export const dayDate = (back: number) => {
+  if (!LIVE) return new Date(2026, 10, 14 - back);
+  const [y, m, d] = todayKey().split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d - back);
+};
 
 export type Refund = {
   date: string;
@@ -306,7 +351,7 @@ export type Refund = {
   amount: number;
   kind: "refund" | "discount";
 };
-export const REFUNDS: Refund[] = [
+export const REFUNDS: Refund[] = demo([
   {
     date: "13 Nov",
     bill: 1029,
@@ -347,4 +392,4 @@ export const REFUNDS: Refund[] = [
     amount: 95_000,
     kind: "discount",
   },
-];
+], []);

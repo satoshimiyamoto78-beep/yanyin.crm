@@ -1,5 +1,8 @@
 import { allItems, type Menu, type MenuItem } from "@yanyin/domain";
-import { createStore } from "./store";
+import { createStore, follow } from "./store";
+import { LIVE } from "./live";
+import { hqLive } from "./console-live";
+import { liveFloorOf } from "./hq-floor-live";
 
 /**
  * Demo floor for the waiter app: tables, open tickets, bookings and today's
@@ -92,6 +95,7 @@ export type FloorData = {
 };
 
 export function demoFloor(menu: Menu): FloorData {
+  if (LIVE) return liveFloorOf(menu, hqLive.get());
   const items = allItems(menu).filter(
     (i) =>
       i.price > 0 &&
@@ -452,9 +456,9 @@ function shared<T>(key: string, seed: () => T): Store<T> {
   return (stores[key] ??= createStore<T>(key, seed()) as Store<unknown>) as Store<T>;
 }
 export const bookingsStore = (floor: FloorData) =>
-  shared<Booking[]>(`yanyin:bookings:${floor.venue.name}`, () => floor.bookings);
+  LIVE ? follow<Booking[]>("bookings", floor.bookings) : shared<Booking[]>(`yanyin:bookings:${floor.venue.name}`, () => floor.bookings);
 export const tablesStore = (floor: FloorData) =>
-  shared<FloorTable[]>(`yanyin:tables:${floor.venue.name}`, () => floor.tables);
+  LIVE ? follow<FloorTable[]>("tables", floor.tables) : shared<FloorTable[]>(`yanyin:tables:${floor.venue.name}`, () => floor.tables);
 /** setState-style setter over a store, so screens can keep their `set(x => …)` code. */
 export const setterOf =
   <T,>(s: Store<T>) =>

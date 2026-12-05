@@ -18,11 +18,13 @@ import {
   UserPlus,
   Wrench,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { haptic } from "@/lib/haptics";
 import { go } from "@/lib/surfaces";
 import { failed } from "@/lib/auth";
 import { inviteOwner, setVenueState, useRealVenues } from "@/lib/platform-live";
+import { dbJournal, platformLive } from "@/lib/console-live";
+import { LIVE } from "@/lib/live";
 import {
   accessStore,
   announceStore,
@@ -1327,7 +1329,10 @@ function AuditList({ rows, empty }: { rows: ReturnType<typeof auditStore.get>; e
 
 export function AuditView() {
   const tr = useTr();
-  const rows = auditStore.use();
+  // Live: the founder's own changes plus everything the database journaled (ADR-035).
+  const mine = auditStore.use();
+  const db = platformLive.use();
+  const rows = useMemo(() => [...mine, ...dbJournal(db)], [mine, db]);
   const [area, setArea] = useState<AuditArea | "all" | "sensitive">("all");
   const [q, setQ] = useState("");
   const shown = rows.filter(
@@ -1364,7 +1369,7 @@ export function CommandStrip({ say, onGo }: { say: Say; onGo: (s: string) => voi
     { icon: Megaphone, label: tr("Announce"), sub: tr("to owners, staff, guests"), tone: "chip-blue", onClick: () => onGo("announce") },
     { icon: Power, label: tr("Yan"), sub: y.on ? tr("Works everywhere") : tr("Paused"), tone: y.on ? "chip-green" : "chip-orange", onClick: () => onGo("ai") },
     { icon: Eye, label: tr("Support access"), sub: sessions.length ? tr("{n} open now", { n: sessions.length }) : tr("None open"), tone: sessions.length ? "chip-orange" : "chip-green", onClick: () => (sessions.length ? onGo("journal") : say(tr("No open support access"))) },
-    { icon: LifeBuoy, label: tr("Support"), sub: tr("2 open questions"), tone: "chip-blue", onClick: () => onGo("support") },
+    { icon: LifeBuoy, label: tr("Support"), sub: LIVE ? tr("No questions") : tr("2 open questions"), tone: "chip-blue", onClick: () => onGo("support") },
   ];
   return (
     <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:grid md:grid-cols-5 md:px-0">
