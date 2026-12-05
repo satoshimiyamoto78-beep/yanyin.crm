@@ -113,6 +113,27 @@ p { margin: 0; }
 .nav.solid.ondark .logo, .nav.solid.ondark .lang:hover { color: #fff; }
 .nav.solid.ondark .lang { color: rgba(255,255,255,.7); }
 
+/* desktop: Find, menu and Yan sit in the header instead of the bottom */
+.nav .right .in { display: flex; gap: 8px; align-items: center; margin-right: 6px; }
+.nav .cap { flex: none; width: 240px; height: 38px; padding-left: 12px; background: rgba(255,255,255,.08); color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.nav .cap .i { color: rgba(255,255,255,.6); }
+.nav .cap input { font-size: 14px; }
+.nav .cap input::placeholder { color: rgba(255,255,255,.6); }
+.nav .cap .sep { background: rgba(255,255,255,.16); height: 20px; }
+.nav .cap .mb { width: 40px; }
+.nav .cap .mb .i { width: 17px; height: 17px; color: #fff; }
+.nav.solid:not(.ondark) .cap { background: var(--fill); color: var(--ink); box-shadow: none; }
+.nav.solid:not(.ondark) .cap .i, .nav.solid:not(.ondark) .cap input::placeholder { color: var(--muted); }
+.nav.solid:not(.ondark) .cap .mb .i { color: var(--ink); }
+.nav.solid:not(.ondark) .cap .sep { background: var(--line); }
+.nav .yanb { width: 38px; height: 38px; box-shadow: 0 8px 20px -8px rgba(47,91,255,.8), inset 0 1px 0 rgba(255,255,255,.4); }
+.nav .yanb::before, .nav .yanb::after { top: 13px; width: 4.5px; height: 9px; }
+.nav .yanb::before { left: 12.5px; } .nav .yanb::after { right: 12.5px; }
+.nav .tip { bottom: auto; top: calc(100% + 12px); border-radius: 16px 4px 16px 16px; transform-origin: top right; transform: translateY(-8px) scale(.96); }
+.nav .tip.on { transform: none; }
+.pane.top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 68px); left: auto; right: max(20px, calc((100vw - 1160px) / 2)); transform: translateY(-10px) scale(.98); transform-origin: top right; width: 400px; }
+.pane.top.on { transform: none; }
+
 /* ---------- bottom dock, as in the app: Find | menu, and Yan beside it ---------- */
 .dock { position: fixed; inset: auto 0 0; z-index: 70; padding: 0 16px max(12px, env(safe-area-inset-bottom, 0px)); pointer-events: none; }
 .dock .in { max-width: 340px; margin: 0 auto; display: flex; gap: 8px; align-items: center; pointer-events: auto; }
@@ -209,8 +230,8 @@ footer { padding-bottom: 90px !important; }
   background: radial-gradient(46% 42% at 50% 34%, rgba(47,91,255,.42), transparent 72%), radial-gradient(30% 24% at 50% 30%, rgba(143,178,255,.22), transparent 70%); }
 .hero-bg::before { content: ""; position: absolute; inset: 0; background: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.3px) 0 0 / 24px 24px; -webkit-mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); mask: radial-gradient(60% 55% at 50% 38%, #000, transparent 75%); }
 .hero-bg::after { content: ""; position: absolute; left: 50%; top: 66%; width: 140%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; box-shadow: 0 -1px 0 rgba(143,178,255,.35), 0 -30px 80px -20px rgba(47,91,255,.35); }
-.hero-vis { position: relative; height: clamp(330px, 48vw, 600px); }
-.hv-laptop { position: absolute; left: 50%; top: 8px; width: min(72%, 760px); transform: translateX(-44%); }
+.hero-vis { position: relative; padding: 8px 0 12px; }
+.hv-laptop { position: relative; left: 50%; width: min(72%, 760px); transform: translateX(-44%); }
 .hv-laptop .lid { padding: 1.2% 1.2% 1.5%; border-radius: 18px 18px 6px 6px; background: linear-gradient(160deg, #4a4e58, #1b1d22 30%, #121317); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 40px 90px -30px rgba(47,91,255,.55); }
 .hv-laptop .scr { aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #fff; }
 .hv-laptop img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -242,9 +263,9 @@ footer { padding-bottom: 90px !important; }
 }
 @media (max-width: 640px) {
   .hero { padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
-  .hero-vis { height: 320px; }
-  .hv-laptop { width: 92%; left: auto; right: -6%; transform: none; top: 8px; }
-  .hero-vis .hv-phone { --w: 120px; left: 0; top: 48px; }
+  .hv-laptop { width: 80%; left: auto; margin-left: auto; transform: none; }
+  .hero-vis .hv-phone { --w: 82px; left: 2%; top: 14px; }
+  .hero-vis { padding-bottom: 20px; }
   .dock .in { max-width: 300px; }
   .hero-low { margin-top: 0; gap: 16px; padding-bottom: 36px; }
   .h1 { font-size: 34px; }
@@ -619,11 +640,7 @@ footer .logo .mk { width: 28px; height: 28px; font-size: 16px; border-radius: 9p
           <h1 class="h1" data-t="h1">Весь ресторан <em>в одной системе</em></h1>
         </div>
         <div class="hero-side">
-          <p class="hero-sub" data-t="sub">QR-меню, касса, кухня, склад и команда. С игрой для персонала и ИИ-помощником Ян.</p>
-          <div class="hero-cta">
-            <a class="btn btn-white" href="#demo"><span class="ic"><svg class="i"><use href="#i-play"/></svg></span><span data-t="cta1">Открыть демо</span></a>
-            <a class="btn btn-line" href="#path"><span data-t="cta2">Как это работает</span><svg class="i"><use href="#i-right"/></svg></a>
-          </div>
+          <p class="hero-sub" data-t="sub">Меню, касса, кухня и команда — с ИИ‑помощником Ян.</p>
           <div class="hero-stats">
             <div><svg class="g"><use href="#g-zap"/></svg><span><b data-t="fa1">1 день</b><small data-t="fa1s">до первого заказа</small></span></div>
             <div><svg class="g"><use href="#g-lang"/></svg><span><b data-t="fa2">Любой язык</b><small data-t="fa2s">меню для гостя</small></span></div>
@@ -865,7 +882,7 @@ document.documentElement.classList.add("js");
     nav1: "Guests", nav2: "Apps", nav3: "Team", nav4: "Yan", nav5: "Countries", navcta: "Demo",
     st: "Pilot live · Samarkand and Zabey, Da Nang",
     h1: 'The whole restaurant <em>in one system</em>',
-    sub: "QR menu, POS, kitchen, stock and team. With a game for staff and Yan, an AI assistant.",
+    sub: "Menu, POS, kitchen and team, with Yan, an AI assistant.",
     cta1: "Open the demo", cta2: "How it works",
     n1b: "Table 7 · QR order", n1s: "2 dishes sent to the kitchen", n2b: "+45,000 ₫ in tips", n2s: "straight to the waiter", n3b: "Quest complete", n3s: "+200 XP for the team",
     tag: "restaurant os", p_nav: "Order path", fa1: "1 day", fa1s: "to the first order", fa2: "Any language", fa2s: "menu for the guest", fa3: "No install", fa3s: "QR in a browser", fa4: "Works offline", fa4s: "the shift never stops",
@@ -1078,7 +1095,10 @@ document.documentElement.classList.add("js");
     box.querySelector(".vbar button").addEventListener("click", () => { removeEventListener("resize", fit); document.documentElement.style.overflow = ""; box.remove(); });
   }
 
-  // ===== Bottom dock: Find | menu, and Yan =====
+  // ===== Bottom dock: Find | menu, and Yan (in the header on a desktop) =====
+  const dockIn = document.querySelector("#dock .in"), navRight = document.querySelector(".nav .right"), deskQ = matchMedia("(min-width: 900px)");
+  function placeDock() { const d = deskQ.matches; if (d) navRight.prepend(dockIn); else document.getElementById("dock").appendChild(dockIn); document.getElementById("pane").classList.toggle("top", d); }
+  placeDock(); deskQ.addEventListener("change", placeDock);
   const inFrame = document.documentElement.hasAttribute("data-frame");
   const pane = document.getElementById("pane"), scrim = document.getElementById("scrim"), find = document.getElementById("find"), mb = document.getElementById("mb"), yanb = document.getElementById("yanb"), tip = document.getElementById("tip");
   const SECS = [["guests", "book", "nav1"], ["apps", "phone", "nav2"], ["path", "list", "p_nav"], ["team", "trophy", "nav3"], ["yan", "chat", "nav4"], ["global", "pin", "nav5"], ["demo", "zap", "navcta"]];
