@@ -62,6 +62,8 @@ import Image from "next/image";
 import { useStopList, withoutStopped } from "@/lib/stoplist";
 import { applyLive, fetchLive, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
+import { applyGames, gamePool, useGames } from "@/lib/games";
+import { useVenuePull, venueStatus } from "@/lib/venue-sync";
 import { MysterySheet } from "./MysterySheet";
 import { OfflineBar } from "@/components/system/Kit";
 import { haptic } from "@/lib/haptics";
@@ -107,6 +109,10 @@ type Notice = IslandNotice;
 export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   // The admin's published menu edits (prices, names, hidden and new dishes) apply at once.
   const edits = menuEdits(seedMenu.venue.slug).use();
+  // What the owner saved in the console (menu, games, the venue's status) reaches this phone within 30 s.
+  useVenuePull(seedMenu.venue.slug);
+  const games = useGames(seedMenu.venue.slug);
+  const status = venueStatus(seedMenu.venue.slug).use();
   // The live layer (ADR-030): prices and sold-out dishes from the database, refreshed every minute.
   const [live, setLive] = useState<LiveOverlay | null>(null);
   useEffect(() => {
@@ -124,8 +130,8 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   }, [seedMenu]);
   const liveMenu = useMemo(() => applyLive(seedMenu, live), [seedMenu, live]);
   const fullMenu = useMemo(
-    () => applyEdits(liveMenu.menu, edits),
-    [liveMenu.menu, edits],
+    () => applyGames(applyEdits(liveMenu.menu, edits), games),
+    [liveMenu.menu, edits, games],
   );
   // Dishes a station marked as run out disappear at once (the full menu still resolves cart lines).
   const localStop = useStopList();
@@ -134,6 +140,9 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
     [localStop, liveMenu.soldOut],
   );
   const menu = useMemo(() => withoutStopped(fullMenu, stop), [fullMenu, stop]);
+  // The games pick only from dishes the owner allowed.
+  const rouletteMenu = useMemo(() => gamePool(menu, games.roulette.exclude), [menu, games.roulette.exclude]);
+  const mysteryMenu = useMemo(() => gamePool(menu, games.mystery.exclude), [menu, games.mystery.exclude]);
   const brand = venueBrand(menu.venue);
   const { currency } = menu.venue;
   const items = useMemo(() => allItems(fullMenu), [fullMenu]);
@@ -385,6 +394,8 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
     [menu, lang, currency, lines, view],
   );
 
+  if (status !== "open") return <VenuePaused name={menu.venue.name} lang={lang} closed={status === "closed"} />;
+
   return (
     <div className="app-column-page min-h-dvh bg-g-bg text-g-ink">
       <OfflineBar text={ui(lang, "offline")} />
@@ -525,6 +536,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
               title={ui(lang, "qaBill")}
               sub={ui(lang, "askBillHint")}
             />
+            {games.roulette.on && (
             <StripWide
               onClick={() => setSheet("roulette")}
               corner={
@@ -535,12 +547,15 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
               title={ui(lang, "qaRoulette")}
               sub={ui(lang, "qaRouletteShort")}
             />
-            <StripWide
-              onClick={() => setSheet("mystery")}
-              art={<ArtTile name="cards" size={38} bare />}
-              title={ui(lang, "qaMystery")}
-              sub={ui(lang, "qaMysterySub")}
-            />
+            )}
+            {games.mystery.on && (
+              <StripWide
+                onClick={() => setSheet("mystery")}
+                art={<ArtTile name="cards" size={38} bare />}
+                title={ui(lang, "qaMystery")}
+                sub={ui(lang, "qaMysterySub")}
+              />
+            )}
             {halves && (
               <StripWide
                 onClick={() => setItem(halves)}
@@ -616,7 +631,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
               )
                 say("added", <Plus size={18} strokeWidth={2.25} />);
             }}
-            onRoulette={() => setSheet("roulette")}
+            onRoulette={games.roulette.on ? () => setSheet("roulette") : undefined}
           />
         </Reveal>
 
@@ -742,7 +757,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
         onClose={() => setSheet(null)}
         lang={lang}
         currency={currency}
-        menu={menu}
+        menu={mysteryMenu}
         onTake={(items) => {
           setSheet(null);
           items.forEach((it) => addToCart(it, undefined, [], 1));
@@ -887,7 +902,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
       <RouletteSheet
         open={sheet === "roulette"}
         onClose={() => setSheet(null)}
-        menu={menu}
+        menu={rouletteMenu}
         lang={lang}
         onAddAll={(picked, guests) => {
           setLines((prev) =>
@@ -1008,10 +1023,10 @@ function Hero({
   itemById: Map<string, MenuItem>;
   onOpen: (it: MenuItem) => void;
   onAdd: (it: MenuItem) => void;
-  onRoulette: () => void;
+  onRoulette?: () => void;
 }) {
   const slides = brand.hero.filter(
-    (s) => s.kind === "roulette" || itemById.has(s.itemId),
+    (s) => (s.kind === "roulette" ? !!onRoulette : itemById.has(s.itemId)),
   );
   const [index, setIndex] = useState(0);
   return (
@@ -1033,7 +1048,7 @@ function Hero({
                 role="button"
                 tabIndex={0}
                 onClick={onRoulette}
-                onKeyDown={(e) => e.key === "Enter" && onRoulette()}
+                onKeyDown={(e) => e.key === "Enter" && onRoulette?.()}
                 className="aurora block h-[300px] w-full cursor-pointer rounded-[26px] text-left"
                 aria-label={ui(lang, "roulette")}
               >
@@ -1344,5 +1359,21 @@ function ClosedBar({ text }: { text: string }) {
         <span className="size-2 shrink-0 rounded-full bg-g-orange" /> {text.replace("{t}", next)}
       </span>
     </div>
+  );
+}
+
+/** The founder paused the venue (or it was deleted): no menu, no orders, a plain word to the guest. */
+function VenuePaused({ name, lang, closed }: { name: string; lang: Lang; closed: boolean }) {
+  const text = closed
+    ? { en: "This menu is no longer available.", ru: "Это меню больше недоступно.", vi: "Thực đơn này không còn khả dụng." }
+    : { en: "The menu is paused for a while. Please ask the staff, they will take your order.", ru: "Меню временно недоступно. Позовите сотрудника, он примет заказ.", vi: "Thực đơn tạm dừng. Vui lòng gọi nhân viên để gọi món." };
+  return (
+    <main className="grid min-h-dvh place-items-center bg-g-bg px-8 text-center text-g-ink">
+      <div className="max-w-[360px]">
+        <ArtTile name="menu" size={72} bare />
+        <h1 className="mt-5 text-[26px] leading-tight font-bold tracking-[-0.02em]">{name}</h1>
+        <p className="mt-2 text-[15px] leading-snug text-g-muted">{text[lang as "en" | "ru" | "vi"] ?? text.en}</p>
+      </div>
+    </main>
   );
 }

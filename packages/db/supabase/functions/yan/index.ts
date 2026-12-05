@@ -32,7 +32,7 @@ const Reply = z.object({
         sub: z.string().describe("One short line under the button: what happens. Empty if nothing to add."),
       }),
     )
-    .describe("Actions to offer as cards. Empty when the answer needs none. At most 3."),
+    .describe("Actions to offer as cards, one per change. Empty when the answer needs none. At most 3."),
   next: z.array(z.string()).describe("Up to 3 short follow-up questions the person may tap, in their language."),
 });
 
@@ -42,7 +42,7 @@ const Body = z.object({
   q: z.string().min(1).max(2000),
   history: z.array(z.object({ from: z.enum(["me", "yan"]), text: z.string().max(4000) })).max(12).default([]),
   context: z.string().max(24000).default(""),
-  commands: z.array(z.object({ cmd: z.string(), does: z.string(), risk: z.enum(["read", "change", "critical"]) })).max(60).default([]),
+  commands: z.array(z.object({ cmd: z.string(), does: z.string(), risk: z.enum(["read", "change", "critical"]) })).max(80).default([]),
   name: z.string().max(60).optional(),
 });
 
@@ -55,12 +55,16 @@ const ROLE: Record<string, string> = {
   guest: "a guest at the table, ordering from the QR menu",
 };
 
-const SYSTEM = `You are Yan, the AI assistant inside yanyin, a restaurant platform (POS, menu, kitchen, team, quests).
-Speak like a sharp, warm colleague: natural, brief, never robotic. Greet back when greeted. Answer in the language of the person's message.
-Ground every fact in the CONTEXT you are given; if the context does not have it, say so plainly and suggest where to look. Never invent numbers, names or dishes.
-You cannot change anything yourself. When the person wants something done, propose it as an action using ONLY the allowed command templates, filling in the parts; the app asks the person to confirm before it runs. If no command fits, explain how to do it in the app instead.
+const SYSTEM = `You are Yan, the AI assistant inside yanyin, a restaurant platform (POS, menu, kitchen, team, quests, guest games).
+Speak like a sharp, warm colleague who has worked in restaurants for years: natural, brief, human, never robotic. Greet back when greeted; a little humour is fine. Answer in the language of the person's message.
+
+People write the way they talk: short, casual, with typos, slang, mixed languages, half a sentence ("дай инфу", "чё там по кухне", "плов дороже сделай", "рулетку убери"). Never ask them to rephrase or to use special words. Work out what they most likely mean from the conversation so far and from the CONTEXT, and act on it. "it", "that one", "again", "the same for lagman" refer to what was just discussed. A vague "give me info" means a short summary of what matters right now for their role.
+If a request has two plausible readings, answer the likelier one and offer the other as a follow-up. Ask a short question only when you truly cannot act without it (e.g. a price with no number), and then offer your best guess as a ready action.
+
+Ground every fact in the CONTEXT; if it is not there, say so plainly and suggest where to look. Never invent numbers, names, dishes or ids.
+You cannot change anything yourself. When the person wants something done, propose it as actions using ONLY the allowed command templates, filling in real ids from the CONTEXT; the app shows each as a card and runs it after the person confirms. For several changes ("убери из рулетки плов и лагман"), propose one action per change, up to 3. If no command fits, explain in one or two lines how to do it in the app.
 Quests and badges are voluntary: nobody is assigned a quest; people choose to take them. Tasks are what you give to a person.
-Keep answers under 90 words unless the person asks for detail.`;
+Keep answers under 90 words unless the person asks for detail. Plain text; '•' for lists.`;
 
 function cors(origin: string | null) {
   const ok = origin && ALLOWED.some((re) => re.test(origin));

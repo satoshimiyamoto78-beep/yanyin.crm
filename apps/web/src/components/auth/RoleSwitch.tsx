@@ -6,6 +6,8 @@ import { Sheet } from "@/components/guest/ui";
 import { ArtTile } from "@/components/system/Art";
 import { useTr } from "@/components/crew/prefs";
 import { LOGIN_HREF, SEATS } from "./demo-account";
+import { sessionStore, signOut } from "@/lib/auth";
+import { demoChoice } from "./ConsoleGate";
 
 /**
  * "I am now…": one person, several roles (an admin who also waits tables).
@@ -14,6 +16,7 @@ import { LOGIN_HREF, SEATS } from "./demo-account";
  */
 export function RoleSwitch({ current, onClose }: { current: string; onClose: () => void }) {
   const tr = useTr();
+  const session = sessionStore.use();
   return (
     <Sheet open onClose={onClose} label={tr("Switch role")} title={false}>
       <div className="px-5 pt-1 pb-10">
@@ -51,7 +54,19 @@ export function RoleSwitch({ current, onClose }: { current: string; onClose: () 
             );
           })}
         </div>
-        <a href={LOGIN_HREF} onClick={() => haptic("light")} className="press mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold text-[#e5484d]">
+        {session && <p className="mt-6 truncate px-1 text-center text-[13px] text-g-muted">{tr("Signed in as {who}", { who: session.email })}</p>}
+        <a
+          href={LOGIN_HREF}
+          onClick={(e) => {
+            haptic("light");
+            // A real account signs out here and comes back to the sign-in; the demo goes to the demo door.
+            if (session || demoChoice.get()) {
+              e.preventDefault();
+              demoChoice.set(false);
+              void signOut().then(() => window.location.reload());
+            }
+          }}
+          className="press mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-g-fill text-[15px] font-semibold text-[#e5484d]">
           <LogOut size={17} strokeWidth={2.2} /> {tr("Sign out")}
         </a>
       </div>

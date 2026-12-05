@@ -1,5 +1,6 @@
 "use client";
 
+import { useVenuePull } from "@/lib/venue-sync";
 import {
   AlertTriangle,
   Ban,
@@ -203,6 +204,8 @@ export function StationApp({ menu }: { menu: Menu }) {
 }
 
 function Screen({ menu }: { menu: Menu }) {
+  // Dish names follow the owner's saved menu.
+  useVenuePull(menu.venue.slug);
   const tr = useTr();
   const locale = useLocale();
   const dish = useDish();

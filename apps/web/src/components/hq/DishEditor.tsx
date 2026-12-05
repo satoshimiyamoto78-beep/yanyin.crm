@@ -25,6 +25,8 @@ import type {
   Station,
 } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { failed, shrinkPhoto, uploadPhoto } from "@/lib/auth";
+import { cloudVenue } from "@/lib/venue-sync";
 import { STOCK } from "@/lib/demo-stock";
 import {
   cardCost,
@@ -108,6 +110,8 @@ export function DishEditor({
     edit.photos ??
       ((edit.photo ?? item?.photo) ? [edit.photo ?? item!.photo!] : []),
   );
+  const [uploading, setUploading] = useState(0);
+  const [uploadError, setUploadError] = useState("");
   const [cat, setCat] = useState(categoryId);
   const [hidden, setHidden] = useState(!!edit.hidden);
   const [tech, setTech] = useState(false);
@@ -136,7 +140,8 @@ export function DishEditor({
   const p = Number(price.replace(/\D/g, ""));
   const cost = cardCost(card);
   const margin = p ? Math.round(((p - cost) / p) * 100) : 0;
-  const ok = name.trim().length > 1 && p > 0;
+  // A photo still on its way would be saved as a local preview only, so saving waits for it.
+  const ok = name.trim().length > 1 && p > 0 && uploading === 0;
   const fileId = useId();
   const category = categories.find((c) => c.id === cat);
 
@@ -298,14 +303,30 @@ export function DishEditor({
               );
               if (files.length) {
                 haptic("success");
-                setPhotos([
-                  ...photos,
-                  ...files.map((f) => URL.createObjectURL(f)),
-                ]);
+                const local = files.map((f) => URL.createObjectURL(f));
+                setPhotos([...photos, ...local]);
+                // Signed in to a real venue: each photo goes to the venue's storage and its web address replaces the preview.
+                const org = cloudVenue.get()?.orgId;
+                if (org)
+                  files.forEach((f, k) => {
+                    setUploading((n) => n + 1);
+                    void shrinkPhoto(f)
+                      .then((b) => uploadPhoto(org, b))
+                      .then((url) => {
+                        if (failed(url)) setUploadError(url.error);
+                        else setPhotos((ps) => ps.map((x) => (x === local[k] ? url : x)));
+                      })
+                      .finally(() => setUploading((n) => n - 1));
+                  });
               }
               e.target.value = "";
             }}
           />
+          {(uploading > 0 || uploadError) && (
+            <p className={`px-1 text-[12.5px] font-semibold ${uploadError ? "text-[#e5484d]" : "text-g-blue"}`}>
+              {uploadError ? tr(uploadError) : tr("Uploading photos…")}
+            </p>
+          )}
           <p className="px-1 text-[12px] text-g-muted">
             {tr(
               "Up to 5 photos. The first is the cover guests see in the menu; the rest open on the dish page.",

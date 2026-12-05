@@ -92,6 +92,9 @@ import {
   type FindItem,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { ConsoleGate } from "@/components/auth/ConsoleGate";
+import type { VenueAccess } from "@/lib/auth";
+import { cloudVenue, useMenuPublish } from "@/lib/venue-sync";
 import { AccountPage } from "@/components/crew/Settings";
 import { MenuAdmin } from "./MenuAdmin";
 import { FloorAdmin, OrdersAdmin } from "./OpsAdmin";
@@ -170,13 +173,17 @@ const total5 = (subtotal: number, tip: number) =>
 
 export function HqApp({ menu }: { menu: Menu }) {
   return (
-    <CrewPrefsProvider>
-      <Console menu={menu} />
-    </CrewPrefsProvider>
+    <ConsoleGate surface="hq" slug={menu.venue.slug}>
+      {({ venue }) => (
+        <CrewPrefsProvider>
+          <Console menu={menu} venue={venue} />
+        </CrewPrefsProvider>
+      )}
+    </ConsoleGate>
   );
 }
 
-function Console({ menu }: { menu: Menu }) {
+function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const tr = useTr();
   const dish = useDish();
   const scheme = useScheme();
@@ -256,6 +263,11 @@ function Console({ menu }: { menu: Menu }) {
     setNotice(n);
     setTimeout(() => setNotice((c) => (c === n ? null : c)), 2800);
   };
+  // Signed in to a real venue: the menu and the games save to the database and reach every phone.
+  useMenuPublish(menu, venue, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
+  useEffect(() => {
+    cloudVenue.set(venue);
+  }, [venue]);
   // Picking a section closes whatever page or sheet is on top, so the new section is what you see.
   const go = (t: Tab) => {
     haptic("light");
@@ -1328,6 +1340,7 @@ function Console({ menu }: { menu: Menu }) {
             stop,
             team,
             me: me.id,
+            slug: menu.venue.slug,
             find: [
               ...navGroups.flatMap((g) =>
                 g.items.map((x) => ({

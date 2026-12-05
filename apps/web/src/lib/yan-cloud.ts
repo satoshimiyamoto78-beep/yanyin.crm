@@ -14,6 +14,10 @@ const URL = "https://jsakozxrtxoekbyuufcv.supabase.co/functions/v1/yan";
 /** A publishable key: safe in the browser; the function also checks the origin. */
 const KEY = "sb_publishable_E16DoK8cDJZVDR8EvYZLUQ_oePz2uoj";
 
+let restUntil = 0;
+/** True while the cloud brain is known to be unavailable (no key, refused). */
+export const cloudResting = () => Date.now() < restUntil;
+
 export type CloudRole = "crew" | "hq" | "owner" | "core" | "guest" | "kitchen";
 export type CloudCommand = { cmd: string; does: string; risk: Risk };
 
@@ -28,6 +32,8 @@ export async function askCloud(a: {
   timeoutMs?: number;
 }): Promise<AgentReply | null> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  // No key yet, or the brain refused: the apps answer from their own rules for a while instead of waiting each time.
+  if (Date.now() < restUntil) return null;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), a.timeoutMs ?? 15000);
   try {
@@ -45,7 +51,11 @@ export async function askCloud(a: {
       }),
       signal: ctl.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 503 || res.status === 403) restUntil = Date.now() + 10 * 60_000;
+      else if (res.status === 429) restUntil = Date.now() + 30_000;
+      return null;
+    }
     const j = (await res.json()) as { text?: string; acts?: { cmd: string; label: string; sub?: string; risk: Risk }[]; next?: string[] };
     if (!j.text) return null;
     return { text: j.text, acts: j.acts?.length ? j.acts.map((x) => ({ ...x, sub: x.sub || undefined })) : undefined, next: j.next };

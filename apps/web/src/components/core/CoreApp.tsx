@@ -51,6 +51,7 @@ import { EditableBlocks } from "@/components/system/EditableBlocks";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { ConsoleGate } from "@/components/auth/ConsoleGate";
 import { AccountPage } from "@/components/crew/Settings";
 import { YanChat } from "@/components/crew/YanChat";
 import { coreAgent } from "./yan-core";
@@ -96,9 +97,13 @@ type Section =
 
 export function CoreApp() {
   return (
-    <CrewPrefsProvider>
-      <Core />
-    </CrewPrefsProvider>
+    <ConsoleGate surface="core">
+      {() => (
+        <CrewPrefsProvider>
+          <Core />
+        </CrewPrefsProvider>
+      )}
+    </ConsoleGate>
   );
 }
 

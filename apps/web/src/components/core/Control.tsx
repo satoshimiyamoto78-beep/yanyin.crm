@@ -21,6 +21,8 @@ import {
 import { useState, type ReactNode } from "react";
 import { haptic } from "@/lib/haptics";
 import { go } from "@/lib/surfaces";
+import { failed } from "@/lib/auth";
+import { inviteOwner, setVenueState, useRealVenues } from "@/lib/platform-live";
 import {
   accessStore,
   announceStore,
@@ -166,11 +168,26 @@ export function VenueControl({ v, onClose, say }: { v: Venue; onClose: () => voi
   const live = sessions.find((s) => s.venue === v.id && !s.ended);
   const plan = c.plan ?? v.plan;
   const [tab, setTab] = useState<"main" | "money" | "features" | "access" | "journal">("main");
-  const [ask, setAsk] = useState<null | "plan" | "suspend" | "resume" | "access" | "close" | "reset" | "export">(null);
+  const [ask, setAsk] = useState<null | "plan" | "suspend" | "resume" | "access" | "close" | "reset" | "export" | "restore" | "invite">(null);
   const [nextPlan, setNextPlan] = useState<Plan>(plan);
   const [minutes, setMinutes] = useState(30);
-  const status = c.closed ? [tr("Closed"), "chip-red"] : c.suspended ? [tr("Paused by the platform"), "chip-red"] : v.status === "live" ? [tr("Live"), "chip-green"] : v.status === "trial" ? [tr("Trial"), "chip-blue"] : [tr("Setting up"), "chip-orange"];
   const cap = c.yanCap ?? plans[plan].yan;
+  // The same venue in the database, when the founder is signed in: its status and actions are real.
+  const real = useRealVenues()?.find((r) => r.name.toLowerCase() === v.name.toLowerCase()) ?? null;
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  /** Runs the real change first; the console's own record follows only when the database said yes. */
+  const realDo = async (state: "pause" | "open" | "delete" | "restore", why: string | undefined, then: () => void) => {
+    if (!real) return then();
+    setBusy(true);
+    const r = await setVenueState(real.locationId, state, why);
+    setBusy(false);
+    if (failed(r)) return say(tr(r.error));
+    then();
+  };
+  const paused = real ? real.status === "paused" : !!c.suspended;
+  const deleted = real ? real.status === "deleted" : !!c.closed;
+  const status = deleted ? [tr("Deleted"), "chip-red"] : paused ? [tr("Paused by the platform"), "chip-red"] : v.status === "live" ? [tr("Live"), "chip-green"] : v.status === "trial" ? [tr("Trial"), "chip-blue"] : [tr("Setting up"), "chip-orange"];
 
   return (
     <Sheet open wide onClose={onClose} label={v.name} title={false}>
@@ -378,12 +395,16 @@ export function VenueControl({ v, onClose, say }: { v: Venue; onClose: () => voi
                 <p className="px-1 text-[12.5px] leading-snug text-g-muted">{tr("Personal messages between staff are never visible, support access included (ADR-023).")}</p>
               </div>
               <Group title={tr("The venue's account")}>
-                {c.suspended ? (
-                  <Row icon={Power} title={tr("Resume the venue")} sub={tr("Paused {t} · {r}", { t: c.suspended.at, r: c.suspended.reason })} onClick={() => setAsk("resume")} />
+                {real && <Row icon={KeyRound} title={tr("Invite the owner")} sub={tr("A one-time code for the owner's account")} onClick={() => setAsk("invite")} />}
+                {deleted ? (
+                  <Row icon={Power} title={tr("Restore the venue")} sub={real?.purgeAt ? tr("Deleted; restorable until {d}", { d: real.purgeAt.slice(0, 10) }) : tr("Deleted")} onClick={() => setAsk("restore")} />
+                ) : paused ? (
+                  <Row icon={Power} title={tr("Resume the venue")} sub={c.suspended ? tr("Paused {t} · {r}", { t: c.suspended.at, r: c.suspended.reason }) : tr("Paused by the platform")} onClick={() => setAsk("resume")} />
                 ) : (
                   <Row icon={Ban} tone="red" title={tr("Pause the venue")} sub={tr("Staff and guests see that service is paused; data stays")} onClick={() => setAsk("suspend")} />
                 )}
-                <Row icon={Trash2} tone="red" title={tr("Close the account")} sub={tr("Accounting is kept 10 years read-only (ADR-020)")} onClick={() => setAsk("close")} />
+                {!deleted && <Row icon={Trash2} tone="red" title={tr("Delete the venue")} sub={tr("Restorable for 30 days; accounting is kept 10 years read-only (ADR-020)")} onClick={() => setAsk("close")} />}
+                {real && <p className="px-3 pt-1 pb-2 text-[12.5px] text-g-muted">{tr("Live in the database · {m} people · {d} devices · {o} orders today", { m: String(real.members), d: String(real.devices), o: String(real.ordersToday) })}</p>}
               </Group>
             </div>
           )}
@@ -439,12 +460,14 @@ export function VenueControl({ v, onClose, say }: { v: Venue; onClose: () => voi
           action={tr("Pause")}
           reason={tr("Reason: e.g. unpaid for 30 days")}
           onClose={() => setAsk(null)}
-          onGo={(why) => {
-            set({ suspended: { reason: why, at: nowHM() } });
-            audit("venues", "Venue paused · {reason}", { reason: why }, { venue: v.id, sensitive: true });
-            say(tr("{v} is paused", { v: v.name }));
-            setAsk(null);
-          }}
+          onGo={(why) =>
+            void realDo("pause", why, () => {
+              set({ suspended: { reason: why, at: nowHM() } });
+              audit("venues", "Venue paused · {reason}", { reason: why }, { venue: v.id, sensitive: true });
+              say(tr("{v} is paused", { v: v.name }));
+              setAsk(null);
+            })
+          }
         />
       )}
       {ask === "resume" && (
@@ -453,30 +476,70 @@ export function VenueControl({ v, onClose, say }: { v: Venue; onClose: () => voi
           text={tr("Everything works again at once.")}
           action={tr("Resume")}
           onClose={() => setAsk(null)}
-          onGo={() => {
-            set({ suspended: undefined });
-            audit("venues", "Venue resumed", undefined, { venue: v.id, sensitive: true });
-            say(tr("{v} works again", { v: v.name }));
-            setAsk(null);
-          }}
+          onGo={() =>
+            void realDo("open", undefined, () => {
+              set({ suspended: undefined });
+              audit("venues", "Venue resumed", undefined, { venue: v.id, sensitive: true });
+              say(tr("{v} works again", { v: v.name }));
+              setAsk(null);
+            })
+          }
         />
       )}
       {ask === "close" && (
         <Confirm
           danger
-          title={tr("Close {v}?", { v: v.name })}
-          text={tr("Staff lose access, guests see the menu is closed. Accounting stays 10 years for reading and export; the rest is deleted after 30 days.")}
-          action={tr("Close the account")}
+          title={tr("Delete {v}?", { v: v.name })}
+          text={tr("Staff lose access at once, guests see the menu is closed, devices stop. You can restore it for 30 days. After that a venue without payments is erased; one with payments stays read-only for accounting.")}
+          action={busy ? tr("Deleting…") : tr("Delete the venue")}
           reason={tr("Reason")}
           typeToConfirm={v.name}
           onClose={() => setAsk(null)}
-          onGo={(why) => {
-            set({ closed: true });
-            audit("venues", "Account closed · {reason}", { reason: why }, { venue: v.id, sensitive: true });
-            say(tr("{v} is closed", { v: v.name }));
-            setAsk(null);
-          }}
+          onGo={(why) =>
+            void realDo("delete", why, () => {
+              set({ closed: true });
+              audit("venues", "Account closed · {reason}", { reason: why }, { venue: v.id, sensitive: true });
+              say(tr("{v} is deleted", { v: v.name }));
+              setAsk(null);
+            })
+          }
         />
+      )}
+      {ask === "restore" && (
+        <Confirm
+          title={tr("Restore {v}?", { v: v.name })}
+          text={tr("Everything comes back as it was: menu, team, devices, history.")}
+          action={tr("Restore")}
+          onClose={() => setAsk(null)}
+          onGo={() =>
+            void realDo("restore", undefined, () => {
+              set({ closed: false });
+              audit("venues", "Venue restored", undefined, { venue: v.id, sensitive: true });
+              say(tr("{v} works again", { v: v.name }));
+              setAsk(null);
+            })
+          }
+        />
+      )}
+      {ask === "invite" && real && (
+        <Confirm
+          title={tr("Invitation for {v}", { v: v.name })}
+          text={code ? tr("Give this code to the owner. It works once, for 14 days, at the console's sign-in: “I have an invitation code”.") : tr("A one-time code makes its holder the owner of {v}. Give it only to the owner.", { v: v.name })}
+          action={code ? tr("Copy the code") : tr("Make the code")}
+          onClose={() => (setAsk(null), setCode(null))}
+          onGo={async () => {
+            if (code) {
+              void navigator.clipboard?.writeText(code);
+              say(tr("Copied"));
+              return;
+            }
+            const r = await inviteOwner(real.locationId);
+            if (failed(r)) return say(tr(r.error));
+            setCode(r);
+          }}
+        >
+          {code && <p className="mt-4 rounded-[20px] bg-g-fill py-4 text-center font-mono text-[28px] font-bold tracking-[0.08em] select-all">{code}</p>}
+        </Confirm>
       )}
       {ask === "reset" && (
         <Confirm

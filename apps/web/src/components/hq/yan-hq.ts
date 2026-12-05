@@ -8,9 +8,13 @@ import { STOCK, stockStore, purchasesStore, daysLeft, suggestQty } from "@/lib/d
 import { invitesStore } from "@/lib/demo-hr";
 import { badgeStore, liveStore, QUEST_OPEN, recount, type BadgeRule, type GameBadge, type LiveQuest, type QuestOpen, type Tier } from "@/lib/demo-game";
 import type { CloudCommand } from "@/lib/yan-cloud";
+import { menuEdits } from "@/lib/menu-edits";
+import { gamesStore, normGames, type Games } from "@/lib/games";
 import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 
 type Tr = (en: string, v?: Record<string, string | number>) => string;
+
+const GAME_NAME: Record<keyof Games, string> = { roulette: "Food roulette", mystery: "Mystery dish", halves: "Pizza from halves", builders: "Builders" };
 
 /** Everyone on the team, for "@all" posts. */
 type Mate = { id: string; name: string; handle: string };
@@ -67,6 +71,8 @@ export function hqAgent(d: {
   team: Mate[];
   me: string;
   find: FindItem[];
+  /** The venue whose menu and games Yan changes. */
+  slug: string;
 }): YanAgent {
   const { tr, items, dish, money, history } = d;
   const who = `Yan · ${d.owner ? "owner" : "admin"}`;
@@ -112,6 +118,54 @@ export function hqAgent(d: {
     const s = low(q);
 
     if (/what can you|умееш|что ты можешь|help|помощ|bạn làm được|giúp/.test(s)) return help;
+
+    // Guest games: turn one on or off, keep a dish out of a game.
+    const game: keyof Games | null = /рулет|roulette|vòng quay/.test(s) ? "roulette" : /сюрприз|мистер|mystery|загадоч|bí ẩn/.test(s) ? "mystery" : /половин|halves|nửa/.test(s) ? "halves" : /конструкт|builder/.test(s) ? "builders" : null;
+    if (game) {
+      const g = normGames(gamesStore(d.slug).get());
+      const name = tr(GAME_NAME[game]);
+      const it = game === "roulette" || game === "mystery" ? dishIn(q) : null;
+      const out = /убер|исключ|без |не дава|не пред|remove|exclude|skip|bỏ/.test(s);
+      const back = /верн|добав|включи .* в|allow|add .* back|thêm/.test(s);
+      if (it && (out || back)) {
+        const skipped = g[game as "roulette"].exclude.includes(it.id);
+        if (out && !skipped)
+          return { text: tr("{dish} will not come up in {game}.", { dish: dish(it.name), game: name }), acts: [{ cmd: `game-skip:${game}:${it.id}`, label: tr("Keep {dish} out of {game}", { dish: dish(it.name), game: name }), sub: tr("Guests see it within half a minute"), risk: "change" }] };
+        if (back && skipped)
+          return { text: tr("{dish} can come up in {game} again.", { dish: dish(it.name), game: name }), acts: [{ cmd: `game-allow:${game}:${it.id}`, label: tr("Let {dish} back into {game}", { dish: dish(it.name), game: name }), risk: "change" }] };
+        return { text: skipped ? tr("{dish} is already kept out of {game}.", { dish: dish(it.name), game: name }) : tr("{dish} already takes part in {game}.", { dish: dish(it.name), game: name }) };
+      }
+      const off = /выключ|отключ|убер|спрят|turn off|disable|hide|tắt/.test(s);
+      const on = /включ|верн|turn on|enable|show|bật/.test(s);
+      if (off || on) {
+        if (g[game].on === on) return { text: on ? tr("{game} is already on.", { game: name }) : tr("{game} is already off.", { game: name }) };
+        return { text: on ? tr("Guests will see {game} again.", { game: name }) : tr("{game} disappears from the guest menu; settings stay.", { game: name }), acts: [{ cmd: `game:${game}:${on ? "on" : "off"}`, label: on ? tr("Turn {game} on", { game: name }) : tr("Turn {game} off", { game: name }), sub: tr("Guests see it within half a minute"), risk: "change" }] };
+      }
+      const skips = game === "roulette" || game === "mystery" ? g[game].exclude.map((id) => byId(id)).filter(Boolean).map((i) => dish(i!.name)) : [];
+      return {
+        text: [g[game].on ? tr("{game} is on.", { game: name }) : tr("{game} is off.", { game: name }), skips.length ? tr("Kept out: {list}.", { list: skips.join(", ") }) : ""].filter(Boolean).join(" "),
+        acts: [{ cmd: "go:menu", label: tr("Open Menu → Games"), risk: "read" }],
+        next: [g[game].on ? tr("Turn {game} off", { game: name }) : tr("Turn {game} on", { game: name })],
+      };
+    }
+
+    // Menu: a new price, hide or show a dish.
+    const priceMatch = /цен|стоим|price|giá|подним|снизь|сделай .* (\d)/.test(s);
+    if (priceMatch) {
+      const it = dishIn(q);
+      const { money: m, plain } = numbers(q);
+      const amount = m[0] ?? (plain[0] && plain[0] >= 1000 ? plain[0] : undefined);
+      if (it && amount)
+        return { text: tr("{dish}: {from} → {to}. Guests, waiters and the bill see the new price within half a minute.", { dish: dish(it.name), from: money(it.price), to: money(amount) }), acts: [{ cmd: `price:${it.id}:${amount}`, label: tr("Set {dish} to {to}", { dish: dish(it.name), to: money(amount) }), sub: tr("The old price goes to the price history"), risk: "change" }] };
+      if (it) return { text: tr("{dish} costs {p}. Say the new price, e.g. “{dish} 120k”.", { dish: dish(it.name), p: money(it.price) }) };
+    }
+    if (/скрой|спрячь|убери из меню|hide|ẩn/.test(s) || /покажи снова|верни в меню|unhide|show again/.test(s)) {
+      const it = dishIn(q);
+      if (it) {
+        const hide = /скрой|спрячь|убери|hide|ẩn/.test(s);
+        return { text: hide ? tr("{dish} leaves the guest menu and the waiters' picker; nothing is deleted.", { dish: dish(it.name) }) : tr("{dish} comes back to the menu.", { dish: dish(it.name) }), acts: [{ cmd: `${hide ? "hide" : "show"}:${it.id}`, label: hide ? tr("Hide {dish}", { dish: dish(it.name) }) : tr("Show {dish}", { dish: dish(it.name) }), risk: "change" }] };
+      }
+    }
 
     // Stop-list: put on, take off, or show.
     if (/стоп|stop|hết món|dừng/.test(s)) {
@@ -295,6 +349,57 @@ export function hqAgent(d: {
       it.onPick();
       return { done: tr("Opened"), close: true };
     }
+    if (k === "game" && (a in GAME_NAME)) {
+      const key = a as keyof Games;
+      const on = b === "on";
+      const undo = change(gamesStore(d.slug), (cur) => {
+        const g = normGames(cur);
+        return { ...g, [key]: { ...g[key], on } };
+      });
+      logAction("menu", on ? "Game «{g}» on · via Yan" : "Game «{g}» off · via Yan", false, who, { g: GAME_NAME[key] });
+      return { done: on ? tr("{game} is on", { game: tr(GAME_NAME[key]) }) : tr("{game} is off", { game: tr(GAME_NAME[key]) }), undo };
+    }
+    if ((k === "game-skip" || k === "game-allow") && (a === "roulette" || a === "mystery")) {
+      const it = byId(b);
+      if (!it) return null;
+      const undo = change(gamesStore(d.slug), (cur) => {
+        const g = normGames(cur);
+        const ex = g[a].exclude.filter((x) => x !== b);
+        return { ...g, [a]: { ...g[a], exclude: k === "game-skip" ? [...ex, b] : ex } };
+      });
+      logAction("menu", k === "game-skip" ? "{dish} kept out of «{g}» · via Yan" : "{dish} back in «{g}» · via Yan", false, who, { dish: dish(it.name), g: GAME_NAME[a] });
+      return { done: k === "game-skip" ? tr("{dish} will not come up in {game}", { dish: dish(it.name), game: tr(GAME_NAME[a]) }) : tr("{dish} is back in {game}", { dish: dish(it.name), game: tr(GAME_NAME[a]) }), undo };
+    }
+    if (k === "option-hide" || k === "option-show") {
+      const undo = change(gamesStore(d.slug), (cur) => {
+        const g = normGames(cur);
+        const h = g.builders.hidden.filter((x) => x !== a);
+        return { ...g, builders: { ...g.builders, hidden: k === "option-hide" ? [...h, a] : h } };
+      });
+      logAction("menu", k === "option-hide" ? "Builder option hidden · via Yan" : "Builder option shown · via Yan", false, who);
+      return { done: k === "option-hide" ? tr("Hidden from guests") : tr("Shown to guests again"), undo };
+    }
+    if (k === "price" || k === "hide" || k === "show" || k === "rename" || k === "describe") {
+      const it = byId(a);
+      if (!it) return null;
+      const price = Number(b);
+      if (k === "price" && !(price > 0 && price < 1e10)) return null;
+      const text = k === "rename" || k === "describe" ? decodeURIComponent(b).trim().slice(0, k === "rename" ? 80 : 400) : "";
+      if ((k === "rename" || k === "describe") && !text) return null;
+      const lang = /[а-яё]/i.test(text) ? "ru" : /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i.test(text) ? "vi" : "en";
+      const undo = change(menuEdits(d.slug), (cur) => {
+        const x = cur.items[a] ?? {};
+        const next =
+          k === "price" ? { ...x, price } : k === "hide" ? { ...x, hidden: true } : k === "show" ? { ...x, hidden: false } : k === "rename" ? { ...x, name: { ...(x.name ?? {}), [lang]: text } } : { ...x, description: { ...(x.description ?? {}), [lang]: text } };
+        const prices = k === "price" ? { ...(cur.prices ?? {}), [a]: [...(cur.prices?.[a] ?? []), { at: new Date().toISOString(), from: x.price ?? it.price, to: price, by: "Yan" }] } : cur.prices;
+        return { ...cur, items: { ...cur.items, [a]: next }, ...(prices ? { prices } : {}) };
+      });
+      logAction("menu", k === "price" ? "{dish}: new price {p} · via Yan" : k === "hide" ? "{dish} hidden · via Yan" : k === "show" ? "{dish} shown · via Yan" : "{dish} edited · via Yan", false, who, { dish: dish(it.name), p: k === "price" ? money(price) : "" });
+      return {
+        done: k === "price" ? tr("{dish} costs {p} now", { dish: dish(it.name), p: money(price) }) : k === "hide" ? tr("{dish} is hidden", { dish: dish(it.name) }) : k === "show" ? tr("{dish} is in the menu again", { dish: dish(it.name) }) : tr("Saved"),
+        undo,
+      };
+    }
     if (k === "stop-on" || k === "stop-off") {
       const it = byId(a);
       if (!it) return null;
@@ -399,6 +504,16 @@ export function hqAgent(d: {
     { cmd: "stop-off:<dishId>", does: "take a dish off the stop-list", risk: "change" },
     { cmd: "promo-new:<dishId>", does: "draft a −15% quiet-hours offer for a dish (switched off)", risk: "change" },
     { cmd: "po", does: "draft a purchase order for stock that runs low", risk: "change" },
+    { cmd: "price:<dishId>:<new price in whole dong>", does: "change a dish's price for guests, waiters and bills", risk: "change" },
+    { cmd: "hide:<dishId>", does: "hide a dish from the guest menu and the waiters (not deleted)", risk: "change" },
+    { cmd: "show:<dishId>", does: "show a hidden dish again", risk: "change" },
+    { cmd: "rename:<dishId>:<url-encoded new name>", does: "rename a dish (in the language the name is written in)", risk: "change" },
+    { cmd: "describe:<dishId>:<url-encoded text>", does: "write a dish's description for guests", risk: "change" },
+    { cmd: "game:<roulette|mystery|halves|builders>:<on|off>", does: "turn a guest game or the builders on or off", risk: "change" },
+    { cmd: "game-skip:<roulette|mystery>:<dishId>", does: "keep a dish out of the roulette or the mystery dish", risk: "change" },
+    { cmd: "game-allow:<roulette|mystery>:<dishId>", does: "let a dish back into the roulette or the mystery dish", risk: "change" },
+    { cmd: "option-hide:<optionId>", does: "hide an option in a builder or hookah (flavour, topping, syrup)", risk: "change" },
+    { cmd: "option-show:<optionId>", does: "show a hidden builder option again", risk: "change" },
     { cmd: "post:<url-encoded text>", does: "post a message to the whole team", risk: "critical" },
     { cmd: "invite:<url-encoded name>:<waiter|cook|bartender>:<url-encoded phone>", does: "invite a person to the team", risk: "critical" },
     { cmd: "quest-new:<url-encoded JSON {title,goal:dishes|orders|reviews|speed|upsells|checklists|ontime,dish?:dishId,mode:solo|team|race,target,ends:'End of shift'|'End of week'|'End of month',xp,bonus?,open:all|hall|kitchen|bar,prize?}>", does: "publish a voluntary quest people may take up", risk: "change" },
@@ -416,7 +531,13 @@ export function hqAgent(d: {
       `Team: ${d.team.map((p) => `${p.name} @${p.handle}`).join(", ")}`,
       `Quests running: ${liveStore.get().map((q) => `${q.title} (${q.mode}, ${q.target} ${q.unit}, ${q.ends})`).join("; ") || "none"}`,
       `Badges: ${badgeStore.get().map((b) => `${b.name} [${b.tier}]`).join(", ")}`,
-      `Menu (id: name): ${items.map((i) => `${i.id}: ${dish(i.name)}`).join("; ")}`,
+      `Menu (id: name, price${d.owner ? "" : ""}, flags): ${items.map((i) => `${i.id}: ${dish(i.name)}, ${money(i.price)}${menuEdits(d.slug).get().items[i.id]?.hidden ? ", hidden" : ""}`).join("; ")}`,
+      (() => {
+        const g = normGames(gamesStore(d.slug).get());
+        const nm = (ids: string[]) => ids.map((id) => (byId(id) ? dish(byId(id)!.name) : id)).join(", ") || "none";
+        return `Guest games: roulette ${g.roulette.on ? "on" : "off"} (kept out: ${nm(g.roulette.exclude)}); mystery dish ${g.mystery.on ? "on" : "off"} (kept out: ${nm(g.mystery.exclude)}); pizza from halves ${g.halves.on ? "on" : "off"}; builders ${g.builders.on ? "on" : "off"}; hidden builder options: ${g.builders.hidden.join(", ") || "none"}`;
+      })(),
+      `Builder and hookah options (optionId: name): ${items.filter((i) => i.builder || i.modifierGroups.length > 2).flatMap((i) => i.modifierGroups.flatMap((m) => m.options.map((o) => `${o.id}: ${dish(i.name)} / ${dish(o.name)}`))).slice(0, 200).join("; ")}`,
     ].join("\n");
   };
 

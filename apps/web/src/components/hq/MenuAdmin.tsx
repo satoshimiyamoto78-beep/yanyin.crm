@@ -51,6 +51,7 @@ import {
 import { DragList } from "@/components/crew/DragList";
 import { useDish, usePrefs, useTr } from "@/components/crew/prefs";
 import { DishEditor, type DishDraft } from "./DishEditor";
+import { GamesAdmin } from "./GamesAdmin";
 
 /*
  * The menu (docs/11, docs/07 §89). Three tabs:
@@ -64,7 +65,7 @@ import { DishEditor, type DishDraft } from "./DishEditor";
  * Every change lands in one store the guest menu and the waiter read.
  */
 
-type Tab = "dishes" | "cats" | "mods";
+type Tab = "dishes" | "cats" | "mods" | "games";
 let seq = 0;
 /** A fresh id for something the admin creates. */
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${++seq}`;
@@ -293,6 +294,7 @@ export function MenuAdmin({
             ["dishes", tr("Dishes")],
             ["cats", tr("Categories")],
             ["mods", tr("Modifiers")],
+            ["games", tr("Games")],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -558,6 +560,8 @@ export function MenuAdmin({
             </button>
           </>
         )}
+
+        {tab === "games" && <GamesAdmin menu={menu} />}
 
         {tab === "mods" && (
           <>

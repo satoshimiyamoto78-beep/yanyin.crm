@@ -5,6 +5,7 @@ import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
 import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
 import { floorPaid, useFloorSync } from "@/lib/live-floor";
+import { useVenuePull } from "@/lib/venue-sync";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
   Check,
@@ -289,6 +290,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   }, []);
   // A waiter's phone paired to the venue works the real orders (ADR-032).
   useFloorSync(menu, tables, setTables, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
+  // The owner's saved menu (prices, new and hidden dishes) reaches the picker within 30 s.
+  useVenuePull(menu.venue.slug);
   // A new post that mentions me arrives as an island with a way to read it.
   const seenNews = useRef<Set<string> | null>(null);
   useEffect(() => {

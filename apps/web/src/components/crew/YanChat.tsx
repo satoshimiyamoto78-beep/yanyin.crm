@@ -1,7 +1,7 @@
 "use client";
 
 import { smallTalk } from "@/lib/yan-talk";
-import { askCloud } from "@/lib/yan-cloud";
+import { askCloud, cloudResting } from "@/lib/yan-cloud";
 import {
   Armchair,
   ArrowUp,
@@ -44,6 +44,7 @@ import { YanOrb } from "@/components/guest/YanSheet";
 import { PeekActions } from "@/components/system/PeekParts";
 import { useDish, usePrefs, type TrVars } from "./prefs";
 import type { AgentAction, AgentFact, RunResult, YanAgent } from "@/lib/yan-agent";
+import { low, stems } from "@/lib/yan-agent";
 
 type Tr = (en: string, v?: TrVars) => string;
 
@@ -497,12 +498,16 @@ export function YanChat({
       smallTalk(query, { name: name.split(" ")[0], can: agent ? agent.starters.map((x) => x.text) : [tr("Who waits for the bill?"), tr("What to offer table 7?"), tr("Shift summary")] }) ??
       agent?.answer(query) ??
       (tables.length ? think(query, ctx) : null);
+    // Nothing matched: offer the closest things Yan can do, so nobody has to guess the right words.
+    const close = agent ? closest(query, agent.starters.map((x) => x.text)) : [];
     const fallback = agent
       ? {
-          text: tr(
-            "I did not catch that yet. Ask me to find or open something, to analyse, to advise, or to change something; or tap a question below.",
-          ),
-          next: agent.starters.slice(0, 3).map((x) => x.text),
+          text: close.length
+            ? tr("Not sure I got it. Did you mean one of these?")
+            : tr(
+                "I did not catch that yet. Ask me to find or open something, to analyse, to advise, or to change something; or tap a question below.",
+              ),
+          next: (close.length ? close : agent.starters.map((x) => x.text)).slice(0, 3),
         }
       : greet(ctx);
     let id = cur;
@@ -524,7 +529,21 @@ export function YanChat({
     // "Thinking" while the answer comes: a short beat for local answers, the real wait for the cloud.
     setTyping({ id: yanId, shown: -1 });
     const started = Date.now();
-    const reply = local
+    // The cloud brain first (Claude with the conversation and what the person sees), so plain,
+    // half-said or misspelt requests are understood; the on-device rules answer when it is offline.
+    const cloudFirst = !!agent?.cloud && !cloudResting();
+    const reply = cloudFirst
+      ? askCloud({
+          role: agent!.cloud!.role,
+          lang: prefs.lang === "ru" || prefs.lang === "vi" ? prefs.lang : "en",
+          q: query,
+          history: past.map((m) => ({ from: m.from, text: m.text })),
+          context: agent!.cloud!.context(),
+          commands: agent!.cloud!.commands,
+          name,
+          timeoutMs: 20000,
+        }).then((r) => r ?? local ?? fallback)
+      : local
       ? Promise.resolve(local)
       : askCloud({
           role: agent?.cloud?.role ?? "crew",
@@ -1404,4 +1423,18 @@ function ChatRow({
       </span>
     </button>
   );
+}
+
+/** Starters that share the most word stems with a request ("инфа по кухне" → "How is the kitchen doing?"). */
+function closest(q: string, options: string[]) {
+  const ws = stems(q);
+  if (!ws.length) return [];
+  return options
+    .map((o) => {
+      const hay = low(o);
+      return { o, n: ws.reduce((k, w) => k + (hay.includes(w.slice(0, Math.max(3, w.length - 1))) ? w.length : 0), 0) };
+    })
+    .filter((x) => x.n >= 3)
+    .sort((a, b) => b.n - a.n)
+    .map((x) => x.o);
 }
