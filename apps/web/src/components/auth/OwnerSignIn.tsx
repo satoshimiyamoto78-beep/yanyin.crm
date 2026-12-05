@@ -14,7 +14,7 @@ import { AuthFrame } from "./LoginApp";
  * manager or the founder. Steps: 0 sign in · 1 enter the code · 2 create the
  * account for that code. The demo stays one tap away.
  */
-export function OwnerSignIn({ surface, onDemo }: { surface: "hq" | "core"; onDemo: () => void }) {
+export function OwnerSignIn({ surface, onDemo }: { surface: "hq" | "core"; onDemo?: () => void }) {
   const tr = useTr();
   const { step, go, back } = useStepHistory();
   const [email, setEmail] = useState("");
@@ -79,9 +79,11 @@ export function OwnerSignIn({ surface, onDemo }: { surface: "hq" | "core"; onDem
           >
             <Ticket size={17} strokeWidth={2.2} className="text-g-blue" /> {tr("I have an invitation code")}
           </button>
-          <button type="button" onClick={onDemo} className="press mx-auto mt-2 block text-[14px] font-semibold text-g-blue">
-            {tr("Look at the demo instead")}
-          </button>
+          {onDemo && (
+            <button type="button" onClick={onDemo} className="press mx-auto mt-2 block text-[14px] font-semibold text-g-blue">
+              {tr("Look at the demo instead")}
+            </button>
+          )}
           <p className="mt-4 flex items-start gap-2.5 rounded-[24px] bg-g-fill px-4 py-3.5 text-[13px] leading-snug text-g-muted">
             <ShieldCheck size={18} strokeWidth={2} className="mt-px shrink-0 text-g-green" />
             {tr("Accounts are by invitation only. Forgot the password? Ask the founder for a new code.")}

@@ -93,6 +93,7 @@ import {
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
+import { LiveHq } from "@/components/live/LiveConsoles";
 import type { VenueAccess } from "@/lib/auth";
 import { cloudVenue, useMenuPublish } from "@/lib/venue-sync";
 import { AccountPage } from "@/components/crew/Settings";
@@ -174,11 +175,15 @@ const total5 = (subtotal: number, tip: number) =>
 export function HqApp({ menu }: { menu: Menu }) {
   return (
     <ConsoleGate surface="hq" slug={menu.venue.slug}>
-      {({ venue }) => (
-        <CrewPrefsProvider>
-          <Console menu={menu} venue={venue} />
-        </CrewPrefsProvider>
-      )}
+      {({ access, venue, live }) =>
+        live && access && venue ? (
+          <LiveHq menu={menu} venue={venue} access={access} />
+        ) : (
+          <CrewPrefsProvider>
+            <Console menu={menu} venue={venue} />
+          </CrewPrefsProvider>
+        )
+      }
     </ConsoleGate>
   );
 }

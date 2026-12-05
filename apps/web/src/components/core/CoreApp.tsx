@@ -52,6 +52,7 @@ import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
+import { LiveCore } from "@/components/live/LiveConsoles";
 import { AccountPage } from "@/components/crew/Settings";
 import { YanChat } from "@/components/crew/YanChat";
 import { coreAgent } from "./yan-core";
@@ -98,11 +99,15 @@ type Section =
 export function CoreApp() {
   return (
     <ConsoleGate surface="core">
-      {() => (
-        <CrewPrefsProvider>
-          <Core />
-        </CrewPrefsProvider>
-      )}
+      {({ access, live }) =>
+        live && access ? (
+          <LiveCore access={access} />
+        ) : (
+          <CrewPrefsProvider>
+            <Core />
+          </CrewPrefsProvider>
+        )
+      }
     </ConsoleGate>
   );
 }
