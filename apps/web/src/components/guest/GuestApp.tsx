@@ -54,13 +54,16 @@ import {
   LangSheet,
   OrdersSheet,
   SearchSheet,
+  orderProgress,
+  orderSecondsLeft,
   orderStage,
   WifiSheet,
   type PlacedOrder,
 } from "./sheets";
 import Image from "next/image";
 import { useStopList, useStopSync, withoutStopped } from "@/lib/stoplist";
-import { applyLive, fetchLive, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
+import { applyLive, fetchLive, guestOrderStatus, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
+import { LIVE } from "@/lib/live";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { applyGames, gamePool, useGames } from "@/lib/games";
 import { useVenuePull, venueStatus } from "@/lib/venue-sync";
@@ -196,6 +199,28 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
     return () => clearInterval(id);
   }, [orders.length]);
 
+  // A table-QR order follows the kitchen: ask the database every 5 seconds
+  // until every dish is ready, then stop (guest_order_status).
+  const watching = orders.filter((o) => o.token && (o.live?.stage ?? 1) < 3).map((o) => o.id).join(",");
+  useEffect(() => {
+    if (!watching) return;
+    let stop = false;
+    const tick = async () => {
+      for (const o of orders.filter((x) => x.token && (x.live?.stage ?? 1) < 3)) {
+        const st = await guestOrderStatus(o.token!, o.placedAt);
+        if (stop || !st) continue;
+        setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, live: st } : x)));
+      }
+    };
+    void tick();
+    const id = setInterval(tick, 5000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watching]);
+
   const flash = useCallback((n: Notice) => {
     haptic("success");
     setNotice(n);
@@ -213,7 +238,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
       tone:
         key === "added" || key === "orderSent"
           ? "green"
-          : key === "coalsCalled"
+          : key === "coalsCalled" || key === "orderFailed"
             ? "orange"
             : "blue",
     });
@@ -677,7 +702,8 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
         if (!last || sheet) return null;
         const stage = orderStage(last, now);
         const since = (now - last.placedAt) / 1000;
-        if (stage === 3 && since > 55) return null;
+        // A ready order leaves the island after a short while.
+        if (stage === 3 && (last.token ? (last.live?.items.length ? now - Math.max(...last.live.items.map((i) => Date.parse(i.at))) > 60_000 : false) : since > 55)) return null;
         const keys: UiKey[] = [
           "liveSent",
           "liveAccepted",
@@ -687,14 +713,11 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
         return (
           <LiveIsland
             label={ui(lang, keys[stage]!)}
-            progress={Math.min(1, since / 45)}
+            progress={orderProgress(last, now)}
             done={stage === 3}
             eta={(() => {
-              // Demo clock: 45 s of real time stands for a 15-minute kitchen.
-              const left = Math.max(
-                0,
-                Math.round((1 - Math.min(1, since / 45)) * 15 * 60),
-              );
+              // Live: the dishes' cooking times; demo: 45 s stands for a 15-minute kitchen.
+              const left = orderSecondsLeft(last, now);
               return `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
             })()}
             etaLabel={ui(lang, "liveEta")}
@@ -820,17 +843,29 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
           // The order lands on the table for the waiter and goes to the stations (live chain).
           if (table && /^\d+$/.test(table) && menu.venue.name === "Samarkand")
             guestOrdered(menu, Number(table), lines);
-          // A table QR with a token sends the order to the database too.
+          // A table QR with a token sends the order to the database. On a live
+          // site the guest hears "sent" only once the database took it; without
+          // the table's QR there is nowhere to send it, so the cart stays.
           const token = new URLSearchParams(window.location.search).get("t");
-          if (token) void sendLiveOrder(token, lines, live);
-          setOrders((o) => [
-            ...o,
-            { id: o.length + 1, lines, total, note, placedAt: Date.now() },
-          ]);
-          setNow(Date.now());
-          setLines([]);
-          setSheet("orders");
-          say("orderSent", <ChefHat size={18} strokeWidth={2} />);
+          const placed = (sent: boolean) => {
+            const at = Date.now();
+            setOrders((o) => [
+              ...o,
+              { id: o.length + 1, lines, total, note, placedAt: at, ...(sent && token ? { token, live: null } : {}) },
+            ]);
+            setNow(at);
+            setLines([]);
+            setSheet("orders");
+            say("orderSent", <ChefHat size={18} strokeWidth={2} />);
+          };
+          if (!LIVE) {
+            if (token) void sendLiveOrder(token, lines, live);
+            placed(false);
+          } else if (!token) {
+            say("orderNeedsQr");
+          } else {
+            void sendLiveOrder(token, lines, live).then((id) => (id ? placed(true) : say("orderFailed")));
+          }
         }}
       />
       <OrdersSheet

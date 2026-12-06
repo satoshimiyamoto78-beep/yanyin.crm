@@ -38,6 +38,9 @@ function Watch() {
   const net = netStore.use();
   const { now, peers } = usePeers();
   const [back, setBack] = useState<string[]>([]);
+  const [fading, setFading] = useState(false);
+  // A blip shorter than 2.5 s is not news: the orange pill shows only when the loss lasts.
+  const [longOff, setLongOff] = useState(false);
   const wasOff = useRef(false);
   const wasLost = useRef(new Map<string, string>());
 
@@ -62,6 +65,14 @@ function Watch() {
   }, []);
 
   const offline = net === "offline";
+  useEffect(() => {
+    if (!offline) {
+      queueMicrotask(() => setLongOff(false));
+      return;
+    }
+    const t = setTimeout(() => setLongOff(true), 2500);
+    return () => clearTimeout(t);
+  }, [offline]);
   const watched = peers.filter((p) => SURFACE === "hq" || p.kind === "station");
   // While this device is offline its picture of the others is old: say nothing about them.
   const lost = offline ? [] : watched.filter((p) => peerState(p, now) === "lost");
@@ -70,23 +81,35 @@ function Watch() {
   useEffect(() => {
     const done: string[] = [];
     if (wasOff.current && !offline) done.push(tr("Connection restored"));
-    if (offline && !wasOff.current) haptic("light");
-    wasOff.current = offline;
+    if (longOff && !wasOff.current) haptic("light");
+    // Only a loss the person saw gets a "restored".
+    wasOff.current = offline && longOff ? true : offline ? wasOff.current : false;
     if (!offline) {
       const nowLost = new Map(lost.map((p) => [p.id, p.name]));
       for (const [id, name] of wasLost.current) if (!nowLost.has(id) && watched.some((p) => p.id === id)) done.push(tr("{name} is back online", { name }));
       if ([...nowLost.keys()].some((id) => !wasLost.current.has(id))) haptic("light");
       wasLost.current = nowLost;
     }
-    if (!done.length) return;
-    queueMicrotask(() => setBack(done));
-    const t = setTimeout(() => setBack([]), 2600);
-    return () => clearTimeout(t);
+    if (done.length) queueMicrotask(() => setBack(done));
     // The lists are derived from `now`, `peers` and `net`; the effect follows them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offline, now, peers]);
+  }, [offline, longOff, now, peers]);
 
-  if (!offline && !lost.length && !back.length) return null;
+  // The green pill fades out on its own timer. (It used to share the effect above,
+  // which re-ran every second, so the timer never fired and the pill stayed.)
+  useEffect(() => {
+    if (!back.length) return;
+    queueMicrotask(() => setFading(false));
+    const fade = setTimeout(() => setFading(true), 2200);
+    const gone = setTimeout(() => setBack([]), 2600);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(gone);
+    };
+  }, [back]);
+
+  const showOff = offline && longOff;
+  if (!showOff && !lost.length && !back.length) return null;
   const shown = lost.slice(0, 3);
   return (
     <div
@@ -95,7 +118,7 @@ function Watch() {
       className="pointer-events-none fixed inset-x-0 top-0 z-[200] flex flex-col items-center gap-1.5 px-4"
       style={{ paddingTop: "max(env(safe-area-inset-top), 8px)" }}
     >
-      {offline && (
+      {showOff && (
         <Pill tone="orange" icon={<LoaderCircle size={15} strokeWidth={2.6} className="animate-spin" />}>
           {tr("No connection · reconnecting…")}
         </Pill>
@@ -107,7 +130,7 @@ function Watch() {
       ))}
       {lost.length > shown.length && <Pill tone="orange">{tr("+{n} more without connection", { n: lost.length - shown.length })}</Pill>}
       {back.map((t) => (
-        <Pill key={t} tone="green" icon={<Check size={15} strokeWidth={3} />}>
+        <Pill key={t} tone="green" fading={fading} icon={<Check size={15} strokeWidth={3} />}>
           {t}
         </Pill>
       ))}
@@ -115,10 +138,10 @@ function Watch() {
   );
 }
 
-function Pill({ tone, icon, children }: { tone: "orange" | "green"; icon?: React.ReactNode; children: React.ReactNode }) {
+function Pill({ tone, icon, fading, children }: { tone: "orange" | "green"; icon?: React.ReactNode; fading?: boolean; children: React.ReactNode }) {
   return (
     <div
-      className={`animate-rise flex max-w-[440px] items-center gap-2 rounded-full px-4 py-2 text-[13.5px] leading-tight font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] ${
+      className={`animate-rise transition-[opacity,translate] duration-300 ${fading ? "-translate-y-2 opacity-0" : ""} flex max-w-[440px] items-center gap-2 rounded-full px-4 py-2 text-[13.5px] leading-tight font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] ${
         tone === "orange" ? "bg-[#ff8a3d]" : "bg-[#22c55e]"
       }`}
     >

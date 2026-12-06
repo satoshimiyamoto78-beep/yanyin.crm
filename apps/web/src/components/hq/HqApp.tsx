@@ -981,9 +981,19 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
                 <div className="mt-9 flex items-center justify-between gap-3 px-5">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[14px] text-white/70">
-                      <span className={`size-1.5 shrink-0 rounded-full ${shiftOpen || !LIVE ? "bg-[#5ce0a0]" : "bg-white/50"}`} />
+                      {/* The owner does not work shifts: they see whether the venue is working.
+                          Admins open and close the shift, so they see the shift. */}
+                      <span className={`size-1.5 shrink-0 rounded-full ${venue?.status === "paused" ? "bg-g-orange" : shiftOpen || !LIVE ? "bg-[#5ce0a0]" : "bg-white/50"}`} />
                       <span className="font-semibold text-white">
-                        {shiftOpen || !LIVE ? tr("Shift is on") : tr("Shift is closed")}
+                        {owner
+                          ? venue?.status === "paused"
+                            ? tr("Venue is paused")
+                            : shiftOpen || !LIVE
+                              ? tr("Venue is open")
+                              : tr("Venue is closed now")
+                          : shiftOpen || !LIVE
+                            ? tr("Shift is on")
+                            : tr("Shift is closed")}
                       </span>
                       <span className="text-white/45">·</span>
                       {tr("Taken today")}

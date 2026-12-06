@@ -61,6 +61,7 @@ import { haptic } from "@/lib/haptics";
 import { SlideToConfirm } from "@/components/system/SlideToConfirm";
 import { BrandQr, useStepHistory } from "@/components/system/Kit";
 import { ArtTile } from "@/components/system/Art";
+import type { GuestOrderStatus } from "@/lib/live-menu";
 import {
   DrinkPreview,
   HalvesPicker,
@@ -1343,6 +1344,10 @@ export type PlacedOrder = {
   total: number;
   note: string;
   placedAt: number;
+  /** The table's QR token: set when the order went to the database, so progress comes from the kitchen. */
+  token?: string;
+  /** The kitchen's last answer for this order (guest_order_status). */
+  live?: GuestOrderStatus | null;
 };
 
 const STAGES: UiKey[] = [
@@ -1352,10 +1357,41 @@ const STAGES: UiKey[] = [
   "orderReady",
 ];
 
-/** Demo timeline in seconds; the KDS drives real status in Phase 1. */
+/**
+ * Where the order is. A table-QR order follows the kitchen's states from the
+ * database (accepted, cooking, ready); the demo runs on a short timeline.
+ */
 export function orderStage(order: PlacedOrder, now: number): number {
+  if (order.token) return order.live?.stage ?? 1;
   const s = (now - order.placedAt) / 1000;
   return s < 6 ? 0 : s < 15 ? 1 : s < 45 ? 2 : 3;
+}
+
+/** How far the kitchen is, 0 to 1: ready dishes count whole, dishes on the fire half. */
+export function orderProgress(order: PlacedOrder, now: number): number {
+  if (order.token) {
+    const l = order.live;
+    if (!l?.total) return l?.stage === 3 ? 1 : 0.06;
+    return Math.max(0.06, (l.done + 0.5 * (l.started - l.done)) / l.total);
+  }
+  return Math.min(1, (now - order.placedAt) / 1000 / 45);
+}
+
+/** Seconds until ready: from the dishes' cooking times on a live order, the demo's 15 minutes otherwise. */
+export function orderSecondsLeft(order: PlacedOrder, now: number): number {
+  if (order.token) {
+    const r = order.live?.readyAt ? Date.parse(order.live.readyAt) : order.placedAt + 12 * 60_000;
+    return Math.max(0, Math.round((r - now) / 1000));
+  }
+  return Math.max(0, Math.round((1 - Math.min(1, (now - order.placedAt) / 1000 / 45)) * 15 * 60));
+}
+
+/** The time a step was reached: the kitchen's last change for a live order, the demo timeline otherwise. */
+function stepClock(order: PlacedOrder, k: number): string {
+  if (!order.token) return clock(order.placedAt + STEP_AT[k]! * 1000);
+  if (k <= 1) return clock(order.placedAt);
+  const ats = (order.live?.items ?? []).filter((i) => !i.cancelled && (k === 2 ? i.state !== "new" : i.state === "ready" || i.state === "served")).map((i) => Date.parse(i.at));
+  return ats.length ? clock(k === 2 ? Math.min(...ats) : Math.max(...ats)) : "";
 }
 
 const STEPS: { key: UiKey; icon: LucideIcon }[] = [
@@ -1587,10 +1623,7 @@ export function OrdersSheet({
         {list.map((o, i) => {
           const stage = orderStage(o, now);
           const ready = stage === 3;
-          const minsLeft = Math.max(
-            1,
-            Math.ceil(15 - ((now - o.placedAt) / 1000 / 45) * 15),
-          );
+          const minsLeft = Math.max(1, Math.ceil(orderSecondsLeft(o, now) / 60));
           if (i > 0) {
             // Earlier orders: one compact row each; tap to see the dishes.
             const on = openId === o.id;
@@ -1649,7 +1682,7 @@ export function OrdersSheet({
                         stage={stage}
                         ready={ready}
                         lang={lang}
-                        at={(k) => clock(o.placedAt + STEP_AT[k]! * 1000)}
+                        at={(k) => stepClock(o, k)}
                       />
                     </div>
                   ) : (
@@ -1696,7 +1729,7 @@ export function OrdersSheet({
                 stage={stage}
                 ready={ready}
                 lang={lang}
-                at={(k) => clock(o.placedAt + STEP_AT[k]! * 1000)}
+                at={(k) => stepClock(o, k)}
               />
 
               <div className="mt-3 rounded-[20px] bg-g-card p-3.5">

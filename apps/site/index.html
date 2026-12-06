@@ -1200,11 +1200,35 @@ document.documentElement.classList.add("js");
     if (acts) { const d = document.createElement("div"); d.className = "acts"; d.innerHTML = acts; ylog.appendChild(d); }
     pane.querySelector(".body").scrollTop = 1e6;
   }
+  // Yan's cloud brain answers as a consultant (asks about the venue, leaves a contact
+  // for the team); the page's own answers stay as the fallback when it is out of reach.
+  const YAN_URL = "https://jsakozxrtxoekbyuufcv.supabase.co/functions/v1/yan";
+  const YAN_KEY = "sb_publishable_E16DoK8cDJZVDR8EvYZLUQ_oePz2uoj";
+  let talk = [];
+  function sayNext(text, next) {
+    say(text, null, false);
+    if (next && next.length) {
+      const d = document.createElement("div"); d.className = "acts";
+      d.innerHTML = next.map((x) => `<button class="rowb" type="button" data-q="${x.replace(/"/g, "&quot;")}">${gi("spark")}<span class="tx"><b>${x.replace(/</g, "&lt;")}</b></span></button>`).join("");
+      ylog.appendChild(d); pane.querySelector(".body").scrollTop = 1e6;
+    }
+  }
+  async function cloud(q) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await fetch(YAN_URL, { method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", apikey: YAN_KEY }, body: JSON.stringify({ role: "sales", lang, q, history: talk.slice(-12), context: "The visitor is on the yanyin product website (" + location.pathname + ")." }) });
+      return r.ok ? await r.json() : null;
+    } catch { return null; } finally { clearTimeout(t); }
+  }
   function ask(q) {
     const me = document.createElement("div"); me.className = "m me"; me.textContent = q; ylog.appendChild(me);
     const ty = document.createElement("div"); ty.className = "typ"; ty.innerHTML = "<i></i><i></i><i></i>"; ylog.appendChild(ty);
     pane.querySelector(".body").scrollTop = 1e6;
-    setTimeout(() => { ty.remove(); const a = answer(q); a ? say(a[lang], a) : say(YT[lang].miss, null, true); }, reduce ? 0 : 700);
+    void cloud(q).then((r) => {
+      ty.remove();
+      if (r && r.text) { talk.push({ from: "me", text: q }, { from: "yan", text: r.text }); sayNext(r.text, r.next); return; }
+      const a = answer(q); a ? say(a[lang], a) : say(YT[lang].miss, null, true);
+    });
   }
   yanb.addEventListener("click", (e) => { if (e.target === tip) return; mode === "yan" ? closePane() : openYan(); });
   // Yan speaks up now and then: once after a pause, then when a section raises an obvious question

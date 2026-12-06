@@ -155,3 +155,19 @@ export async function sendLiveOrder(token: string, lines: CartLine[], live: Live
   }
   return rpc<string>("guest_place_order", { table_token: token, lines: out });
 }
+
+/** The kitchen's state of what the guest ordered since `since` (guest_order_status). */
+export type GuestOrderStatus = {
+  orderId: string;
+  stage: number;
+  total: number;
+  done: number;
+  started: number;
+  readyAt: string | null;
+  items: { id: string; name: Record<string, string>; qty: number; state: string; cancelled: boolean; reason: string | null; at: string }[];
+};
+
+/** Reads the progress of the guest's order; null when offline or the QR stopped working. */
+export function guestOrderStatus(token: string, since: number): Promise<GuestOrderStatus | null> {
+  return rpc<GuestOrderStatus>("guest_order_status", { table_token: token, since: new Date(since).toISOString() }, 6000);
+}
