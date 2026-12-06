@@ -1,5 +1,6 @@
 import type { CartLine, Menu } from "@yanyin/domain";
 import { beginWrite } from "./writes";
+import { markNet } from "./connection";
 
 /*
  * The live layer for the guest menu (ADR-030). The menu ships static, so it
@@ -53,9 +54,11 @@ async function anonCall<T>(fn: string, body: unknown, timeoutMs: number): Promis
       body: JSON.stringify(body),
       signal: ctl.signal,
     });
+    markNet(true);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
+    markNet(false);
     return null;
   } finally {
     clearTimeout(t);

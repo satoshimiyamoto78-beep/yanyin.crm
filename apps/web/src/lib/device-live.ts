@@ -8,6 +8,7 @@ import type { CrewData, CrewQuest } from "./demo-crew";
 import { BASE, KEY } from "./live-menu";
 import { dishIds } from "./live-station";
 import { createStore } from "./store";
+import { markNet } from "./connection";
 
 /*
  * A paired device on its working site (ADR-037). The waiter's phone and the
@@ -61,10 +62,12 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
       body: JSON.stringify({ device_token: token }),
       signal: ctl.signal,
     });
+    markNet(true);
     // The database refuses a revoked or unknown token by name; any other failure is the network.
     if (!res.ok) return /not paired/.test(await res.text()) ? "unpaired" : null;
     d = (await res.json()) as DeviceLive;
   } catch {
+    markNet(false);
     return null;
   } finally {
     clearTimeout(t);

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createStore } from "./store";
 import { beginWrite } from "./writes";
+import { markNet } from "./connection";
 
 /*
  * Real accounts for owners, managers and the founder (ADR-033), on Supabase
@@ -48,6 +49,7 @@ async function call(path: string, init: RequestInit & { timeoutMs?: number } = {
   const t = setTimeout(() => ctl.abort(), init.timeoutMs ?? 12000);
   try {
     const res = await fetch(`${SB}${path}`, { ...init, signal: ctl.signal });
+    markNet(true);
     const text = await res.text();
     let body: unknown = null;
     try {
@@ -57,6 +59,7 @@ async function call(path: string, init: RequestInit & { timeoutMs?: number } = {
     }
     return { ok: res.ok, status: res.status, body };
   } catch {
+    markNet(false);
     return { ok: false, status: 0, body: null };
   } finally {
     clearTimeout(t);

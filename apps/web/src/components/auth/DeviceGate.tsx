@@ -8,6 +8,7 @@ import { deviceToken, forgetDevice } from "@/lib/live-station";
 import { FLOOR_KEY } from "@/lib/live-floor";
 import { deviceLive, deviceMe, keepDevice, loadDevice, type DeviceLive } from "@/lib/device-live";
 import { haptic } from "@/lib/haptics";
+import { startPulse } from "@/lib/pulse";
 import { saveHandle, useHandles } from "@/lib/handles";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { PersonPic } from "@/components/system/PersonPic";
@@ -70,9 +71,12 @@ function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: 
       });
     void load();
     const stop = keepDevice(load);
+    // Tell the venue this device is here, and learn who else is (ADR-039).
+    const stopPulse = startPulse(token);
     return () => {
       alive = false;
       stop();
+      stopPulse();
     };
   }, [token, menu, kind]);
 

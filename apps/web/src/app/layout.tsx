@@ -3,6 +3,7 @@ import "@fontsource-variable/onest";
 import "./globals.css";
 import { AppFeel } from "@/components/AppFeel";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { ConnectionWatch } from "@/components/system/ConnectionWatch";
 
 /*
  * In the split build every staff surface is its own site that installs on a
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <AppFeel />
         <ErrorReporter />
+        <ConnectionWatch />
         {children}
       </body>
     </html>

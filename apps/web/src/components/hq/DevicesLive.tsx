@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { ago } from "@/lib/console-live";
 import { forgetDeviceDb, listDevices, pairDevice, type DbDevice } from "@/lib/live-ops";
+import { peerState } from "@/lib/pulse";
 import { surfaceOrigin } from "@/lib/surfaces";
 import { BrandQr, Group, Row } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
@@ -27,11 +28,24 @@ export function DevicesLive({ onClose, notify }: { onClose: () => void; notify: 
   const reload = () => void listDevices().then(setList);
   useEffect(() => {
     let alive = true;
-    void listDevices().then((r) => alive && setList(r));
+    const read = () => void listDevices().then((r) => alive && setList(r));
+    read();
+    // The page shows who is on the line right now (ADR-039): read again every 15 s.
+    const every = setInterval(read, 15_000);
     return () => {
       alive = false;
+      clearInterval(every);
     };
   }, []);
+  const status = (d: DbDevice) => {
+    if (!d.pulseAt) return d.lastSeenAt ? tr("Seen {t}", { t: tr(ago(d.lastSeenAt)) }) : tr("Not opened yet");
+    const now = Date.parse(d.now);
+    const s = peerState(d, now);
+    if (s === "online") return <span className="font-semibold text-[#16a34a]">{tr("On the line")}</span>;
+    if (s === "asleep") return tr("Asleep · seen {t}", { t: tr(ago(d.pulseAt)) });
+    const min = Math.max(1, Math.round((now - Date.parse(d.pulseAt)) / 60_000));
+    return <span className="font-semibold text-[#c2410c]">{tr("No connection for {n} min", { n: min })}</span>;
+  };
 
   const add = async (kind: Kind) => {
     if (busy) return;
@@ -128,7 +142,7 @@ export function DevicesLive({ onClose, notify }: { onClose: () => void; notify: 
               key={d.id}
               icon={d.kind === "floor" ? Smartphone : Tablet}
               title={d.name}
-              sub={d.lastSeenAt ? tr("Seen {t}", { t: tr(ago(d.lastSeenAt)) }) : tr("Not opened yet")}
+              sub={status(d)}
               right={
                 <button
                   type="button"

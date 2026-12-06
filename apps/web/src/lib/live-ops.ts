@@ -291,7 +291,18 @@ export async function endQuest(id: string, status: "done" | "cancelled" = "cance
 
 /* -------------------------------------------------------------- devices (ADR-037) */
 
-export type DbDevice = { id: string; name: string; kind: "floor" | "station"; lastSeenAt: string | null; createdAt: string };
+export type DbDevice = {
+  id: string;
+  name: string;
+  kind: "floor" | "station";
+  userId: string | null;
+  lastSeenAt: string | null;
+  createdAt: string;
+  awake: boolean;
+  pulseAt: string | null;
+  /** The server's clock at the read, so "silent for N s" does not depend on this device's clock. */
+  now: string;
+};
 
 /** The venue's paired phones and tablets. */
 export async function listDevices(): Promise<DbDevice[]> {

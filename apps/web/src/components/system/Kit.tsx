@@ -96,7 +96,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 /** A settings row: icon, title, sub, and a control or a chevron on the right. */
-export function Row({ icon: Icon, title, sub, right, onClick, tone }: { icon?: LucideIcon; title: string; sub?: string; right?: ReactNode; onClick?: () => void; tone?: "blue" | "red" }) {
+export function Row({ icon: Icon, title, sub, right, onClick, tone }: { icon?: LucideIcon; title: string; sub?: ReactNode; right?: ReactNode; onClick?: () => void; tone?: "blue" | "red" }) {
   const body = (
     <>
       {Icon && (
