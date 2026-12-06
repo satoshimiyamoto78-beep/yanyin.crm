@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { UI_LANGS, ui, type UiKey } from "@/lib/ui-strings";
+import { useBackNav } from "@/components/system/BackNav";
 import { venueBrand, type VenueBrand } from "@/lib/visual";
 import { RouletteSheet } from "./RouletteSheet";
 import { ArtTile } from "@/components/system/Art";
@@ -173,6 +174,8 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   const [item, setItem] = useState<MenuItem | null>(null);
   // Grid (photo cards) or list (rows with a thumbnail): the guest's choice, remembered on this phone.
   const [view, setView] = useState<"grid" | "list">("grid");
+  // The phone's back: open pages close first, then one warning before the menu leaves (ADR-045).
+  useBackNav({ atHome: true, goHome: () => {}, exitText: ui(lang, "backToExit") });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [age, setAge] = useState<"unknown" | "ok" | "blocked">(
     brand.ageRestricted ? "unknown" : "ok",

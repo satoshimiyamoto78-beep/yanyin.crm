@@ -53,6 +53,7 @@ import { EditableBlocks } from "@/components/system/EditableBlocks";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { CrewPrefsProvider, useLocale, useTr } from "@/components/crew/prefs";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { useBackNav } from "@/components/system/BackNav";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
 import { demo, LIVE } from "@/lib/live";
 import { platformLive, type PlatformLive } from "@/lib/console-live";
@@ -137,6 +138,8 @@ function Core() {
   // Honest notices (ADR-038): a tick only after the database confirms the change.
   const confirm = honest(show, tr);
   useLostWrites(show, tr);
+  // The phone's back: a section returns to the overview, the overview asks before leaving (ADR-045).
+  useBackNav({ atHome: sec === "overview", goHome: () => go("overview"), exitText: tr("Press back again to exit") });
   const say = (title: string) => confirm({ title, tone: "green", icon: <Check size={15} strokeWidth={2.6} /> });
   const go = (s: Section) => {
     haptic("light");
@@ -298,7 +301,8 @@ function Core() {
         head={account}
         foot={footer}
       />
-      <div className="lg:pl-[264px]">
+      {/* One loading boundary per section: every number blurs in on open. */}
+      <Reveal key={sec} className="lg:pl-[264px]">
         {sec === "overview" ? (
           <>
             <section className="relative isolate px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8 text-white lg:px-10 lg:pt-10">
@@ -367,7 +371,7 @@ function Core() {
             </Reveal>
           </div>
         )}
-      </div>
+      </Reveal>
       <NavDock
         label={tr("All sections")}
         find={tr("Find")}

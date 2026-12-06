@@ -63,6 +63,7 @@ import { bookingsStore, setterOf, tablesStore, ticketTotal, type Booking, type C
 import { deviceStopWriter, useStopList, useStopSync } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { useBackNav } from "@/components/system/BackNav";
 import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
 import { crewRolesStore, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, seesMoney, stationRoles } from "@/lib/crew-roles";
 import { PACK_ART, PACK_QUEUE, StationQueue, StopListView, type Pack } from "./StationQueue";
@@ -215,6 +216,8 @@ function AccessGate({ id, venue, children }: { id: string; venue: string; childr
 
 function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData; menu: Menu }) {
   const [tab, setTab] = useState<Tab>("me");
+  // Where back leads: the home screen, or the station queue for a cook or bartender only.
+  const [homeTab, setHomeTab] = useState<Tab>("me");
   const tr = useTr();
   const dish = useDish();
   // The same light/dark choice as the guest menu: one system, one preference.
@@ -439,6 +442,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     if (t === "hall" || t === "tables" || t === "orders" || t === "bookings" || t === "cabinet") setTab(t);
     // A cook or a bartender only (no hall pack) starts at their station's queue.
     else if (st.length && !rs.some((r) => ROLE_PACKS[r].sections.includes("hall"))) setTab("queue");
+    if (st.length && !rs.some((r) => ROLE_PACKS[r].sections.includes("hall"))) setHomeTab("queue");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
   const go = (t: Tab) => {
@@ -447,6 +451,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     window.scrollTo({ top: 0 });
     loadIfChanged(`tab:${t}`, signatureOf(t)); // only new or changed data blurs and pulls into focus
   };
+  // The phone's back: a section returns home, home asks before leaving (ADR-045).
+  useBackNav({ atHome: tab === homeTab, goHome: () => go(homeTab), exitText: tr("Press back again to exit") });
   const todays = bookings.filter((b) => b.day === 0 && b.status === "confirmed").sort((a, b) => a.time.localeCompare(b.time));
   // Fingerprint of what each section shows: same data means no loading animation.
   const signatureOf = (t: Tab) =>
@@ -553,7 +559,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   return (
     <div className="app-column-page min-h-dvh bg-white text-g-ink">
       <OfflineBar text={tr("No internet · orders are saved and go out when it is back")} />
-      <div key={tab} className="app-column animate-tab mx-auto max-w-[480px] pb-28">
+      <Reveal key={tab} className="app-column animate-tab mx-auto max-w-[480px] pb-28">
         {tab === "hall" && (
           <HallHome
             sections={[
@@ -710,7 +716,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             name={`${me.first} ${me.last}`}
           />
         )}
-      </div>
+      </Reveal>
 
       {/* The same navigation as the consoles: Find | ≡ at the bottom, Yan beside it (ADR-027). */}
       <NavDock

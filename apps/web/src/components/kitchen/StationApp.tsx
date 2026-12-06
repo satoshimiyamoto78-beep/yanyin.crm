@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackNav } from "@/components/system/BackNav";
 import { honest } from "@/components/system/honest";
 
 import { useVenuePull } from "@/lib/venue-sync";
@@ -215,6 +216,8 @@ function Screen({ menu }: { menu: Menu }) {
   const tr = useTr();
   const locale = useLocale();
   const dish = useDish();
+  // A wall tablet never leaves by one stray back (ADR-045).
+  useBackNav({ atHome: true, goHome: () => {}, exitText: tr("Press back again to exit") });
   const [station, setStation] = useState<Station | null>(null);
   // A shared wall tablet signs in with a code from the admin console, not a personal login.
   const [paired, setPaired] = useState<boolean | null>(null);

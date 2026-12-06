@@ -99,6 +99,7 @@ import {
   type FindItem,
 } from "@/components/system/Kit";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
+import { useBackNav } from "@/components/system/BackNav";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
 import { LIVE } from "@/lib/live";
 import { financeLive } from "@/lib/live-finance";
@@ -343,6 +344,8 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     setTab(t);
     window.scrollTo({ top: 0 });
   };
+  // The phone's back: a section returns to the overview, the overview asks before leaving (ADR-045).
+  useBackNav({ atHome: tab === "overview", goHome: () => go("overview"), exitText: tr("Press back again to exit") });
   const say = (title: string) =>
     notify({
       title,
@@ -925,7 +928,8 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
         text={tr("No internet · changes are saved and sync when it is back")}
       />
       <div className="lg:pl-[264px]">
-        <div
+        {/* One loading boundary per section: every number in it blurs in, wrapped in its own Reveal or not. */}
+        <Reveal
           key={tab}
           className="animate-tab mx-auto max-w-[480px] pb-28 lg:max-w-[1100px] lg:pb-12"
         >
@@ -1194,7 +1198,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
             tab !== "more" &&
             can(tab) &&
             sectionPage(tab, true)}
-        </div>
+        </Reveal>
       </div>
 
       {/* Phones: the waiter's capsule (four tabs), the round "+" for quick actions, Yan above it. Computers: the sidebar. */}

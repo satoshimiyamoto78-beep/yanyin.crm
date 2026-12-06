@@ -44,6 +44,15 @@ export function startLoading(ms = 600) {
   listeners.forEach((f) => f());
 }
 
+/**
+ * Opens a loading window for what mounts next, without touching what is on
+ * screen: a page or a tab that is about to render calls it during its own
+ * render, so its data mounts blurred and pulls into focus (no sharp frame first).
+ */
+export function armLoading(ms = 420) {
+  loadingUntil = performance.now() + ms;
+}
+
 type Phase = "loading" | "in" | "idle";
 
 /**

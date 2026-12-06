@@ -27,10 +27,11 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, type ReactNode, type SVGProps, useLayoutEffect } from "react";
+import { useEffect, useRef, type ReactNode, type SVGProps, useLayoutEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { useScrollLock } from "@/lib/scroll-lock";
 import { ui } from "@/lib/ui-strings";
+import { armLoading, Reveal } from "./motion";
 
 /* ---------------------------------------------------------------- Icons */
 
@@ -565,6 +566,12 @@ export function Sheet({
   useEffect(() => {
     close.current = onClose;
   }, [onClose]);
+  // Every page opens like a section: its numbers and photos blur, then pull into focus.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open && typeof window !== "undefined") armLoading(400);
+  }
   // The page underneath stays put while this page is open (iOS included).
   useScrollLock(open);
 
@@ -644,7 +651,9 @@ export function Sheet({
           </button>
           {title && <span className="min-w-0 flex-1 truncate pr-11 text-center text-[16px] font-semibold">{label}</span>}
         </header>
-        <div data-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        <div data-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Reveal className="contents">{children}</Reveal>
+        </div>
         {footer && <div className="sheet-foot border-t border-g-line bg-white px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>,
