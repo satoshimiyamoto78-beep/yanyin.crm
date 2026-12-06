@@ -164,7 +164,8 @@ function ShiftsHistoryPage({ history, onClose }: { history: PastOrder[]; onClose
         <Facts
           items={[
             [tr("Shifts"), String(days.length)],
-            [tr("Hours"), String(days.length * HOURS)],
+            // Hours come from clock-ins, which a live venue does not record yet (ADR-043).
+            ...(LIVE ? [] : [[tr("Hours"), String(days.length * HOURS)] as [string, string]]),
             [tr("Takings"), compact(takings)],
           ]}
         />
@@ -177,7 +178,7 @@ function ShiftsHistoryPage({ history, onClose }: { history: PastOrder[]; onClose
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">{dayName(d, tr, now, locale)}</span>
                   <span className="block truncate text-[13px] text-g-muted">
-                    {tr("{n} h", { n: HOURS })} · {tr("{n} order|{n} orders", { n: os.length })}
+                    {LIVE ? "" : `${tr("{n} h", { n: HOURS })} · `}{tr("{n} order|{n} orders", { n: os.length })}
                     {times.length ? ` · ${times[0]}–${times[times.length - 1]}` : ""}
                   </span>
                 </span>
@@ -352,7 +353,8 @@ export function CabinetView({
     </button>
   );
   const blocks: Partial<Record<CabinetBlock, React.ReactNode>> = {
-    tipsMonth: seesMoney && (
+    // The month line compares against a made-up last month, so a live venue leaves it out until real months exist.
+    tipsMonth: seesMoney && !LIVE && (
       <Reveal className="mt-6">
         <HeroStat
           title={tr("Tips this month")}
@@ -368,7 +370,7 @@ export function CabinetView({
     ),
     counts: (
       <Reveal className="mt-3 grid grid-cols-2 gap-3">
-        <IconStat title={tr("Shifts")} art="shifts" value={`${shifts}`} sub={tr("{n} hour this month|{n} hours this month", { n: shifts * HOURS })} />
+        <IconStat title={tr("Shifts")} art="shifts" value={`${shifts}`} sub={LIVE ? tr("days with your orders") : tr("{n} hour this month|{n} hours this month", { n: shifts * HOURS })} />
         {seesMoney ? <IconStat title={tr("Orders")} art="orders" value={`${orders}`} sub={tr("served this month")} /> : <IconStat title={tr("Tickets done")} art="orders" value={`${orders * 3}`} sub={tr("made this month")} />}
       </Reveal>
     ),
@@ -384,7 +386,8 @@ export function CabinetView({
         />
       </Reveal>
     ),
-    quality: (
+    // Rating and upsell need guest reviews and add-on tracking in the database; a live venue shows them once those exist.
+    quality: !LIVE && (
       <Reveal className="mt-3 grid grid-cols-2 gap-3">
         <button onClick={() => (haptic("light"), setSheet("kind"))} className="press block min-w-0 text-left">
           <IconStat title={tr("Guest rating")} art="guests" value="4.8" sub={tr("from 126 reviews")} />
@@ -399,12 +402,13 @@ export function CabinetView({
         <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
           {seesMoney && listRow("history", <ArtTile name="orders" size={36} bare />, tr("Orders"), tr("{n} order this month|{n} orders this month", { n: orders }), () => setPage("history"), compact(month.reduce((n, o) => n + o.subtotal + o.tip, 0)))}
           {seesMoney && listRow("tips", <ArtTile name="tips" size={36} bare />, tr("Tips"), tr("All time · {sum}", { sum: compact(history.reduce((n, o) => n + o.tip, 0)) }), () => setPage("tips"), compact(month.reduce((n, o) => n + o.tip, 0)))}
-          {listRow("shifts", <ArtTile name="shifts" size={36} bare />, tr("Shifts"), tr("{n} shift this month|{n} shifts this month", { n: shifts }), () => setPage("shifts"), tr("{n} h", { n: shifts * HOURS }))}
+          {listRow("shifts", <ArtTile name="shifts" size={36} bare />, tr("Shifts"), tr("{n} shift this month|{n} shifts this month", { n: shifts }), () => setPage("shifts"), LIVE ? undefined : tr("{n} h", { n: shifts * HOURS }))}
         </div>
       </section>
     ),
     // Pay: the slip as the admin sees it, and requests that land in the admin's Requests.
-    pay: (
+    // Pay slips, advances and time off are not in the database yet (ADR-043), so a live phone leaves them out.
+    pay: !LIVE && (
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Pay")}</h2>
         <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">

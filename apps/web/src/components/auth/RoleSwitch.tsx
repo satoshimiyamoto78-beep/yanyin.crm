@@ -35,6 +35,9 @@ function realSeats(a: Access): Seat[] {
   return seats.filter((s, i) => seats.findIndex((x) => x.id === s.id && x.venue === s.venue) === i);
 }
 
+/** Which app a seat lives in, so a live site lists only the seats of its own app. */
+const APP_OF: Record<string, string> = { core: "core", owner: "hq", hq: "hq", crew: "crew", cook: "crew", host: "crew", kitchen: "kitchen" };
+
 /**
  * "I am now…": one person, several roles (an admin who also waits tables).
  * Lists the person's roles with the current one ticked; a tap opens that app.
@@ -45,12 +48,15 @@ export function RoleSwitch({ current, onClose }: { current: string; onClose: () 
   const session = sessionStore.use();
   const access = accessStore.use();
   // A real account sees only its own roles; the demo list is for the demo build only.
-  const seats = session && access ? realSeats(access) : LIVE_SITE ? [] : SEATS;
+  // A live site never sends anyone to another console (ADR-043): each app shows only
+  // its own roles, and a person with another app opens that app's own address.
+  const all = session && access ? realSeats(access) : LIVE_SITE ? [] : SEATS;
+  const seats = LIVE_SITE ? all.filter((s) => APP_OF[s.id] === APP_OF[current]) : all;
   return (
     <Sheet open onClose={onClose} label={tr("Switch role")} title={false}>
       <div className="px-5 pt-1 pb-10">
         <h2 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">{tr("I am now…")}</h2>
-        <p className="mt-0.5 text-[14px] text-g-muted">{tr("Your roles in your venues. The app opens for the role you pick.")}</p>
+        <p className="mt-0.5 text-[14px] text-g-muted">{LIVE_SITE ? tr("Your role in this app.") : tr("Your roles in your venues. The app opens for the role you pick.")}</p>
         <div className="mt-6 grid gap-2">
           {seats.map((s) => {
             const on = s.id === current || (current === "crew" && s.id === "cook");

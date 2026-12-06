@@ -166,7 +166,21 @@ export function BadgesPage({ badges, onClose }: { badges: CrewData["badges"]; on
   const sorted = [...badges].sort((a, b) => Number(b.earned) - Number(a.earned));
   const earned = badges.filter((b) => b.earned).length;
   const [at, setAt] = useState(0);
-  const cur = sorted[at]!;
+  // A new person has no badges yet: say how they come instead of an empty carousel.
+  if (!sorted.length)
+    return (
+      <Sheet open onClose={onClose} label={tr("Badges")} title={false}>
+        <div className="px-5 pt-1 pb-10">
+          <h2 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">{tr("Badges")}</h2>
+          <div className="mt-8 grid justify-items-center gap-3 text-center">
+            <BadgeEmblem tier="silver" icon={Trophy} earned={false} size={140} />
+            <p className="text-[17px] font-semibold">{tr("No badges yet")}</p>
+            <p className="max-w-[300px] text-[14px] leading-snug text-g-muted">{tr("Badges come from your real work: orders, quests and guests' reviews. The first ones appear after your first shifts.")}</p>
+          </div>
+        </div>
+      </Sheet>
+    );
+  const cur = sorted[Math.min(at, sorted.length - 1)]!;
   const info = BADGE_INFO[cur.id];
   const tier = BADGE_TIER[cur.id] ?? "silver";
   return (

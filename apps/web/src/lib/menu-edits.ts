@@ -9,6 +9,7 @@ import type {
   Station,
 } from "@yanyin/domain";
 import { createStore } from "./store";
+import { clockNow, weekdayNow } from "./live";
 
 /*
  * What the admin changed in the menu editor, on top of the seed menu. One
@@ -135,10 +136,12 @@ export function categoriesOf(menu: Menu, e: MenuEdits) {
   );
 }
 
-const DAY = 5; // demo: Saturday 14 November
-const NOW = "12:45";
-const onSale = (s?: Schedule | null) =>
-  !s || (s.days.includes(DAY) && s.from <= NOW && NOW < s.to);
+// The real day and time on a live site; the demo stays on Saturday 14 November at 12:45.
+const onSale = (s?: Schedule | null) => {
+  if (!s) return true;
+  const now = clockNow();
+  return s.days.includes(weekdayNow()) && s.from <= now && now < s.to;
+};
 
 /** One dish with the admin's edits on it (text, price, photos, variants, modifiers, tags). */
 export function applyItem(

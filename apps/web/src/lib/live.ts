@@ -32,3 +32,20 @@ export function fill<T>(list: T[], rows: T[]) {
 
 /** The time now as "HH:MM": the real one on a live console, the demo's 12:45 otherwise. */
 export const clockNow = () => (LIVE ? new Date().toTimeString().slice(0, 5) : "12:45");
+
+/** Minutes since midnight now: the real clock on a live site, the demo's 12:45 otherwise. */
+export const nowMins = () => {
+  if (!LIVE) return 12 * 60 + 45;
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+
+/** Day of the week, Monday = 0: the real one on a live site, the demo's Saturday otherwise. */
+export const weekdayNow = () => (LIVE ? (new Date().getDay() + 6) % 7 : 5);
+
+/** The part of the day for a page subtitle: the real one on a live site, the demo's lunch otherwise. */
+export const daypart = () => {
+  if (!LIVE) return "lunch";
+  const h = new Date().getHours();
+  return h < 11 ? "Morning" : h < 17 ? "lunch" : "Evening";
+};

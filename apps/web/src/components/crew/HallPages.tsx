@@ -9,12 +9,13 @@ import { Sheet } from "@/components/guest/ui";
 import { ArtScene } from "@/components/system/Art";
 import { compactMoney, ShiftMoney } from "./CrewApp";
 import { useDish, useTr } from "./prefs";
+import { nowMins } from "@/lib/live";
 
-/** Minutes since a "HH:MM" time by the demo clock (12:45). */
+/** Minutes since a "HH:MM" time by the clock (the demo stays at 12:45). */
 const ago = (t?: string) => {
   if (!t) return 0;
   const [h, m] = t.split(":").map(Number);
-  return Math.max(0, 12 * 60 + 45 - ((h ?? 0) * 60 + (m ?? 0)));
+  return Math.max(0, nowMins() - ((h ?? 0) * 60 + (m ?? 0)));
 };
 const withService = plusService;
 const paidOf = (o: ClosedOrder) => withService(o.subtotal) + o.tip;

@@ -4,7 +4,7 @@ import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/curren
 
 import { honest } from "@/components/system/honest";
 
-import { LIVE } from "@/lib/live";
+import { daypart, LIVE, nowMins } from "@/lib/live";
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
 import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
@@ -574,7 +574,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
         {(tab === "tables" || tab === "orders" || tab === "bookings") && (
           <SectionHead
             title={tr(tab === "tables" ? "Tables" : tab === "orders" ? "Orders" : "Bookings")}
-            sub={tab === "tables" ? `Samarkand · ${tr("lunch")}` : tab === "orders" ? tr("Today") : tr("Today and the week ahead")}
+            sub={tab === "tables" ? (LIVE ? `${floor.venue.name} · ${tr(daypart())}` : (LIVE ? tr(daypart()) : `Samarkand · ${tr("lunch")}`)) : tab === "orders" ? tr("Today") : tr("Today and the week ahead")}
             art={tab === "tables" ? "tables" : tab === "orders" ? "orders" : "bookings"}
             onBack={() => go("hall")}
           />
@@ -778,7 +778,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           onTheme={scheme.toggle}
           handle={myHandle}
           onHandle={() => setPickHandle(true)}
-          onRoles={() => setRoleSwitch(true)}
+          onRoles={LIVE ? undefined : () => setRoleSwitch(true)}
         />
       )}
       {roleSwitch && <RoleSwitch current="crew" onClose={() => setRoleSwitch(false)} />}
@@ -1206,7 +1206,7 @@ function TablesView({ tables, money, actions, itemById }: { tables: FloorTable[]
       <PageHead
         hidden
         title={tr("Tables")}
-        sub={`Samarkand · ${tr("lunch")}`}
+        sub={(LIVE ? tr(daypart()) : `Samarkand · ${tr("lunch")}`)}
         action={
           <button aria-label={tr("Scan table QR")} onClick={actions.scan} className="press grid size-11 place-items-center rounded-full bg-g-fill">
             <ScanLine size={20} strokeWidth={2} />
@@ -1215,14 +1215,15 @@ function TablesView({ tables, money, actions, itemById }: { tables: FloorTable[]
       />
       {/* Different forms for different questions: how the hall filled up, how full it is now, who waits for the bill. */}
       <Reveal className="mt-6 grid grid-cols-2 gap-3">
-        <LineWidget
+        {/* The occupancy curve is the demo's lunch; a live venue has no hour-by-hour history yet. */}
+        {!LIVE && <LineWidget
           className="col-span-2"
           title={tr("Hall occupancy")}
           icon={<Users size={13} strokeWidth={2.4} />}
           labels={["10:00", "11:00", "12:00", "12:45"]}
           values={[1, 3, 6, busy]}
           format={(v) => tr("{v} of {n} tables", { v, n: tables.length })}
-        />
+        />}
         <IconStat title={tr("Busy now")} art="floor" value={`${busy} / ${tables.length}`} sub={tr("tables taken")} />
         <IconStat title={tr("Free seats")} art="seats" value={String(seats)} sub={tr("{n} free table|{n} free tables", { n: tables.filter((x) => x.status === "free").length })} />
         <ActionListWidget
@@ -2226,11 +2227,11 @@ function OrdersView({
   const dishes = (st: LineState) => open.reduce((n, x) => n + x.lines.filter((l) => l.state === st && !l.cancelled).reduce((q, l) => q + l.qty, 0), 0);
   const billTables = open.filter((x) => x.status === "bill").sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
   const [pickBill, setPickBill] = useState(false);
-  // How long a table has been seated, against the demo clock (12:45).
+  // How long a table has been seated, against the clock (the demo stays at 12:45).
   const sat = (since?: string) => {
     if (!since) return "—";
     const [h, m] = since.split(":").map(Number);
-    const d = 12 * 60 + 45 - ((h ?? 0) * 60 + (m ?? 0));
+    const d = nowMins() - ((h ?? 0) * 60 + (m ?? 0));
     return d >= 60 ? tr("{h} h {m} min", { h: Math.floor(d / 60), m: d % 60 }) : tr("{n} min", { n: d });
   };
   const groups: [string, FloorTable[]][] = [
@@ -2470,7 +2471,7 @@ function HallHome({
   const [first, ...rest] = sections;
   return (
     <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">
-      <PageHead title={tr("Hall")} sub={`Samarkand · ${tr("lunch")}`} />
+      <PageHead title={tr("Hall")} sub={(LIVE ? tr(daypart()) : `Samarkand · ${tr("lunch")}`)} />
       <Reveal className="mt-6 grid grid-cols-2 gap-3">
         {first && <HallCard s={first} big onOpen={onOpen} />}
         {rest.map((s) => (
@@ -2544,11 +2545,11 @@ function HallCard({ s, big, onOpen }: { s: HallSection; big?: boolean; onOpen: (
   );
 }
 
-/** How long a table has been seated, against the demo clock (12:45). */
+/** How long a table has been seated, against the clock (the demo stays at 12:45). */
 function seatedFor(since: string | undefined, tr: (en: string, v?: TrVars) => string) {
   if (!since) return "—";
   const [h, m] = since.split(":").map(Number);
-  const d = Math.max(0, 12 * 60 + 45 - ((h ?? 0) * 60 + (m ?? 0)));
+  const d = Math.max(0, nowMins() - ((h ?? 0) * 60 + (m ?? 0)));
   return d >= 60 ? tr("{h} h {m} min", { h: Math.floor(d / 60), m: d % 60 }) : tr("{n} min", { n: d });
 }
 

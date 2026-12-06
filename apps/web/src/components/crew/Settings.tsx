@@ -41,6 +41,7 @@ import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
 import { BadgeEmblem } from "./Emblems";
 import { CREW_LANGS, usePrefs, type CrewLang, type NotifyPrefs } from "./prefs";
 import { go } from "@/lib/surfaces";
+import { LIVE } from "@/lib/live";
 
 export type Me = { first: string; last: string; phone: string; email: string; photo?: string; role: string };
 
@@ -176,6 +177,8 @@ export function ProfilePage({
               }}
             />
           </Row>
+          {/* Shifts are not in the database yet (ADR-043); a live phone shows no made-up shift. */}
+          {!LIVE && (
           <Row icon={DoorOpen} label={tr("End shift")} hint={tr("Started 10:00 · 4 tables closed")}>
             <button
               onClick={() => {
@@ -187,6 +190,7 @@ export function ProfilePage({
               {tr("End")}
             </button>
           </Row>
+          )}
         </Group>
 
         <Group title={tr("Notifications")}>
@@ -209,6 +213,8 @@ export function ProfilePage({
           </Row>
         </Group>
 
+        {/* Printer status, PIN and Face ID are not wired on a live phone yet. */}
+        {!LIVE && (
         <Group title={tr("Devices")}>
           <Row icon={Printer} label={tr("Check printer")} hint={`${printer.name} · ${tr(printer.place)}`} onClick={() => setSub("printer")}>
             <span className="flex items-center gap-2">
@@ -217,7 +223,10 @@ export function ProfilePage({
             </span>
           </Row>
         </Group>
+        )}
 
+        {/* Printer status, PIN and Face ID are not wired on a live phone yet. */}
+        {!LIVE && (
         <Group title={tr("Security")}>
           <Row icon={Lock} label={tr("PIN on open")}>
             <Switch on={prefs.pin} onChange={() => set({ pin: !prefs.pin })} label={tr("PIN on open")} />
@@ -226,6 +235,7 @@ export function ProfilePage({
             <Switch on={prefs.faceId} onChange={() => set({ faceId: !prefs.faceId })} label="Face ID" />
           </Row>
         </Group>
+        )}
 
         <Group title={tr("About")}>
           <Row icon={LifeBuoy} label={tr("Help and support")} onClick={() => onNotify(tr("Support"), tr("Write to us in Zalo or Telegram"))}>
@@ -622,6 +632,7 @@ export function AccountPage({
           </Row>
         </Group>
 
+        {!LIVE && (
         <Group title={tr("Security")}>
           <Row icon={Lock} label={tr("PIN on open")}>
             <Switch on={prefs.pin} onChange={() => set({ pin: !prefs.pin })} label={tr("PIN on open")} />
@@ -630,6 +641,7 @@ export function AccountPage({
             <Switch on={prefs.faceId} onChange={() => set({ faceId: !prefs.faceId })} label="Face ID" />
           </Row>
         </Group>
+        )}
 
         <Group title={tr("About")}>
           <Row icon={LifeBuoy} label={tr("Help and support")} onClick={() => onNotify(tr("Support"), tr("Write to us in Zalo or Telegram"))}>

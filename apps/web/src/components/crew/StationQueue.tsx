@@ -14,6 +14,7 @@ import { useDish, useTr } from "./prefs";
 import { DishInfo } from "@/components/kitchen/KdsParts";
 import { venueStation, type KdsLine } from "@/lib/demo-kitchen";
 import { logAction } from "@/lib/demo-settings";
+import { nowMins } from "@/lib/live";
 
 /*
  * The station pack of the staff app (ADR-027): the cook, the bartender or the
@@ -30,11 +31,11 @@ export type Pack = "bar" | "kitchen" | "hookah";
 export const PACK_ART: Record<Pack, ArtName> = { bar: "drink", kitchen: "kitchen", hookah: "tray" };
 export const PACK_QUEUE: Record<Pack, string> = { bar: "Bar queue", kitchen: "Kitchen queue", hookah: "Hookah queue" };
 
-/** Minutes since a "HH:MM" time by the demo clock (12:45). */
+/** Minutes since a "HH:MM" time by the clock (the demo stays at 12:45). */
 const ago = (t?: string) => {
   if (!t) return 0;
   const [h, m] = t.split(":").map(Number);
-  return Math.max(0, 12 * 60 + 45 - ((h ?? 0) * 60 + (m ?? 0)));
+  return Math.max(0, nowMins() - ((h ?? 0) * 60 + (m ?? 0)));
 };
 
 /** The waiter of a table (demo: the hall is split between two waiters). */
