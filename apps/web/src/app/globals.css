@@ -184,13 +184,17 @@ body {
   --g-tint-orange: #2a1b10;
   --g-tint-note: #2a2114;
 }
-/* Elements that set their own night colour ([data-scheme=dark]_&]:bg-…) keep it. */
-[data-scheme="dark"] .bg-white:not([class*="dark]_&]:bg-"]) { background-color: var(--g-card); }
+/*
+ * Elements that set their own night colour ([data-scheme=dark]_&]:bg-…) keep it.
+ * No "&" inside these selectors: the CSS build reads it as nesting and drops
+ * the whole rule (white labels on white buttons at night).
+ */
+[data-scheme="dark"] .bg-white:not([class*="scheme=dark]_"][class*="]:bg-"]) { background-color: var(--g-card); }
 /* Strip tiles over the night sky: a lifted grey, not black. */
 [data-scheme="dark"] .strip-tile { background-color: #2a2d35; }
 /* Soft blue highlight blocks (team goal, roulette art) at night. */
 [data-scheme="dark"] .mesh-blue { background: linear-gradient(160deg, #1a2342 0%, #141a30 100%); }
-[data-scheme="dark"] .bg-g-ink:not([class*="dark]_&]:bg-"]),
+[data-scheme="dark"] .bg-g-ink:not([class*="scheme=dark]_"][class*="]:bg-"]),
 [data-scheme="dark"] .ink-grad { background-color: #2c2f37; background-image: none; }
 [data-scheme="dark"] .bg-white\/75,
 [data-scheme="dark"] .bg-white\/80 { background-color: rgb(36 39 46 / 0.82); }

@@ -346,7 +346,7 @@ function TodayView({
                   />
                 ))}
                 <span
-                  className="pointer-events-none absolute -inset-y-1 w-0.5 rounded-full bg-g-ink"
+                  className="pointer-events-none absolute -inset-y-1 w-0.5 rounded-full bg-g-ink-2"
                   style={{ left: pct(hourNow()) }}
                 />
               </div>

@@ -221,7 +221,7 @@ function Core() {
             onClick={() => (haptic("light"), setAccount(true))}
             className="press flex w-full items-center gap-3 rounded-full p-1.5 text-left"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-ink text-[16px] font-bold text-[var(--g-bg)]">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-g-ink text-[16px] font-bold text-white">
               y
             </span>
             <span className="min-w-0 flex-1">
@@ -422,7 +422,7 @@ function Core() {
       )}
       {profileOpen && (
         <AccountPage
-          pic={<span className="grid size-full place-items-center bg-g-ink text-[40px] font-bold text-[var(--g-bg)]">y</span>}
+          pic={<span className="grid size-full place-items-center bg-g-ink text-[40px] font-bold text-white">y</span>}
           name="yanyin.core"
           role={tr("Platform owner")}
           app="core"

@@ -2770,6 +2770,11 @@ export const RU_OPS: Record<string, string> = {
   "{dish} made {s}% of takings in 30 days. Try −20% in the quiet hours, or take it off the menu.": "{dish} дал {s}% выручки за 30 дней. Попробуйте −20% в тихие часы или уберите из меню.",
   "{dish} happy hour": "{dish}: счастливый час",
   "This goal is not counted automatically yet: pick dishes, bills, takings or guests": "Эта цель пока не считается автоматически: выберите блюда, чеки, выручку или гостей",
+  "This guest pays": "Платит этот гость",
+  "Who pays": "Кто платит",
+  "Whole table": "Весь стол",
+  "Tap the card on the terminal and wait for the beep, then take payment.": "Приложите карту к терминалу, дождитесь сигнала и примите оплату.",
+  "Take this part": "Принять эту часть",
 };
 export const VI_OPS: Record<string, string> = {
   "Platform sign-in": "Đăng nhập nền tảng",
@@ -5150,4 +5155,9 @@ export const VI_OPS: Record<string, string> = {
   "{dish} made {s}% of takings in 30 days. Try −20% in the quiet hours, or take it off the menu.": "{dish} chỉ chiếm {s}% doanh thu 30 ngày. Thử −20% vào giờ vắng hoặc bỏ khỏi thực đơn.",
   "{dish} happy hour": "{dish}: giờ vàng",
   "This goal is not counted automatically yet: pick dishes, bills, takings or guests": "Mục tiêu này chưa được đếm tự động: hãy chọn món, hóa đơn, doanh thu hoặc khách",
+  "This guest pays": "Khách này trả",
+  "Who pays": "Ai trả",
+  "Whole table": "Cả bàn",
+  "Tap the card on the terminal and wait for the beep, then take payment.": "Chạm thẻ vào máy, chờ tiếng bíp rồi nhận thanh toán.",
+  "Take this part": "Nhận phần này",
 };

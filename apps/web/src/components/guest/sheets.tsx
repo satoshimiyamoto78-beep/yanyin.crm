@@ -743,7 +743,7 @@ export function LevelDots({
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className={`rounded-full transition-colors duration-300 ${i < level ? (light ? "bg-white" : on ? "bg-g-blue" : "bg-g-ink") : light ? "bg-white/30" : "bg-g-faint/35"}`}
+          className={`rounded-full transition-colors duration-300 ${i < level ? (light ? "bg-white" : on ? "bg-g-blue" : "bg-g-ink-2") : light ? "bg-white/30" : "bg-g-faint/35"}`}
           style={{ width: size, height: size }}
         />
       ))}

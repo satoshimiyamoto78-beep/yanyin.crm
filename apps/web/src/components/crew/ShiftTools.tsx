@@ -49,8 +49,6 @@ const toMin = (hm: string) => {
   return (h ?? 0) * 60 + (m ?? 0);
 };
 const spanMin = (a: string, b: string) => Math.max(0, toMin(b) - toMin(a));
-/** The planned length of a shift, for the bar on the live card. */
-const SHIFT_HOURS = 8;
 
 /**
  * Home block: the shift opens with the opening checklist and closes with the
@@ -124,14 +122,6 @@ export function ClockCard({
                     )}
                   </span>
                 </p>
-                <span className="absolute inset-x-4 bottom-[7px] h-[3px] overflow-hidden rounded-full bg-g-card/60">
-                  <span
-                    className="block h-full rounded-full bg-g-green transition-[width] duration-1000"
-                    style={{
-                      width: `${Math.min(100, (secondsSince(c.in!) / (SHIFT_HOURS * 3600)) * 100)}%`,
-                    }}
-                  />
-                </span>
               </>
             }
           >

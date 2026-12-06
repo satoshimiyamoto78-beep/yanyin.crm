@@ -140,7 +140,7 @@ export function TipsCarousel({
             aria-selected={i === at}
             aria-label={tr("Tip {n}", { n: i + 1 })}
             onClick={() => go(i)}
-            className={`h-1.5 rounded-full transition-all duration-300 ${i === at ? "w-5 bg-g-ink" : "w-1.5 bg-g-fill-2"}`}
+            className={`h-1.5 rounded-full transition-all duration-300 ${i === at ? "w-5 bg-g-ink-2" : "w-1.5 bg-g-fill-2"}`}
           />
         ))}
       </div>

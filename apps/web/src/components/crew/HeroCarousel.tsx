@@ -100,7 +100,7 @@ export function HeroCarousel<T extends { id: string }>({
       </div>
       <div className="mt-2 flex justify-center gap-1.5">
         {items.map((it, i) => (
-          <span key={it.id} className={`h-1.5 rounded-full transition-all duration-300 ${i === at ? "w-5 bg-g-ink" : "w-1.5 bg-g-fill-2"}`} />
+          <span key={it.id} className={`h-1.5 rounded-full transition-all duration-300 ${i === at ? "w-5 bg-g-ink-2" : "w-1.5 bg-g-fill-2"}`} />
         ))}
       </div>
     </div>

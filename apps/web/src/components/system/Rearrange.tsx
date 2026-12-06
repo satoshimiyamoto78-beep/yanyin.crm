@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { haptic } from "@/lib/haptics";
@@ -43,19 +43,25 @@ type Live = {
   slot0: Slot;
   /** The item just swapped with: not swapped again until the finger leaves it. */
   last?: string;
+  /** When the last swap happened: the next waits for the glide to get going. */
+  swapAt?: number;
   raf?: number;
   sink?: Animation;
 };
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const LIFT = 1.04;
+/** Milliseconds for the swap pause (read in pointer handlers only). */
+function clockMs() {
+  return performance.now();
+}
 
 export function Rearrange<T extends { id: string }>({
   items,
   render,
   onReorder,
   actions,
-  holdMs = 420,
+  holdMs = 340,
   className = "",
   itemClassName,
   after,
@@ -92,6 +98,14 @@ export function Rearrange<T extends { id: string }>({
   }, [ids]);
 
   const byId = new Map(items.map((i) => [i.id, i]));
+  // Each item's content is built once and reused while only the order changes:
+  // React skips an element it has seen before, so a swap moves boxes instead of
+  // redrawing every illustrated tile (that redraw was the lag under the finger).
+  const nodes = useMemo(
+    () => new Map(items.map((it) => [it.id, render(it, { lifted: it.id === lifted })])),
+    [items, render, lifted],
+  );
+
   const shown = [...order.filter((id) => byId.has(id)), ...items.map((i) => i.id).filter((id) => !order.includes(id))].map((id) => byId.get(id)!);
 
   /* ---------------------------------------------------------------- geometry */
@@ -141,10 +155,12 @@ export function Rearrange<T extends { id: string }>({
       const s = slots.current.get(l.last);
       if (!s || p.x < s.x || p.x > s.x + s.w || p.y < s.y || p.y > s.y + s.h) l.last = undefined;
     }
+    if (l.swapAt && clockMs() - l.swapAt < 90) return;
     for (const [id, s] of slots.current) {
       if (id === l.id || id === l.last) continue;
-      const ix = Math.min(s.w * 0.22, 36);
-      const iy = Math.min(s.h * 0.22, 36);
+      // A small margin only, so a neighbour gives way as soon as the finger reaches it.
+      const ix = Math.min(s.w * 0.14, 14);
+      const iy = Math.min(s.h * 0.14, 14);
       if (p.x < s.x + ix || p.x > s.x + s.w - ix || p.y < s.y + iy || p.y > s.y + s.h - iy) continue;
       setOrder((cur) => {
         const from = cur.indexOf(l.id);
@@ -159,6 +175,7 @@ export function Rearrange<T extends { id: string }>({
         return next;
       });
       l.last = id;
+      l.swapAt = clockMs();
       haptic("tick");
       return;
     }
@@ -381,7 +398,7 @@ export function Rearrange<T extends { id: string }>({
                 }}
                 className={`h-full will-change-transform ${up_ ? "rearrange-lifted select-none" : ""}`}
               >
-                {render(it, { lifted: up_ })}
+                {nodes.get(it.id)}
               </div>
             </div>
           );

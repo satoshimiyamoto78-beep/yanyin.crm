@@ -1093,7 +1093,7 @@ export function TeamView({ say }: { say: Say }) {
       <div className="grid gap-2 md:grid-cols-2">
         {team.map((m) => (
           <div key={m.id} className="flex items-center gap-3 rounded-[22px] bg-g-fill p-3.5">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-g-ink text-[16px] font-bold text-[var(--g-bg)]">{m.name[0]}</span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-g-ink text-[16px] font-bold text-white">{m.name[0]}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">
                 {m.name} <span className="font-medium text-g-blue">@{m.handle}</span>

@@ -919,10 +919,10 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           footer={
             <div className="flex gap-2.5">
               <button onClick={() => notify({ title: tr("Bill printed"), text: tr("Hall printer") })} className="press flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-g-fill text-[16px] font-semibold">
-                <Printer size={18} strokeWidth={2} /> {tr("Print")}
+                <Printer size={18} strokeWidth={2} /> {tr("Print the receipt")}
               </button>
-              <button onClick={() => setPage("pay")} className="blue-grad press flex h-14 flex-[1.6] items-center justify-center gap-2 rounded-full text-[16px] font-semibold tabular-nums">
-                {tr("Take payment")} · {compactMoney(billOf(table.lines, table.discount).total)}
+              <button onClick={() => setPage("pay")} className="blue-grad press flex h-14 flex-1 items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+                {tr("Take payment")}
               </button>
             </div>
           }
@@ -937,7 +937,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               </div>
               {table.status === "bill" && <span className="chip-orange mt-1.5 shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold">{tr("Wants the bill")}</span>}
             </div>
-            <Receipt venue={floor.venue} waiter={floor.waiter} table={table.no} guests={table.guests} time={now()} lines={table.lines} itemById={itemById} money={money} discount={table.discount} qr />
+            <Receipt venue={floor.venue} waiter={floor.waiter} table={table.no} guests={table.guests} time={now()} lines={table.lines} itemById={itemById} money={money} discount={table.discount} />
           </div>
         </Sheet>
       )}
@@ -1994,93 +1994,30 @@ function PaymentPage({ table, money, itemById, onClose, onPaid, onDone }: { tabl
           }}
           className="blue-grad press h-14 w-full rounded-full text-[16px] font-semibold tabular-nums disabled:opacity-40"
         >
-          {part ? tr("Pay this part") : tr("Close the bill")} · {money(total)}
+          {part ? tr("Take this part") : tr("Take payment")}
         </button>
       }
     >
       <div className="px-5 pt-2 pb-8">
-        <p className="text-[14px] font-medium text-g-muted">{tr("To pay")}</p>
+        {/* The amount first, with what it is made of. */}
+        <p className="text-[14px] font-medium text-g-muted">{part ? tr("This guest pays") : tr("To pay")}</p>
         <p className="live text-[48px] leading-none font-semibold tracking-[-0.04em] tabular-nums">{money(total)}</p>
-        {table.discount && !part && <p className="mt-2 text-[14px] font-semibold text-g-green">{tr("Discount · {name}", { name: tr(table.discount.name) })} −{money(bill.discount)}</p>}
-        {mode === "equal" && split > 1 && <p className="mt-2 text-[15px] text-g-blue tabular-nums">{tr("{sum} each × {n}", { sum: money(Math.ceil(total / split / 1000) * 1000), n: split })}</p>}
+        {mode === "equal" && split > 1 && <p className="mt-2 text-[15px] font-semibold text-g-blue tabular-nums">{tr("{sum} each × {n}", { sum: money(Math.ceil(total / split / 1000) * 1000), n: split })}</p>}
+        <div className="mt-4 grid gap-1.5 rounded-[22px] bg-g-fill px-4 py-3 text-[14px] text-g-muted tabular-nums">
+          <PayRow label={tr("Dishes")} value={money(subtotal)} />
+          {bill.service > 0 && <PayRow label={tr("Service {n}%", { n: bill.rate })} value={money(bill.service)} />}
+          {!bill.vatIncluded && bill.vat > 0 && <PayRow label={tr("VAT")} value={money(bill.vat)} />}
+          {table.discount && !part && bill.discount > 0 && <PayRow label={tr("Discount · {name}", { name: tr(table.discount.name) })} value={`−${money(bill.discount)}`} green />}
+          {tip > 0 && <PayRow label={tr("Tip")} value={money(tip)} />}
+        </div>
 
-        <section className="mt-9">
-          <StepHead n={1} title={tr("Payment method")} />
-          <div className="grid grid-cols-2 gap-2.5">
-            {(Object.keys(METHOD) as PayMethod[]).map((m) => {
-              const { label, icon: Icon } = METHOD[m];
-              const on = m === method;
-              return (
-                <button
-                  key={m}
-                  onClick={() => {
-                    haptic("light");
-                    setMethod(m);
-                  }}
-                  aria-pressed={on}
-                  className={`press flex h-16 items-center gap-3 rounded-[20px] px-4 text-[15px] font-semibold transition-colors ${on ? "bg-g-ink text-white" : "bg-g-fill"}`}
-                >
-                  <Icon size={20} strokeWidth={1.9} /> {tr(label)}
-                </button>
-              );
-            })}
-          </div>
-          {(method === "vietqr" || method === "momo") && (
-            <div className="mt-3 flex items-center gap-4 rounded-[20px] bg-g-fill p-3.5">
-              <span className="rounded-[12px] bg-white p-2">
-                <FakeQr seed={table.no * 31 + total} size={88} />
-              </span>
-              <span className="text-[14px] text-g-muted">{tr("Show this to the guest. Payment confirms automatically when the bank sends the notice.")}</span>
-            </div>
-          )}
-          {method === "cash" && (
-            <div className="mt-3">
-              <p className="mb-2 text-[13px] font-medium text-g-muted">{tr("Guest gives")}</p>
-              <div className="flex flex-wrap gap-2">
-                {cashOptions.map((v) => (
-                  <button
-                    key={v}
-                    onClick={() => {
-                      haptic("tick");
-                      setReceived(v);
-                    }}
-                    aria-pressed={received === v}
-                    className={`press h-10 rounded-full px-4 text-[14px] font-semibold tabular-nums ${received === v ? "bg-g-ink text-white" : "bg-g-fill"}`}
-                  >
-                    {v === total ? tr("Exact amount") : money(v)}
-                  </button>
-                ))}
-              </div>
-              {received !== null && received > total && <p className="mt-3 text-[15px] font-semibold text-g-blue tabular-nums">{tr("Change {sum}", { sum: money(received - total) })}</p>}
-            </div>
-          )}
-        </section>
-
-        <section className="mt-9">
-          <StepHead n={2} title={tr("Tip")} aside={tr(rules.tipsTo === "pool" ? "Goes to the team pool" : "Goes to the waiter")} />
+        {/* 1. Who pays: the whole table, equally, or a guest's own dishes. */}
+        <section className="mt-8">
+          <StepHead n={1} title={tr("Who pays")} />
           <div className="flex rounded-full bg-g-fill p-1">
-            {[0, ...(rules.tipsAsk ? rules.tips : [])].map((p) => (
-              <button
-                key={p}
-                onClick={() => {
-                  haptic("tick");
-                  setTipPct(p);
-                }}
-                aria-pressed={tipPct === p}
-                className={`h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors ${tipPct === p ? "bg-white text-g-ink" : "text-g-muted"}`}
-              >
-                {p ? `${p}%` : tr("No tip")}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-9">
-          <StepHead n={3} title={tr("Split the bill")} aside={tr("Optional")} />
-          <div className="mb-3 flex rounded-full bg-g-fill p-1">
             {(
               [
-                ["equal", tr("Equally")],
+                ["equal", tr("Whole table")],
                 ["items", tr("By dishes")],
               ] as const
             ).map(([id, label]) => (
@@ -2088,21 +2025,21 @@ function PaymentPage({ table, money, itemById, onClose, onPaid, onDone }: { tabl
                 key={id}
                 onClick={() => (haptic("tick"), setMode(id), setMine([]))}
                 aria-pressed={mode === id}
-                className={`h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors ${mode === id ? "bg-white text-g-ink" : "text-g-muted"}`}
+                className={`h-10 flex-1 rounded-full text-[14px] font-semibold transition-colors ${mode === id ? "bg-g-card text-g-ink shadow-sm" : "text-g-muted"}`}
               >
                 {label}
               </button>
             ))}
           </div>
           {mode === "equal" ? (
-            <div className="flex items-center justify-between">
+            <div className="mt-3 flex items-center justify-between rounded-[20px] bg-g-fill py-2 pr-2 pl-4">
               <span className="text-[15px] text-g-muted">
                 {tr("Split between")} <span className="font-semibold text-g-ink tabular-nums">{tr("{n} guest|{n} guests", { n: split })}</span>
               </span>
               <Counter value={split} min={1} max={Math.max(table.guests, 2)} onChange={setSplit} />
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[22px] bg-g-fill">
+            <div className="mt-3 overflow-hidden rounded-[22px] bg-g-fill">
               <p className="px-4 pt-3 text-[13px] text-g-muted">{tr("Tick what this guest pays; the rest stays on the table.")}</p>
               {open.map((l) => {
                 const on = mine.includes(l.id);
@@ -2123,8 +2060,94 @@ function PaymentPage({ table, money, itemById, onClose, onPaid, onDone }: { tabl
             </div>
           )}
         </section>
+
+        {/* 2. Tip: each choice shows the money it adds. */}
+        <section className="mt-8">
+          <StepHead n={2} title={tr("Tip")} aside={tr(rules.tipsTo === "pool" ? "Goes to the team pool" : "Goes to the waiter")} />
+          <div className="grid grid-cols-4 gap-2">
+            {[0, ...(rules.tipsAsk ? rules.tips : [])].slice(0, 4).map((p) => {
+              const on = tipPct === p;
+              const add = Math.round((subtotal * p) / 100 / 1000) * 1000;
+              return (
+                <button
+                  key={p}
+                  onClick={() => (haptic("tick"), setTipPct(p))}
+                  aria-pressed={on}
+                  className={`press flex h-16 flex-col items-center justify-center rounded-[18px] transition-colors ${on ? "bg-g-blue text-white" : "bg-g-fill"}`}
+                >
+                  <span className="text-[15px] font-semibold">{p ? `${p}%` : tr("No tip")}</span>
+                  {p > 0 && <span className={`text-[12px] tabular-nums ${on ? "text-white/80" : "text-g-muted"}`}>+{compactMoney(add)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 3. How: the method, then what it needs (the QR to show, the cash given). */}
+        <section className="mt-8">
+          <StepHead n={3} title={tr("Payment method")} />
+          <div className="grid grid-cols-4 gap-2">
+            {(Object.keys(METHOD) as PayMethod[]).map((m) => {
+              const { label, icon: Icon } = METHOD[m];
+              const on = m === method;
+              return (
+                <button
+                  key={m}
+                  onClick={() => (haptic("light"), setMethod(m))}
+                  aria-pressed={on}
+                  className={`press flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[18px] text-[13px] font-semibold transition-colors ${on ? "bg-g-blue text-white" : "bg-g-fill"}`}
+                >
+                  <Icon size={21} strokeWidth={1.9} /> {tr(label)}
+                </button>
+              );
+            })}
+          </div>
+          {(method === "vietqr" || method === "momo") && (
+            <div className="animate-rise mt-3 flex items-center gap-4 rounded-[22px] bg-g-fill p-3.5">
+              <span className="rounded-[14px] bg-[#fff] p-2 text-[#0b0b0f]">
+                <FakeQr seed={table.no * 31 + total} size={88} />
+              </span>
+              <span className="text-[14px] leading-snug text-g-muted">{tr("Show this to the guest. Payment confirms automatically when the bank sends the notice.")}</span>
+            </div>
+          )}
+          {method === "card" && (
+            <p className="animate-rise mt-3 rounded-[22px] bg-g-fill px-4 py-3.5 text-[14px] leading-snug text-g-muted">{tr("Tap the card on the terminal and wait for the beep, then take payment.")}</p>
+          )}
+          {method === "cash" && (
+            <div className="animate-rise mt-3 rounded-[22px] bg-g-fill p-3.5">
+              <p className="mb-2 px-1 text-[13px] font-medium text-g-muted">{tr("Guest gives")}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {cashOptions.map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => (haptic("tick"), setReceived(v))}
+                    aria-pressed={received === v}
+                    className={`press h-11 rounded-full px-4 text-[14px] font-semibold tabular-nums ${received === v ? "bg-g-blue text-white" : "bg-g-card"}`}
+                  >
+                    {v === total ? tr("Exact amount") : money(v)}
+                  </button>
+                ))}
+              </div>
+              {received !== null && received > total && (
+                <p className="mt-3 flex items-baseline justify-between px-1 text-[15px] font-semibold tabular-nums">
+                  <span className="text-g-muted">{tr("Change")}</span>
+                  <span className="text-[20px] text-g-blue">{money(received - total)}</span>
+                </p>
+              )}
+            </div>
+          )}
+        </section>
       </div>
     </Sheet>
+  );
+}
+
+function PayRow({ label, value, green }: { label: string; value: string; green?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="truncate">{label}</span>
+      <span className={green ? "font-semibold text-g-green" : "text-g-ink"}>{value}</span>
+    </div>
   );
 }
 
