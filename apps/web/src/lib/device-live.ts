@@ -1,5 +1,7 @@
 "use client";
 
+import { compactMoney as compactCur, setCurrency } from "./currency";
+
 import type { Menu } from "@yanyin/domain";
 import { applyHq, seedIds, type HqLive } from "./console-live";
 import type { CrewData, CrewQuest } from "./demo-crew";
@@ -36,7 +38,7 @@ export type DeviceQuest = {
   players: { id: string; value: number; doneAt: string | null }[];
 };
 export type DeviceLive = HqLive & {
-  device: { id: string; kind: "floor" | "station"; name: string };
+  device: { id: string; kind: "floor" | "station"; name: string; userId?: string | null };
   venue: { id: string; name: string; slug: string; currency: string };
   quests: DeviceQuest[];
   xp: Record<string, { xp: number; bonus: number }>;
@@ -71,6 +73,7 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
     const ids = await dishIds(menu);
     ids.forEach((app, db) => seedIds.set(db, app));
   }
+  setCurrency(d.venue.currency);
   applyHq(d);
   deviceLive.set(d);
   return d;
@@ -145,7 +148,7 @@ export function liveCrew(menu: Menu, d: DeviceLive, meId: string): CrewData {
           title: team.title,
           progress: Math.round(Number(team.team)),
           target: Math.max(1, Math.round(Number(team.target))),
-          reward: team.bonus ? `+${Math.round(team.bonus / 1000)}k ₫` : `+${team.xp} XP`,
+          reward: team.bonus ? `+${compactCur(team.bonus)}` : `+${team.xp} XP`,
           endsIn: short(team.endsAt, d.timezone),
         }
       : { title: "No team goal yet", progress: 0, target: 0, reward: "", endsIn: "" },

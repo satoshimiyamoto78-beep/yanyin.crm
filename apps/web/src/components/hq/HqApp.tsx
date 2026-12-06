@@ -1,5 +1,12 @@
 "use client";
 
+import { honest, useLostWrites } from "@/components/system/honest";
+import { authRpc } from "@/lib/auth";
+import { setCurrency } from "@/lib/currency";
+import { InviteLive } from "./InviteLive";
+
+import { rolesStore } from "@/lib/demo-hr";
+
 import {
   BarChart3,
   Building2,
@@ -95,7 +102,7 @@ import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
 import { LIVE } from "@/lib/live";
 import { clockStore, shiftStore } from "@/lib/demo-shifts";
-import { hqLive, liveSelf, seedIds } from "@/lib/console-live";
+import { hqLive, liveSelf, loadHq, seedIds } from "@/lib/console-live";
 import { dishIds } from "@/lib/live-station";
 import { opsMenu } from "@/lib/live-ops";
 import type { VenueAccess } from "@/lib/auth";
@@ -120,7 +127,7 @@ import {
   OnShiftGrid,
   TeamGroupPage,
   TeamGroups,
-  ROLE_NAMES,
+  roleName,
   type Group,
 } from "./People";
 import { MentionInput, MentionText } from "@/components/system/MentionInput";
@@ -295,15 +302,20 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const attentionRef = useRef<HTMLDivElement>(null);
   const moneyRef = useRef<HTMLDivElement>(null);
 
-  const notify = (n: IslandNotice) => {
+  const show = (n: IslandNotice) => {
     setNotice(n);
-    setTimeout(() => setNotice((c) => (c === n ? null : c)), 2800);
+    setTimeout(() => setNotice((c) => (c === n ? null : c)), n.transient ? 16_000 : 2800);
   };
+  // Honest notices (ADR-038): a tick only after the database confirms the change.
+  const notify = honest(show, tr);
+  useLostWrites(show, tr);
   // Signed in to a real venue: the menu and the games save to the database and reach every phone.
   useMenuPublish(menu, venue, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
   useEffect(() => {
     cloudVenue.set(venue);
-  }, [venue]);
+    // The venue's own currency on every screen (ADR-038).
+    setCurrency(venue?.currency ?? menu.venue.currency);
+  }, [venue, menu.venue.currency]);
   // Picking a section closes whatever page or sheet is on top, so the new section is what you see.
   const go = (t: Tab) => {
     haptic("light");
@@ -515,7 +527,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     },
   ];
   const roleLabel = (p: Person) =>
-    p.roles.map((r) => tr(ROLE_NAMES[r])).join(", ");
+    p.roles.map((r) => tr(roleName(r, rolesStore.get()))).join(", ");
   const compose = () => {
     open("news");
     requestAnimationFrame(() =>
@@ -1227,7 +1239,16 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
           }}
         />
       )}
-      {inviting && (
+      {inviting && LIVE && venue && (
+        <InviteLive
+          location={venue.locationId}
+          onClose={() => setInviting(false)}
+          notify={(title, error) =>
+            error ? notify({ title: tr("Not done"), text: tr(title), tone: "orange" }) : say(title)
+          }
+        />
+      )}
+      {inviting && !(LIVE && venue) && (
         <InviteSheet
           onClose={() => setInviting(false)}
           onSent={(n) => (
@@ -1335,9 +1356,16 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
           p={team.find((x) => x.id === editing)!}
           disabled={offIds.includes(editing)}
           onClose={() => setEditing(null)}
-          onChange={(np) =>
-            setTeam((t) => t.map((x) => (x.id === np.id ? np : x)))
-          }
+          onChange={(np) => {
+            const was = team.find((x) => x.id === np.id);
+            setTeam((t) => t.map((x) => (x.id === np.id ? np : x)));
+            // Live: roles are the database's; it checks the hierarchy (ADR-038).
+            if (LIVE && venue && was && was.roles.join() !== np.roles.join())
+              void authRpc("hq_member_roles", { location: venue.locationId, member: np.id, roles: np.roles }).then(() =>
+                loadHq(venue.locationId),
+              );
+            say(tr("Saved"));
+          }}
           onDisabled={(off) => {
             setOffIds((ids) =>
               off ? [...ids, editing] : ids.filter((x) => x !== editing),
@@ -1349,6 +1377,10 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
             setEditing(null);
             setPerson(null);
             setTeam((t) => t.filter((x) => x.id !== gone.id));
+            if (LIVE && venue)
+              void authRpc("hq_member_remove", { location: venue.locationId, member: gone.id }).then(() =>
+                loadHq(venue.locationId),
+              );
             say(tr("{n} removed from the team", { n: gone.name }));
           }}
         />

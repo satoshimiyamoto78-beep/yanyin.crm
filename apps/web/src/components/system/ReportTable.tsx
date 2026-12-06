@@ -67,7 +67,7 @@ export function ReportTable<T>({
   const short = (v: ReactNode): ReactNode => {
     if (typeof v !== "string" && typeof v !== "number") return v;
     const raw = String(v);
-    const m = /^([−-]?)([\d,]+)( ₫)?$/.exec(raw);
+    const m = /^([−-]?)([\d,]+)( \S+)?$/.exec(raw);
     if (!m) return v;
     const n = Number(m[2]!.replace(/,/g, ""));
     if (n < 100_000) return v;

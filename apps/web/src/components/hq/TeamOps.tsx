@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   AlertTriangle,
   Ban,
@@ -1344,15 +1346,13 @@ function LedgerSheet({
       <div className="grid gap-4 px-5 pt-2 pb-10">
         <h2 className="text-[26px] font-bold tracking-[-0.025em]">{title}</h2>
         <span className="flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-          <input
+          <MoneyInput
             autoFocus
-            inputMode="numeric"
-            value={Number(sum) ? Number(sum).toLocaleString("en-US") : ""}
-            onChange={(e) => setSum(e.target.value.replace(/\D/g, ""))}
-            placeholder="0"
+            value={Number(sum) || 0}
+            onChange={(n) => setSum(n ? String(n) : "")}
             className="min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none tabular-nums"
           />
-          <span className="text-g-muted">₫</span>
+          <Sym className="text-g-muted" />
         </span>
         <input
           value={note}

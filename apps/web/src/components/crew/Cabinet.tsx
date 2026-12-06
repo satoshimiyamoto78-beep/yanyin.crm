@@ -1,5 +1,7 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
 import { LIVE } from "@/lib/live";
 import { ChefHat, Banknote, BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -31,7 +33,7 @@ const DAY = 86_400_000;
 /** Demo shift length until clock-in arrives with the backend. */
 const HOURS = 8;
 /** Money on cards: 1.2M ₫, 340k ₫. */
-const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 1 : 2).replace(/\.?0+$/, "")}M ₫` : n >= 1000 ? `${Math.round(n / 1000)}k ₫` : `${n} ₫`);
+const compact = (n: number) => compactCur(n);
 type Range = "week" | "month" | "all";
 const RANGE_DAYS: Record<Range, number> = { week: 6, month: 29, all: 999 };
 
@@ -326,7 +328,7 @@ export function CabinetView({
   const thisMonth = daily.reduce<number[]>((acc, v) => [...acc, (acc[acc.length - 1] ?? 0) + v], []);
   const avg = (thisMonth[thisMonth.length - 1] ?? 0) / Math.max(1, todayIdx + 1);
   const lastMonth = monthDays.reduce<number[]>((acc, _, i) => [...acc, (acc[acc.length - 1] ?? 0) + avg * 0.9 * (0.75 + 0.5 * ((Math.sin(i * 1.7) + 1) / 2))], []);
-  const k = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)}M ₫` : `${Math.round(v)}k ₫`);
+  const k = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)}M ${sym()}` : `${Math.round(v)}k ${sym()}`);
   const month = history.filter((o) => o.day <= todayIdx);
   const orders = month.length;
   const shifts = new Set(month.map((o) => o.day)).size;
@@ -377,7 +379,7 @@ export function CabinetView({
           icon={<Heart size={13} strokeWidth={2.4} />}
           labels={days.map((d) => String(new Date(now - d * DAY).getDate()))}
           values={tipsByDay.map((t) => Math.round(t / 1000))}
-          unit="k ₫"
+          unit={`k ${sym()}`}
           initial={13}
         />
       </Reveal>

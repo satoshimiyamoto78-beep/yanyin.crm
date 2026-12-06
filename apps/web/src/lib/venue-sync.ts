@@ -7,6 +7,7 @@ import { gamesStore, normGames, type Games } from "./games";
 import { rpc } from "./live-menu";
 import { menuEdits, type MenuEdits } from "./menu-edits";
 import { createStore } from "./store";
+import { beginWrite } from "./writes";
 
 /*
  * One venue, every screen (ADR-033). The owner's console saves the menu edits
@@ -121,7 +122,7 @@ export function useMenuPublish(menu: Menu, venue: VenueAccess | null, onError: (
   useEffect(() => {
     fail.current = onError;
   });
-  const canEdit = !!venue && venue.slug === slug && venue.roles.some((r) => r === "owner" || r === "admin" || r === "manager");
+  const canEdit = !!venue && venue.slug === slug && (venue.roles.includes("owner") || (venue.perms ?? []).includes("menu.edit"));
 
   useEffect(() => {
     if (!canEdit || !venue) return;
@@ -136,35 +137,48 @@ export function useMenuPublish(menu: Menu, venue: VenueAccess | null, onError: (
     });
     let t: ReturnType<typeof setTimeout> | undefined;
     let g: ReturnType<typeof setTimeout> | undefined;
+    // Each change is a write (lib/writes.ts) from the moment it is made: the
+    // notice on screen waits for the database before it shows a tick.
+    let menuEnds: ((e: string | null) => void)[] = [];
+    let gameEnds: ((e: string | null) => void)[] = [];
+    const settle = (ends: ((e: string | null) => void)[], e: string | null) =>
+      ends.forEach((f) => f(e && e === "No connection" ? "Not saved. Check the connection" : e));
     const saveMenu = () => {
       if (!ready.current) return;
+      menuEnds.push(beginWrite());
       clearTimeout(t);
       t = setTimeout(async () => {
+        const ends = menuEnds;
+        menuEnds = [];
         const doc = publishable(menuEdits(slug).get());
         const raw = JSON.stringify(doc);
-        if (raw === lastSent.current) return;
+        if (raw === lastSent.current) return settle(ends, null);
         menuSyncState.set("saving");
         const r = await authRpc<number>("hq_save_menu", { location: venue.locationId, edits: doc, cats: catNames(menu, doc) });
         if (failed(r)) {
           menuSyncState.set("error");
-          fail.current(r.error === "No connection" ? "Not saved. Check the connection" : r.error);
-          return;
+          return settle(ends, r.error);
         }
         lastSent.current = raw;
         versionStore(slug).set(r);
         menuSyncState.set("saved");
+        settle(ends, null);
       }, 1000);
     };
     const saveGames = () => {
       if (!ready.current) return;
+      gameEnds.push(beginWrite());
       clearTimeout(g);
       g = setTimeout(async () => {
+        const ends = gameEnds;
+        gameEnds = [];
         const doc = normGames(gamesStore(slug).get());
         const raw = JSON.stringify(doc);
-        if (raw === lastGames.current) return;
+        if (raw === lastGames.current) return settle(ends, null);
         const r = await authRpc<Games>("hq_save_games", { location: venue.locationId, games: doc });
-        if (failed(r)) return fail.current(r.error === "No connection" ? "Not saved. Check the connection" : r.error);
+        if (failed(r)) return settle(ends, r.error);
         lastGames.current = raw;
+        settle(ends, null);
       }, 700);
     };
     const mk = `store:yanyin:menu-edits:${slug}`;
@@ -175,6 +189,7 @@ export function useMenuPublish(menu: Menu, venue: VenueAccess | null, onError: (
       alive = false;
       clearTimeout(t);
       clearTimeout(g);
+      settle([...menuEnds, ...gameEnds], "Not saved: the page changed before saving");
       window.removeEventListener(mk, saveMenu);
       window.removeEventListener(gk, saveGames);
     };

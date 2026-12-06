@@ -8,6 +8,7 @@ import {
   syncedDocs,
   type SyncScope,
 } from "./store";
+import { beginWrite } from "./writes";
 
 /*
  * The document sync of the live consoles (ADR-035). Every store created with
@@ -26,6 +27,8 @@ export const docsState = createStore<DocsState>("yanyin:docs-state", "idle");
 const versions = new Map<string, number>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const inFlight = new Set<string>();
+/** Writes waiting on the next save of each key (lib/writes.ts). */
+const waiting = new Map<string, ((e: string | null) => void)[]>();
 let target: Target | null = null;
 
 const MARK = "live:scope";
@@ -46,7 +49,9 @@ function claim(t: Target) {
 }
 
 async function save(key: string, value: unknown) {
-  if (!target) return;
+  const ends = waiting.get(key) ?? [];
+  waiting.delete(key);
+  if (!target) return ends.forEach((e) => e("Not saved: signed out"));
   inFlight.add(key);
   docsState.set("saving");
   const r =
@@ -63,8 +68,10 @@ async function save(key: string, value: unknown) {
   inFlight.delete(key);
   if (failed(r)) {
     docsState.set("error");
+    ends.forEach((e) => e(r.error));
     return;
   }
+  ends.forEach((e) => e(null));
   versions.set(key, r);
   pulledDocs.set(key, value);
   if (!inFlight.size) docsState.set("ready");
@@ -72,6 +79,7 @@ async function save(key: string, value: unknown) {
 
 onLocalChange((key, scope, value) => {
   if (!target || target.scope !== scope) return;
+  waiting.set(key, [...(waiting.get(key) ?? []), beginWrite()]);
   clearTimeout(timers.get(key));
   timers.set(
     key,

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { createStore } from "./store";
+import { beginWrite } from "./writes";
 
 /*
  * Real accounts for owners, managers and the founder (ADR-033), on Supabase
@@ -26,8 +27,12 @@ export type VenueAccess = {
   name: string;
   roles: string[];
   status: "open" | "paused" | "deleted";
+  /** What this person may do here, as the database checks it (ADR-038). */
+  perms?: string[];
+  /** The venue's money, an ISO 4217 code. */
+  currency?: string;
 };
-export type Access = { userId: string; email: string; name: string; founder: boolean; venues: VenueAccess[] };
+export type Access = { userId: string; email: string; name: string; handle?: string | null; founder: boolean; venues: VenueAccess[] };
 
 export const sessionStore = createStore<Session | null>("yanyin:session", null);
 export const accessStore = createStore<Access | null>("yanyin:access", null);
@@ -115,7 +120,19 @@ export async function liveSession(): Promise<Session | null> {
 }
 
 /** A database function called as the signed-in person. */
+/* Reads, and the saves that register their write when the change is made (lib/cloud-docs.ts, lib/venue-sync.ts). */
+const NOT_WRITES = /^(doc_list|doc_save|platform_doc_list|platform_doc_save|hq_save_menu|hq_save_games|hq_live|hq_sales|hq_stock|hq_quests|hq_devices|hq_invites|my_access|my_device|platform_live|platform_venues)$/;
+
+/** A signed-in call; every call that changes something is a write (lib/writes.ts). */
 export async function authRpc<T>(fn: string, body: unknown = {}): Promise<T | Fail> {
+  if (NOT_WRITES.test(fn)) return authCall<T>(fn, body);
+  const end = beginWrite();
+  const r = await authCall<T>(fn, body);
+  end(failed(r) ? r.error : null);
+  return r;
+}
+
+async function authCall<T>(fn: string, body: unknown): Promise<T | Fail> {
   const s = await liveSession();
   if (!s) return fail("Sign in first");
   const r = await call(`/rest/v1/rpc/${fn}`, {

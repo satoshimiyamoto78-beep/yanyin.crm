@@ -4,7 +4,8 @@ export type Lang = (typeof LANGS)[number];
 /** Localized text. English is the fallback language. */
 export type I18nText = Partial<Record<Lang, string>>;
 
-export type Currency = "VND" | "USD" | "UZS" | "TJS";
+/** Any ISO 4217 code ("VND", "USD", "CNY", "EUR"…): each venue picks its own (ADR-038). */
+export type Currency = string;
 
 /** Integer amount in the currency's smallest practical unit (VND has none). */
 export type Money = { amount: number; currency: Currency };

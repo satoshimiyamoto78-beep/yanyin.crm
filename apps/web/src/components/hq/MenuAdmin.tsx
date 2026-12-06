@@ -1,5 +1,8 @@
 "use client";
 
+import { Sym } from "@/components/system/MoneyInput";
+import { fromMinor, toMinor } from "@/lib/currency";
+
 import {
   Archive,
   Check,
@@ -1421,7 +1424,7 @@ function AddWithYan({
           ru: `${title}. Готовим под заказ, подаём со свежей зеленью и лепёшкой.`,
           vi: `${title}. Nấu theo yêu cầu, ăn kèm rau thơm và bánh mì.`,
         },
-        price: String(price),
+        price: fromMinor(price),
         categoryId:
           categories.find((c) => /grill|shashlik|kebab/i.test(c.name.en ?? ""))
             ?.id ?? categories[0]!.id,
@@ -1446,7 +1449,7 @@ function AddWithYan({
                 categoryId: draft.categoryId,
                 name: draft.name,
                 description: draft.description,
-                price: Number(draft.price) || 0,
+                price: toMinor(draft.price),
                 photo,
               })
             }
@@ -1523,10 +1526,10 @@ function AddWithYan({
                 <TextField
                   value={draft.price}
                   onChange={(v) =>
-                    setDraft({ ...draft, price: v.replace(/\D/g, "") })
+                    setDraft({ ...draft, price: v.replace(/[^\d.,]/g, "") })
                   }
-                  inputMode="numeric"
-                  suffix="₫"
+                  inputMode="decimal"
+                  suffix={<Sym />}
                 />
               </Field>
               <Field label={tr("Category")}>

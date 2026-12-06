@@ -1,5 +1,7 @@
 "use client";
 
+import { rolesStore } from "@/lib/demo-hr";
+
 import { ChevronRight } from "lucide-react";
 import {
   useCallback,
@@ -47,6 +49,10 @@ export const ROLE_NAMES: Record<StaffRole, string> = {
   runner: "Runner",
   accountant: "Accountant",
 };
+/** A role's name: built-in roles by their fixed name, custom ones from the venue's roles. */
+export function roleName(r: string, defs: { id: string; name: string }[] = []): string {
+  return ROLE_NAMES[r as StaffRole] ?? defs.find((d) => d.id === r)?.name ?? r;
+}
 export const STATION_NAMES: Record<Station, string> = {
   hall: "Hall",
   bar: "Bar",
@@ -561,7 +567,7 @@ export function PersonRow({
             </span>
             {" · "}
             {[
-              ...p.roles.map((r) => tr(ROLE_NAMES[r])),
+              ...p.roles.map((r) => tr(roleName(r, rolesStore.get()))),
               ...p.stations.map((s) => tr(STATION_NAMES[s])),
             ].join(" · ")}
           </span>
@@ -743,7 +749,7 @@ function TeamTable({
                 </td>
                 <td className="max-w-[260px] truncate px-3 text-g-muted">
                   {[
-                    ...p.roles.map((r) => tr(ROLE_NAMES[r])),
+                    ...p.roles.map((r) => tr(roleName(r, rolesStore.get()))),
                     ...p.stations.map((s) => tr(STATION_NAMES[s])),
                   ].join(" · ")}
                 </td>

@@ -1,5 +1,9 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -45,7 +49,7 @@ import { useTr } from "@/components/crew/prefs";
  * forecast; closing the month for the accountant.
  */
 
-const full = (n: number) => `${Math.round(n).toLocaleString("en-US")} ₫`;
+const full = (n: number) => moneyCur(n);
 const ICON: Record<AccountId, typeof Landmark> = {
   bank: Landmark,
   safe: Wallet,
@@ -345,14 +349,12 @@ function TransferSheet({
             {tr("Amount")}
           </span>
           <span className="mt-1.5 flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-            <input
-              inputMode="numeric"
-              value={n ? n.toLocaleString("en-US") : ""}
-              onChange={(e) => setSum(e.target.value.replace(/\D/g, ""))}
-              placeholder="0"
+            <MoneyInput
+              value={n}
+              onChange={(v) => setSum(v ? String(v) : "")}
               className="min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none tabular-nums"
             />
-            <span className="text-g-muted">₫</span>
+            <Sym className="text-g-muted" />
           </span>
         </label>
         <p className="px-1 text-[12.5px] text-g-muted">
@@ -596,14 +598,12 @@ function NewExpense({
           className="h-14 w-full rounded-[20px] bg-g-fill px-4 text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-g-faint"
         />
         <span className="flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-          <input
-            inputMode="numeric"
-            value={Number(sum) ? Number(sum).toLocaleString("en-US") : ""}
-            onChange={(e) => setSum(e.target.value.replace(/\D/g, ""))}
-            placeholder="0"
+          <MoneyInput
+            value={Number(sum) || 0}
+            onChange={(v) => setSum(v ? String(v) : "")}
             className="min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none tabular-nums"
           />
-          <span className="text-g-muted">₫</span>
+          <Sym className="text-g-muted" />
         </span>
         <div className="flex flex-wrap gap-1.5">
           {LINES.map((l) => (
@@ -768,14 +768,13 @@ export function BudgetView({
               )}
             </p>
             <span className="flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-              <input
+              <MoneyInput
                 autoFocus
-                inputMode="numeric"
-                value={Number(val) ? Number(val).toLocaleString("en-US") : ""}
-                onChange={(e) => setVal(e.target.value.replace(/\D/g, ""))}
+                value={Number(val) || 0}
+                onChange={(v) => setVal(v ? String(v) : "")}
                 className="min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none tabular-nums"
               />
-              <span className="text-g-muted">₫ / {tr("month")}</span>
+              <span className="text-g-muted"><Sym /> / {tr("month")}</span>
             </span>
           </div>
         </Sheet>

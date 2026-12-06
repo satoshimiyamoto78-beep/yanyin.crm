@@ -438,7 +438,7 @@ export function InsightCard({
   const top = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * step).find((v) => v >= max * 1.15) ?? max;
   const fill = { blue: "bg-g-blue", green: "bg-g-green", orange: "bg-g-orange", red: "bg-[#ff6a6a]" }[tone];
   const pale = { blue: "bg-g-blue/25", green: "bg-g-green/25", orange: "bg-g-orange/25", red: "bg-[#ff6a6a]/30" }[tone];
-  const short = (n: number) => format(n).replace(/\s*₫$/, "");
+  const short = (n: number) => format(n).replace(/^[^\d−-]+|\s*[^\d\s.,]+$/g, "");
   const H = 132;
   // Keep the bubble inside the card at both ends.
   const edge = pick < 2 ? "left-0" : pick > slots.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2";

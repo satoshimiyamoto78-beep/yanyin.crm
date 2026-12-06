@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   Archive,
   Copy,
@@ -174,16 +176,12 @@ export function DishSections({
                   className="h-10 min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none"
                 />
                 <span className="flex h-10 w-[120px] items-center gap-1 rounded-full bg-g-fill px-3">
-                  <input
-                    inputMode="numeric"
-                    value={v.price ? v.price.toLocaleString("en-US") : ""}
-                    onChange={(e) =>
-                      setVariant(i, { price: num(e.target.value) })
-                    }
-                    placeholder="0"
+                  <MoneyInput
+                    value={v.price}
+                    onChange={(n) => setVariant(i, { price: n })}
                     className="w-full min-w-0 bg-transparent text-right text-[14px] font-bold outline-none tabular-nums"
                   />
-                  <span className="text-[12px] text-g-muted">₫</span>
+                  <Sym className="text-[12px] text-g-muted" />
                 </span>
                 <button
                   type="button"

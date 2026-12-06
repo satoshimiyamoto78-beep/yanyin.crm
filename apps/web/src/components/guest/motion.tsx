@@ -334,7 +334,9 @@ export type IslandNotice = { title: string; text?: string; tone?: IslandTone; ic
   /** One clear next step right on the island, e.g. "Open bill". */
   action?: { label: string; onClick: () => void };
   /** More about it: a tap on the island unfolds it into a card with these. */
-  details?: ReactNode };
+  details?: ReactNode;
+  /** A passing state ("Saving…"): not kept in the inbox. */
+  transient?: boolean };
 
 const TONE: Record<IslandTone, string> = {
   blue: "blue-grad",

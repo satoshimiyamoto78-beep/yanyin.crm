@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   Ban,
   Check,
@@ -380,14 +382,12 @@ export function DishEditor({
                 {tr("Price")}
               </span>
               <span className="mt-1.5 flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-                <input
-                  inputMode="numeric"
-                  value={p ? p.toLocaleString("en-US") : ""}
-                  onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-                  placeholder="0"
+                <MoneyInput
+                  value={p}
+                  onChange={(n) => setPrice(n ? String(n) : "")}
                   className="min-w-0 flex-1 bg-transparent text-[18px] font-bold outline-none tabular-nums"
                 />
-                <span className="text-g-muted">₫</span>
+                <Sym className="text-g-muted" />
               </span>
             </label>
             <label className="block">

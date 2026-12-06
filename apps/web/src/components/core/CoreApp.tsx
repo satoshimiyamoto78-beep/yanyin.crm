@@ -1,5 +1,7 @@
 "use client";
 
+import { honest, useLostWrites } from "@/components/system/honest";
+
 import {
   Activity,
   Building2,
@@ -128,15 +130,14 @@ function Core() {
       delete document.documentElement.dataset.console;
     };
   }, []);
-  const say = (title: string) => {
-    const n: IslandNotice = {
-      title,
-      tone: "green",
-      icon: <Check size={15} strokeWidth={2.6} />,
-    };
+  const show = (n: IslandNotice) => {
     setNotice(n);
-    setTimeout(() => setNotice((c) => (c === n ? null : c)), 2600);
+    setTimeout(() => setNotice((c) => (c === n ? null : c)), n.transient ? 16_000 : 2600);
   };
+  // Honest notices (ADR-038): a tick only after the database confirms the change.
+  const confirm = honest(show, tr);
+  useLostWrites(show, tr);
+  const say = (title: string) => confirm({ title, tone: "green", icon: <Check size={15} strokeWidth={2.6} /> });
   const go = (s: Section) => {
     haptic("light");
     startLoading(420); // every section opens with its data blurring into focus

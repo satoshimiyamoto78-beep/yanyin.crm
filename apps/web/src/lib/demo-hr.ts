@@ -25,6 +25,7 @@ export const PERMS: Perm[] = [
   },
   { id: "orders.refund", label: "Make a refund", group: "Hall", money: true },
   { id: "orders.move", label: "Move or split bills", group: "Hall" },
+  { id: "payments.accept", label: "Take payment", group: "Money", money: true },
   {
     id: "cash.drawer",
     label: "Open the cash drawer",
@@ -47,6 +48,8 @@ export const PERMS: Perm[] = [
   { id: "stock.edit", label: "Stock, write-offs and orders", group: "Admin" },
   { id: "team.edit", label: "Invite and manage people", group: "Admin" },
   { id: "schedule.edit", label: "Make the schedule", group: "Admin" },
+  { id: "quests.edit", label: "Make quests and rewards", group: "Admin" },
+  { id: "settings.edit", label: "Venue settings and devices", group: "Admin" },
   { id: "reports.view", label: "See reports", group: "Owner", money: true },
   {
     id: "finance.view",
@@ -74,38 +77,32 @@ export const SEED_ROLES: RoleDef[] = [
   {
     id: "admin",
     name: "Admin",
-    perms: ALL.filter(
-      (p) =>
-        ![
-          "reports.view",
-          "finance.view",
-          "settings.money",
-          "orders.refund",
-        ].includes(p),
-    ),
+    perms: ALL.filter((p) => !["reports.view", "finance.view", "settings.money", "orders.refund"].includes(p)),
+  },
+  {
+    id: "manager",
+    name: "Manager",
+    perms: ALL.filter((p) => !["reports.view", "finance.view", "settings.money", "orders.refund"].includes(p)),
   },
   {
     id: "senior",
     name: "Senior waiter",
-    perms: [
-      "orders.take",
-      "orders.void",
-      "orders.discount",
-      "orders.move",
-      "cash.drawer",
-      "stop.edit",
-    ],
+    perms: ["orders.take", "orders.void", "orders.discount", "orders.move", "payments.accept", "cash.drawer", "stop.edit"],
     custom: true,
   },
-  { id: "waiter", name: "Waiter", perms: ["orders.take", "orders.move"] },
+  { id: "waiter", name: "Waiter", perms: ["orders.take", "orders.move", "payments.accept"] },
   {
     id: "bartender",
     name: "Bartender",
-    perms: ["orders.take", "stop.edit", "cash.drawer"],
+    perms: ["orders.take", "payments.accept", "cash.drawer", "station.screen", "stop.edit"],
   },
-  { id: "cook", name: "Cook", perms: ["stop.edit"] },
+  { id: "cook", name: "Cook", perms: ["station.screen", "stop.edit"] },
   { id: "host", name: "Host", perms: ["orders.take"] },
+  { id: "runner", name: "Runner", perms: ["station.screen"] },
+  { id: "accountant", name: "Accountant", perms: ["reports.view", "finance.view"] },
 ];
+/* The same seed lives in private.role_perms: the database checks rights with
+   the venue's 'roles' doc when the owner has edited it, else with the seed. */
 export const rolesStore = createStore<RoleDef[]>("yanyin:roles", SEED_ROLES, { sync: "venue" });
 
 export type Request = {

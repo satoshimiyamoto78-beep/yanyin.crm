@@ -1,5 +1,7 @@
 "use client";
 
+import { Sym } from "@/components/system/MoneyInput";
+
 import { Banknote, CalendarDays, Moon, Repeat, Send, Stethoscope, Sun } from "lucide-react";
 import { useState } from "react";
 import type { Person } from "@yanyin/domain";
@@ -346,7 +348,7 @@ export function AdvanceSheet({ me, onClose, onSent }: { me: string; onClose: () 
               aria-label={tr("Amount")}
               className={`w-full min-w-0 bg-transparent text-center text-[44px] leading-none font-bold tracking-[-0.03em] tabular-nums outline-none placeholder:text-g-faint ${over ? "text-[#e5484d]" : ""}`}
             />
-            <span className="text-[24px] font-bold text-g-muted">₫</span>
+            <Sym className="text-[24px] font-bold text-g-muted" />
           </span>
           <span className={`mt-2 block text-[13px] ${over ? "font-semibold text-[#e5484d]" : "text-g-muted"}`}>
             {over ? tr("More than available") : tr("Available up to {sum}", { sum: compactMoney(limit) })}

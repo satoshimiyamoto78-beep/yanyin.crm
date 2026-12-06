@@ -1,5 +1,9 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
+import { MoneyInput as MoneyField, Sym } from "@/components/system/MoneyInput";
+
 import {
   AlertTriangle,
   ArrowLeft,
@@ -715,13 +719,12 @@ function MoneyInput({
         {label}
       </span>
       <span className="mt-1.5 flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-        <input
-          inputMode="numeric"
-          value={Number(value || 0).toLocaleString("en-US")}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+        <MoneyField
+          value={Number(value || 0)}
+          onChange={(n) => onChange(String(n))}
           className="min-w-0 flex-1 bg-transparent text-[22px] font-bold tracking-[-0.02em] outline-none tabular-nums"
         />
-        <span className="text-[16px] text-g-muted">₫</span>
+        <Sym className="text-[16px] text-g-muted" />
       </span>
     </label>
   );
@@ -906,7 +909,7 @@ function CloseFlow({
               <p className="px-1 text-[14px]">
                 {tr("Expected in the drawer")}:{" "}
                 <b className="tabular-nums">
-                  {expected.toLocaleString("en-US")} ₫
+                  {moneyCur(expected)}
                 </b>
               </p>
               <MoneyInput

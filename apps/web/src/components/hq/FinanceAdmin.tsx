@@ -1,5 +1,9 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   CalendarClock,
   Camera,
@@ -56,10 +60,10 @@ import {
 /** A month's takings run into billions of dong: "1.29B ₫" reads faster than "1294M ₫". */
 const money = (n: number) =>
   Math.abs(n) >= 1e9
-    ? `${(n / 1e9).toFixed(2).replace(/\.?0+$/, "")}B ₫`
+    ? compactCur(n)
     : shortMoney(n);
 const r1000 = (n: number) => Math.round(n / 1000) * 1000;
-const full = (n: number) => `${Math.round(n).toLocaleString("en-US")} ₫`;
+const full = (n: number) => moneyCur(n);
 type Tab =
   | "pnl"
   | "money"
@@ -777,15 +781,13 @@ function ExpenseSheet({
             {tr("Amount")}
           </span>
           <span className="mt-1.5 flex h-14 items-center gap-2 rounded-[20px] bg-g-fill px-4">
-            <input
+            <MoneyInput
               autoFocus
-              inputMode="numeric"
-              value={sum ? Number(sum).toLocaleString("en-US") : ""}
-              onChange={(e) => setSum(e.target.value.replace(/\D/g, ""))}
-              placeholder="0"
+              value={Number(sum) || 0}
+              onChange={(v) => setSum(v ? String(v) : "")}
               className="min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none tabular-nums"
             />
-            <span className="text-[16px] text-g-muted">₫</span>
+            <Sym className="text-[16px] text-g-muted" />
           </span>
         </label>
         <div>

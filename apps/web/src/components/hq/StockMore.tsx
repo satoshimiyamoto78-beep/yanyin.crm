@@ -1,5 +1,7 @@
 "use client";
 
+import { MoneyInput, Sym } from "@/components/system/MoneyInput";
+
 import {
   AlertTriangle,
   ChefHat,
@@ -150,14 +152,13 @@ export function ReceiveSheet({
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12.5px]">
                 <span className="flex h-8 items-center gap-1 rounded-full bg-g-card px-3 font-semibold tabular-nums">
                   {tr("price")}
-                  <input
-                    inputMode="numeric"
-                    aria-label={tr("price")}
-                    value={r.p.toLocaleString("en-US")}
-                    onChange={(e) => setPrice({ ...price, [r.it.id]: Number(e.target.value.replace(/\D/g, "")) })}
+                  <MoneyInput
+                    ariaLabel={tr("price")}
+                    value={r.p}
+                    onChange={(n) => setPrice({ ...price, [r.it.id]: n })}
                     className="w-20 bg-transparent text-right outline-none"
                   />
-                  ₫
+                  <Sym />
                 </span>
                 {[1, 3, 7, 30].map((d) => (
                   <button

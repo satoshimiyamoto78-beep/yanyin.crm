@@ -11,6 +11,7 @@ import { TextField, useStepHistory } from "@/components/system/Kit";
 import { HandlePicker } from "@/components/crew/HandlePicker";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { AuthFrame, CodeStep, ContactStep } from "./LoginApp";
+import { JoinLive } from "./JoinLive";
 import { go } from "@/lib/surfaces";
 
 /*
@@ -27,12 +28,12 @@ const noop = () => () => {};
 
 const INVITE = { venue: "Samarkand", city: "Da Nang", by: "huong", byName: "Hương", role: "Waiter", station: "Hall", href: go("crew"), id: "staff-new" };
 
+const codeOf = () => new URLSearchParams(location.search).get("code")?.trim() ?? "";
+
 export function JoinApp() {
-  return (
-    <CrewPrefsProvider>
-      <Join />
-    </CrewPrefsProvider>
-  );
+  // A real invitation link (hq → Team → Invite) carries ?code=…; without it, the demo flow.
+  const code = useSyncExternalStore(noop, codeOf, () => "");
+  return <CrewPrefsProvider>{code ? <JoinLive code={code} /> : <Join />}</CrewPrefsProvider>;
 }
 
 function Join() {

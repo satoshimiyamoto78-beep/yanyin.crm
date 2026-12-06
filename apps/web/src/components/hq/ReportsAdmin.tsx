@@ -1,5 +1,7 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
 import {
   ChevronLeft,
   ChevronRight,
@@ -1268,7 +1270,7 @@ function DaySheet({ back, onClose }: { back: number; onClose: () => void }) {
             })}
           </p>
           <h2 className="text-[30px] leading-tight font-bold tracking-[-0.025em] tabular-nums">
-            {full(t)} ₫
+            {moneyCur(t)}
           </h2>
           <p className="text-[14px] text-g-muted">
             {tr("{n} bills", { n: Math.round(t / 1_020_000) })} ·{" "}

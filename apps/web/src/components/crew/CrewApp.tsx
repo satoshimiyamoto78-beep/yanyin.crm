@@ -1,5 +1,9 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
+
+import { honest } from "@/components/system/honest";
+
 import { LIVE } from "@/lib/live";
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
 import { preCheck, print } from "@/lib/print";
@@ -285,20 +289,23 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const table = tables.find((x) => x.no === open) ?? null;
 
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const notify = useCallback((raw: Notice) => {
-    haptic("success");
+  const showNow = useCallback((raw: Notice) => {
+    if (!raw.transient) haptic(raw.tone === "orange" ? "light" : "success");
     // Colour and icon follow the meaning of the notification (English, Russian, Vietnamese wording).
     const meta = noticeMeta(raw.title);
     const n: Notice = { ...raw, tone: raw.tone ?? meta.tone, icon: raw.icon ?? <meta.icon size={16} strokeWidth={2.25} /> };
     setNotice(n);
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice((cur) => (cur === n ? null : cur)), raw.action ? 7000 : 2600);
+    noticeTimer.current = setTimeout(() => setNotice((cur) => (cur === n ? null : cur)), raw.transient ? 16_000 : raw.action ? 7000 : 2600);
+    if (raw.transient) return;
     // Every notification is kept in the inbox history, written once the island has
     // finished arriving so the app re-render never competes with its animation.
     const at = Date.now();
     setTimeout(() => startTransition(() => setInbox((xs) => [{ id: `i${at}${xs.length}`, kind: kindOf(raw.title), table: raw.table, title: raw.title, text: typeof raw.text === "string" ? raw.text : undefined, at, read: false }, ...xs].slice(0, 80))), 450);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store setter is stable
   }, []);
+  // Honest notices (ADR-038): a tick only after the database confirms the change.
+  const notify = useCallback((n: Notice) => honest(showNow, tr)(n), [showNow, tr]);
   // A waiter's phone paired to the venue works the real orders (ADR-032).
   useFloorSync(menu, tables, setTables, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
   // The owner's saved menu (prices, new and hidden dishes) reaches the picker within 30 s.
@@ -1103,9 +1110,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
 
 /** Money that always fits a dashboard tile: 4,708,000 → "4.71M ₫", 256,000 → "256k ₫". */
 export function compactMoney(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 1 : 2).replace(/\.?0+$/, "")}M ₫`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k ₫`;
-  return `${n} ₫`;
+  // In the venue's currency (ADR-038): "4.71M ₫", "$1.2k".
+  return compactCur(n);
 }
 
 /* ---------------------------------------------------------------- Long press */

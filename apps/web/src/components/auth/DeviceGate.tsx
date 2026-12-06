@@ -82,6 +82,12 @@ function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: 
   // A device paired as a station tablet opened on the waiter site, or the other way round.
   if (d.device.kind !== kind) return <Connect kind={kind} revoked={false} />;
   if (kind === "floor") {
+    // A person's own phone (joined by invitation, ADR-038) is theirs: no picking.
+    const own = d.device.userId && d.team.some((p) => p.userId === d.device.userId) ? d.device.userId : null;
+    if (own) {
+      if (me !== own) queueMicrotask(() => deviceMe.set(own));
+      return <>{children(d, own)}</>;
+    }
     const known = me && d.team.some((p) => p.userId === me);
     if (!known) return <WhoAreYou d={d} />;
     return <>{children(d, me!)}</>;

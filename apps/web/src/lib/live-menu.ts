@@ -1,4 +1,5 @@
 import type { CartLine, Menu } from "@yanyin/domain";
+import { beginWrite } from "./writes";
 
 /*
  * The live layer for the guest menu (ADR-030). The menu ships static, so it
@@ -30,7 +31,18 @@ export type LiveOverlay = Map<string, LiveDish>;
 
 const norm = (s?: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
+const DEVICE_WRITES = /^(floor_|station_mark|guest_place_order|device_)/;
+
+/** An anonymous call (guest, paired device); a call that changes something is a write (lib/writes.ts). */
 export async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promise<T | null> {
+  if (!DEVICE_WRITES.test(fn) || fn === "device_live") return anonCall<T>(fn, body, timeoutMs);
+  const end = beginWrite();
+  const r = await anonCall<T>(fn, body, timeoutMs);
+  end(r === null ? "Not saved. Check the connection" : null);
+  return r;
+}
+
+async function anonCall<T>(fn: string, body: unknown, timeoutMs: number): Promise<T | null> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);

@@ -1,5 +1,7 @@
 "use client";
 
+import { honest } from "@/components/system/honest";
+
 import { useVenuePull } from "@/lib/venue-sync";
 import {
   AlertTriangle,
@@ -285,11 +287,13 @@ function Screen({ menu }: { menu: Menu }) {
     else delete root.dataset.scheme;
   }, [dark]);
 
-  const notify = useCallback((n: IslandNotice) => {
+  const showNow = useCallback((n: IslandNotice) => {
     setNotice(n);
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(null), 2800);
+    noticeTimer.current = setTimeout(() => setNotice(null), n.transient ? 16_000 : 2800);
   }, []);
+  // Honest notices (ADR-038): a tick only after the database confirms the change.
+  const notify = useCallback((n: IslandNotice) => honest(showNow, tr)(n), [showNow, tr]);
 
   // The paired tablet reads the venue's open tickets every 4 seconds and when it wakes.
   const known = useRef<Set<string> | null>(null);

@@ -118,7 +118,8 @@ export function ago(at: string | null, now = Date.now()) {
 
 export function applyHq(d: HqLive) {
   const people: Person[] = d.team.map((m) => {
-    const roles = m.roles.map((r) => (r === "senior" ? "waiter" : r)).filter((r): r is StaffRole => ROLES.includes(r as StaffRole));
+    // Custom roles stay as they are: their names and rights come from the venue's roles (ADR-038).
+    const roles = m.roles.filter((r) => /^[a-z0-9_-]{1,40}$/.test(r)) as StaffRole[];
     const stations = m.stations.filter((s): s is Station => STATIONS.includes(s as Station));
     return {
       id: m.userId,

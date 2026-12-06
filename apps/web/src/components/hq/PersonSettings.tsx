@@ -18,11 +18,12 @@ import {
 import { useState, type ReactNode } from "react";
 import type { Person, StaffRole, Station } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
+import { LIVE } from "@/lib/live";
 import { overridesStore, PERMS, rolesStore } from "@/lib/demo-hr";
 import { Sheet } from "@/components/guest/ui";
 import { Switch } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
-import { Face, ROLE_NAMES, STATION_NAMES } from "./People";
+import { Face, roleName, STATION_NAMES } from "./People";
 
 /*
  * Editing a person, like iOS settings (docs/07 §93): sections of rows, a
@@ -182,7 +183,7 @@ export function PersonEdit({
             </h2>
             <p className="truncate text-[13px] text-g-muted">
               @{p.handle} ·{" "}
-              {draft.roles.map((r) => tr(ROLE_NAMES[r])).join(", ")}
+              {draft.roles.map((r) => tr(roleName(r, roleDefs))).join(", ")}
             </p>
           </div>
         </div>
@@ -202,6 +203,7 @@ export function PersonEdit({
             </span>
             <input
               value={draft.name}
+              readOnly={LIVE}
               maxLength={40}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               className="h-10 min-w-0 flex-1 rounded-[12px] bg-g-card px-3 text-[15px] font-semibold outline-none focus:ring-2 focus:ring-g-blue/40"
@@ -225,25 +227,28 @@ export function PersonEdit({
           title={tr("Roles")}
           hint={tr("A person can have several roles; rights add up.")}
         >
-          {(Object.keys(ROLE_NAMES) as StaffRole[])
-            .filter((r) => r !== "owner" || p.roles.includes("owner"))
-            .map((r) => (
-              <SRow
-                key={r}
-                icon={ROLE_ICON[r]}
-                title={tr(ROLE_NAMES[r])}
-                right={
-                  <Switch
-                    on={draft.roles.includes(r)}
-                    onChange={() => {
-                      const roles = toggle(draft.roles, r);
-                      if (roles.length) setDraft({ ...draft, roles });
-                    }}
-                    label={tr(ROLE_NAMES[r])}
-                  />
-                }
-              />
-            ))}
+          {roleDefs
+            .filter((d) => d.id !== "owner" || p.roles.includes("owner"))
+            .map(({ id }) => {
+              const r = id as StaffRole;
+              return (
+                <SRow
+                  key={r}
+                  icon={ROLE_ICON[r] ?? Shield}
+                  title={tr(roleName(r, roleDefs))}
+                  right={
+                    <Switch
+                      on={draft.roles.includes(r)}
+                      onChange={() => {
+                        const roles = toggle(draft.roles, r);
+                        if (roles.length) setDraft({ ...draft, roles });
+                      }}
+                      label={tr(roleName(r, roleDefs))}
+                    />
+                  }
+                />
+              );
+            })}
         </Section>
 
         <Section
@@ -311,7 +316,8 @@ export function PersonEdit({
           </Section>
         ))}
 
-        <Section title={tr("Access")}>
+        {/* Live: switching access off is not in the database yet; removing is (ADR-038). */}
+        {!LIVE && <Section title={tr("Access")}>
           <SRow
             icon={KeyRound}
             title={tr("Can sign in")}
@@ -328,7 +334,7 @@ export function PersonEdit({
               />
             }
           />
-        </Section>
+        </Section>}
 
         {confirm ? (
           <div className="animate-rise mt-5 rounded-[22px] bg-[#e5484d]/10 p-4">

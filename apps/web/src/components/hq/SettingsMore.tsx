@@ -1,5 +1,8 @@
 "use client";
 
+import { compactMoney as compactCur, money as moneyCur, sym, useCurrency } from "@/lib/currency";
+import { CurrencyPicker } from "./CurrencyPicker";
+
 import {
   AlertTriangle,
   Bluetooth,
@@ -666,14 +669,14 @@ export function MoneyRulesPage({
           >
             <span className="text-g-muted">{k}</span>
             <span className="font-semibold tabular-nums">
-              {Math.round(v as number).toLocaleString("en-US")} ₫
+              {moneyCur(v as number)}
             </span>
           </p>
         ))}
         <p className="mt-2 flex justify-between border-t border-g-line pt-2 text-[17px] font-bold">
           <span>{tr("The guest pays")}</span>
           <span className="tabular-nums">
-            {total.toLocaleString("en-US")} ₫
+            {moneyCur(total)}
           </span>
         </p>
       </div>
@@ -854,7 +857,7 @@ export function DiscountsPage({
                   <NumField
                     value={edit.value}
                     onChange={(value) => setEdit({ ...edit, value })}
-                    unit={edit.kind === "percent" ? "%" : "₫"}
+                    unit={edit.kind === "percent" ? "%" : sym()}
                     label={tr("Size")}
                   />
                 </p>
@@ -1138,6 +1141,8 @@ export function RegionalPage({
   const tr = useTr();
   const r = regionalStore.use();
   const put = (p: Partial<typeof r>) => regionalStore.set({ ...r, ...p });
+  const currency = useCurrency();
+  const [picking, setPicking] = useState(false);
   return (
     <Page
       label={tr("Company and region")}
@@ -1164,7 +1169,7 @@ export function RegionalPage({
           title={tr("E-invoice series")}
           sub={r.invoiceSeries}
         />
-        <Row icon={Coins} title={tr("Currency")} sub="VND · ₫" />
+        <Row icon={Coins} title={tr("Currency")} sub={`${currency} · ${sym(currency)}`} onClick={() => setPicking(true)} />
         <Row
           icon={CalendarDays}
           title={tr("Time zone")}
@@ -1191,9 +1196,10 @@ export function RegionalPage({
       </Field>
       <p className="px-1 text-[12.5px] text-g-muted">
         {tr(
-          "Currency, time zone and tax rules come from the country pack (Vietnam). Another country is a new venue with its own pack.",
+          "Time zone and tax rules come from the country pack. The currency is the venue's own: any in the world, until the first payment.",
         )}
       </p>
+      {picking && <CurrencyPicker onClose={() => setPicking(false)} notify={notify} />}
     </Page>
   );
 }

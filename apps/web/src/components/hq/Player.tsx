@@ -1,5 +1,7 @@
 "use client";
 
+import { rolesStore } from "@/lib/demo-hr";
+
 import {
   ListTodo,
   AlarmClock,
@@ -41,7 +43,7 @@ import {
   Caption,
   Face,
   groupOf,
-  ROLE_NAMES,
+  roleName,
   STATION_NAMES,
   staffStats,
   type StaffStats,
@@ -424,7 +426,7 @@ export function PersonPage({
   const save = (fn: (e: Extra) => Extra) =>
     extras.set({ ...all, [p.id]: fn(ex) });
   const roles = [
-    ...p.roles.map((r) => tr(ROLE_NAMES[r])),
+    ...p.roles.map((r) => tr(roleName(r, rolesStore.get()))),
     ...p.stations.map((s) => tr(STATION_NAMES[s])),
   ].join(" · ");
   const trRow = (r: Row): Row => r;
