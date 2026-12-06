@@ -27,7 +27,9 @@ import type {
 import { haptic } from "@/lib/haptics";
 import { failed, shrinkPhoto, uploadPhoto } from "@/lib/auth";
 import { cloudVenue } from "@/lib/venue-sync";
-import { STOCK } from "@/lib/demo-stock";
+import { STOCK, type Unit } from "@/lib/demo-stock";
+import { LIVE } from "@/lib/live";
+import { saveStockItem, saveTechCard } from "@/lib/live-ops";
 import {
   cardCost,
   qtyLabel,
@@ -101,6 +103,7 @@ export function DishEditor({
   const lang = usePrefs().prefs.lang;
   const techs = techStore.use();
   const id = item?.id ?? "new";
+  const [techError, setTechError] = useState("");
   const [name, setName] = useState(item ? dish(item.name) : "");
   const [desc, setDesc] = useState(
     item?.description ? dish(item.description) : "",
@@ -502,10 +505,20 @@ export function DishEditor({
           card={card}
           onClose={() => setTech(false)}
           onSave={(c) => {
+            if (LIVE) {
+              // The database keeps the card; each line names a product by its id,
+              // so a paid bill writes off exactly these products.
+              saveTechCard(id, c).then(
+                () => (haptic("success"), setTech(false)),
+                (e: Error) => (haptic("light"), setTechError(e.message)),
+              );
+              return;
+            }
             techStore.set({ ...techs, [id]: c });
             haptic("success");
             setTech(false);
           }}
+          error={techError}
         />
       )}
     </Sheet>
@@ -519,17 +532,53 @@ function TechCardSheet({
   card,
   onClose,
   onSave,
+  error,
 }: {
   title: string;
   price: number;
   card: TechCard;
   onClose: () => void;
   onSave: (c: TechCard) => void;
+  error?: string;
 }) {
   const tr = useTr();
   const [c, setC] = useState<TechCard>(card);
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
+  const [newUnit, setNewUnit] = useState<Unit>("kg");
+  const [creating, setCreating] = useState(false);
+  const add = (s: { id: string; unit: string }) => (
+    setC((cur) => ({ ...cur, lines: [...cur.lines, { item: s.id, qty: s.unit === "pcs" ? 1 : 0.1 }] })),
+    setPicking(false),
+    setQ("")
+  );
+  const found = STOCK.filter(
+    (s) => !c.lines.some((l) => l.item === s.id) && (!q || tr(s.name).toLowerCase().includes(q.toLowerCase())),
+  );
+  const fresh = q.trim();
+  const exact = !!fresh && STOCK.some((s) => s.name.toLowerCase() === fresh.toLowerCase() || tr(s.name).toLowerCase() === fresh.toLowerCase());
+  // A product that is not on the shelf yet: made here in one tap, then it is
+  // the same product everywhere (stock, purchasing, write-offs).
+  const create = async () => {
+    if (!fresh || creating) return;
+    setCreating(true);
+    try {
+      let pid: string | null = null;
+      if (LIVE) pid = await saveStockItem({ name: fresh, unit: newUnit });
+      else {
+        pid = `p-${fresh.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${STOCK.length}`;
+        STOCK.push({ id: pid, name: fresh, cat: "Dry goods", unit: newUnit, min: 0, perDay: 0, cost: 0, supplier: "" });
+      }
+      if (pid) {
+        haptic("success");
+        add({ id: pid, unit: newUnit });
+      }
+    } catch {
+      haptic("light");
+    } finally {
+      setCreating(false);
+    }
+  };
   const cost = cardCost(c);
   const margin = price ? Math.round(((price - cost) / price) * 100) : 0;
   const step = (unit: string) => (unit === "pcs" ? 1 : 0.01);
@@ -565,6 +614,7 @@ function TechCardSheet({
             <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em]">
               {title}
             </h2>
+            {error && <p className="mt-1.5 text-[13.5px] font-semibold text-[#e5484d]">{tr(error)}</p>}
           </div>
           <div className="overflow-hidden rounded-[22px] bg-g-fill">
             {c.lines.length ? (
@@ -641,26 +691,36 @@ function TechCardSheet({
                 />
               </label>
               <div className="mt-1.5 grid max-h-[240px] overflow-y-auto">
-                {STOCK.filter(
-                  (s) =>
-                    !c.lines.some((l) => l.item === s.id) &&
-                    (!q || tr(s.name).toLowerCase().includes(q.toLowerCase())),
-                ).map((s) => (
+                {fresh && !exact && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-[14px] px-3 py-2.5">
+                    <button
+                      type="button"
+                      disabled={creating}
+                      onClick={() => void create()}
+                      className="press flex min-w-0 flex-1 items-center gap-2 text-left text-[14.5px] font-semibold text-g-blue"
+                    >
+                      <Plus size={16} className="shrink-0" />
+                      <span className="truncate">{tr("Create «{name}»", { name: fresh })}</span>
+                    </button>
+                    <span className="flex gap-1">
+                      {(["kg", "l", "pcs"] as Unit[]).map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => (haptic("tick"), setNewUnit(u))}
+                          className={`press h-8 rounded-full px-3 text-[13px] font-semibold ${newUnit === u ? "bg-g-blue text-white" : "bg-g-card text-g-ink-2"}`}
+                        >
+                          {tr(u)}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                )}
+                {found.map((s) => (
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => (
-                      haptic("tick"),
-                      setC({
-                        ...c,
-                        lines: [
-                          ...c.lines,
-                          { item: s.id, qty: s.unit === "pcs" ? 1 : 0.1 },
-                        ],
-                      }),
-                      setPicking(false),
-                      setQ("")
-                    )}
+                    onClick={() => (haptic("tick"), add(s))}
                     className="press flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left"
                   >
                     <span className="text-[14.5px] font-semibold">

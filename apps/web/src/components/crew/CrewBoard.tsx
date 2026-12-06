@@ -167,7 +167,7 @@ export function CrewBoard({
     .filter((q) => q.id.startsWith("vq-") && !gone.includes(q.id))
     .filter((q) => !q.open || q.open === "all" || area.has(q.open))
     .map((q) => {
-      const progress = q.mode === "team" ? q.players.reduce((n, p) => n + p.value, 0) : (q.players.find((p) => p.id === data.staff.id)?.value ?? 0);
+      const progress = q.mode === "team" ? (q.total ?? q.players.reduce((n, p) => n + p.value, 0)) : (q.players.find((p) => p.id === data.staff.id)?.value ?? 0);
       const on = joined.includes(q.id);
       return {
         id: q.id,

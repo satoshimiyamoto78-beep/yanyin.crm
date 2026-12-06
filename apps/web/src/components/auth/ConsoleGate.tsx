@@ -6,6 +6,7 @@ import { authRpc, failed, signOut, useAccess, type Access, type VenueAccess } fr
 import { createStore } from "@/lib/store";
 import { docsState, startDocs } from "@/lib/cloud-docs";
 import { keepLoading, loadHq, loadPlatform } from "@/lib/console-live";
+import { loadOps } from "@/lib/live-ops";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { OwnerSignIn } from "./OwnerSignIn";
 import { AuthFrame } from "./LoginApp";
@@ -45,7 +46,7 @@ function LiveBoot({
   useEffect(() => {
     const me = JSON.parse(selfKey) as typeof self;
     const load = () =>
-      (surface === "core" ? loadPlatform(me) : loadHq(location!, me)).then((r) =>
+      (surface === "core" ? loadPlatform(me) : Promise.all([loadHq(location!, me), loadOps(location!)]).then(([r]) => r)).then((r) =>
         setData((cur) => (failed(r) ? (cur === "ready" ? "ready" : "error") : "ready")),
       );
     const stopDocs = startDocs(surface === "core" ? { scope: "platform" } : { scope: "venue", location });

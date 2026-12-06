@@ -181,6 +181,12 @@ export type LiveQuest = {
   /** When it starts; a repeating quest restarts on its own. */
   starts?: "now" | "next shift" | "tomorrow";
   repeat?: "once" | "every shift" | "every week";
+  /** Live (ADR-036): what the database counts, the dish, and the whole venue's count. */
+  metric?: "dish" | "category" | "items" | "bills" | "revenue" | "guests";
+  item?: string;
+  total?: number;
+  source?: "owner" | "yan";
+  endsAt?: string;
 };
 
 export type QuestOpen = "all" | "hall" | "kitchen" | "bar";
@@ -271,7 +277,8 @@ export const LIVE_SEED: LiveQuest[] = [
 export const liveStore = createStore<LiveQuest[]>(
   "yanyin:quests-live",
   LIVE_SEED,
-  { sync: "venue" },
+  // Live: read from the quests table (lib/live-ops.ts), never a document.
+  { live: [] },
 );
 
 export type DoneQuest = {

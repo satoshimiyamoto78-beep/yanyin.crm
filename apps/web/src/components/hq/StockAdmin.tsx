@@ -34,8 +34,10 @@ import { PeekActions, PeekHeader } from "@/components/system/PeekParts";
 import { EmptyState, ListRow, Toolbar } from "@/components/system/Kit";
 import { IconStat, WidgetCard } from "@/components/system/Widgets";
 import { compactMoney } from "@/components/crew/CrewApp";
-import { CountView, PrepsView, ReceiveSheet, SupplierSheet } from "./StockMore";
+import { CountView, NewProductSheet, PrepsView, ReceiveSheet, SupplierSheet } from "./StockMore";
 import { useTr } from "@/components/crew/prefs";
+import { LIVE } from "@/lib/live";
+import { adjustStock } from "@/lib/live-ops";
 
 /*
  * Stock and purchasing (Склад и закуп). Two tabs:
@@ -54,6 +56,7 @@ const fmtQty = (n: number, unit: string) =>
   `${Number.isInteger(n) ? n : n.toFixed(1)} ${unit}`;
 
 export function StockAdmin({ notify }: { notify: (t: string) => void }) {
+  const [adding, setAdding] = useState(false);
   const tr = useTr();
   const qty = stockStore.use();
   const purchases = purchasesStore.use();
@@ -196,7 +199,17 @@ export function StockAdmin({ notify }: { notify: (t: string) => void }) {
               { id: "low", label: tr("Running low"), count: low.length },
               ...CATS.map((c) => ({ id: c, label: tr(c) })),
             ]}
+            right={
+              <button
+                type="button"
+                onClick={() => (haptic("light"), setAdding(true))}
+                className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-g-blue px-4 text-[14px] font-semibold text-white"
+              >
+                <Plus size={16} strokeWidth={2.4} /> {tr("Product")}
+              </button>
+            }
           />
+          {adding && <NewProductSheet start={query} onClose={() => setAdding(false)} notify={notify} />}
           {rows.length ? (
             <div className="stagger grid gap-1.5 md:grid-cols-2 md:gap-x-4">
               {rows.map(({ it, q, days }) => (
@@ -586,12 +599,25 @@ function ItemPage({
   const uses = RECIPES.filter((r) => r.uses.some(([id]) => id === it.id)).map(
     (r) => ({ dish: r.dish, per: r.uses.find(([id]) => id === it.id)![1] }),
   );
-  const supplier = SUPPLIERS.find((s) => s.id === it.supplier)!;
+  // Live: the product names its supplier as text (no supplier book yet).
+  const supplier = SUPPLIERS.find((s) => s.id === it.supplier) ?? { name: it.supplier || tr("No supplier yet"), days: "", phone: "" };
   const days = daysLeft(q, it.perDay);
   const suggest = suggestQty(it, q) || Math.ceil(it.min);
   const apply = () => {
     const v = Number(n.replace(",", "."));
     if (!Number.isFinite(v) || v < 0) return;
+    if (LIVE) {
+      // The database counts: a write-off takes the oldest batches first.
+      const note = mode === "count" ? tr("Count") : reason.trim() || tr("Write-off");
+      adjustStock(it.id, mode!, v, note).then(
+        () => (haptic("success"), notify(mode === "count" ? tr("Count saved") : tr("Written off"))),
+        (e: Error) => notify(e.message),
+      );
+      setMode(null);
+      setN("");
+      setReason("");
+      return;
+    }
     const delta = mode === "count" ? Math.round((v - q) * 10) / 10 : -v;
     const next = Math.max(0, Math.round((q + delta) * 10) / 10);
     stockStore.set({ ...stockStore.get(), [it.id]: next });
@@ -767,14 +793,14 @@ function ItemPage({
             </p>
             <p className="mt-2 text-[15px] font-semibold">{supplier.name}</p>
             <p className="text-[12.5px] text-g-muted">
-              {tr(supplier.days)} · {compactMoney(it.cost)} / {unit}
+              {supplier.days ? `${tr(supplier.days)} · ` : ""}{compactMoney(it.cost)} / {unit}
             </p>
-            <a
+            {supplier.phone && <a
               href={`tel:${supplier.phone.replace(/\s/g, "")}`}
               className="press mt-3 flex h-10 items-center justify-center gap-2 rounded-full bg-white text-[14px] font-semibold text-g-blue [[data-scheme=dark]_&]:bg-g-card"
             >
               <Phone size={15} strokeWidth={2.2} /> {supplier.phone}
-            </a>
+            </a>}
           </div>
           <div className="rounded-[24px] bg-g-fill p-[18px]">
             <p className="text-[13px] font-semibold text-g-ink-2">

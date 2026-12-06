@@ -420,7 +420,7 @@ const QTY: Record<string, number> = {
 /** Levels on the shelf now (changes with deliveries, write-offs and counts). */
 export const stockStore = createStore<Record<string, number>>(
   "yanyin:stock",
-  QTY, { sync: "venue", live: {} }
+  QTY, { live: {} }
 );
 
 /** Every change to stock, newest first. */
@@ -443,7 +443,7 @@ export const movementsStore = createStore<Record<string, Movement[]>>(
       { at: "Yesterday", kind: "sale", qty: -6.2, note: "Sales of the day" },
       { at: "Yesterday", kind: "count", qty: -0.4, note: "Evening count" },
     ],
-  }, { sync: "venue", live: {} }
+  }, { live: {} }
 );
 
 export const purchasesStore = createStore<Purchase[]>("yanyin:purchases", [
@@ -474,7 +474,7 @@ export const purchasesStore = createStore<Purchase[]>("yanyin:purchases", [
       { item: "beef", qty: 10 },
     ],
   },
-], { sync: "venue" });
+], { sync: "venue", live: [] });
 
 export const daysLeft = (qty: number, perDay: number) =>
   perDay > 0 ? qty / perDay : Infinity;
@@ -515,4 +515,4 @@ export const expiryStore = createStore<Record<string, number>>("yanyin:expiry", 
   chicken: 2,
   lamb: 3,
   tomato: 3,
-}, { sync: "venue", live: {} });
+}, { live: {} });

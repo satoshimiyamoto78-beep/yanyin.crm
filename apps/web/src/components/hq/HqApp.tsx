@@ -97,6 +97,7 @@ import { LIVE } from "@/lib/live";
 import { clockStore, shiftStore } from "@/lib/demo-shifts";
 import { hqLive, liveSelf, seedIds } from "@/lib/console-live";
 import { dishIds } from "@/lib/live-station";
+import { opsMenu } from "@/lib/live-ops";
 import type { VenueAccess } from "@/lib/auth";
 import { cloudVenue, useMenuPublish } from "@/lib/venue-sync";
 import { AccountPage } from "@/components/crew/Settings";
@@ -272,7 +273,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const liveData = hqLive.use();
   const [, idsReady] = useState(0);
   useEffect(() => {
-    if (LIVE) void dishIds(menu).then((m) => (m.forEach((v, k) => seedIds.set(k, v)), idsReady((n) => n + 1)));
+    if (LIVE) void dishIds(menu).then((m) => (m.forEach((v, k) => seedIds.set(k, v)), opsMenu(menu), idsReady((n) => n + 1)));
   }, [menu]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const baseFloor = useMemo(() => demoFloor(menu), [menu, liveData, seedIds.size]);
@@ -713,7 +714,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
       body: (
         <QuestsAdmin
           team={team}
-          dishes={items.slice(0, 12).map((i) => dish(i.name))}
+          dishes={items.map((i) => ({ id: i.id, name: dish(i.name) }))}
           notify={say}
         />
       ),

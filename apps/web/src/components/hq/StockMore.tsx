@@ -22,13 +22,17 @@ import {
   SUPPLIERS,
   type Prep,
   type Purchase,
+  type StockCat,
   type Supplier,
+  type Unit,
 } from "@/lib/demo-stock";
 import { expensesStore } from "@/lib/demo-books";
 import { logAction } from "@/lib/demo-settings";
 import { Sheet } from "@/components/guest/ui";
 import { compactMoney } from "@/components/crew/CrewApp";
 import { useTr } from "@/components/crew/prefs";
+import { LIVE } from "@/lib/live";
+import { adjustStock, receiveStock, saveStockItem } from "@/lib/live-ops";
 
 /*
  * Stock in depth (docs/07 §96): receiving checked line by line (short, more,
@@ -67,7 +71,7 @@ export function ReceiveSheet({
   notify: (t: string) => void;
 }) {
   const tr = useTr();
-  const sup = SUPPLIERS.find((s) => s.id === order.supplier)!;
+  const sup = SUPPLIERS.find((s) => s.id === order.supplier) ?? { name: order.supplier };
   const [got, setGot] = useState<Record<string, number>>(Object.fromEntries(order.lines.map((l) => [l.item, l.qty])));
   const [price, setPrice] = useState<Record<string, number>>(Object.fromEntries(order.lines.map((l) => [l.item, STOCK.find((i) => i.id === l.item)!.cost])));
   const [days, setDays] = useState<Record<string, number>>({});
@@ -80,6 +84,16 @@ export function ReceiveSheet({
   const issues = rows.filter((r) => r.short !== 0 || r.dearer !== 0);
   const sum = rows.reduce((n, r) => n + r.q * r.p, 0);
   const receive = () => {
+    if (LIVE) {
+      // The database takes the delivery in as batches, each with its own expiry.
+      receiveStock(
+        rows.filter((r) => r.q > 0).map((r) => ({ item: r.it.id, qty: r.q, cost: r.p, expiresInDays: days[r.it.id] })),
+        `${sup.name} · ${order.id}`,
+      ).then(() => (haptic("success"), notify(tr("Delivery received · stock updated"))), (e: Error) => notify(e.message));
+      purchasesStore.set(purchasesStore.get().map((x) => (x.id === order.id ? { ...x, status: "received" } : x)));
+      onClose();
+      return;
+    }
     const qty = { ...stockStore.get() };
     const moves = { ...movementsStore.get() };
     const exp = { ...expiryStore.get() };
@@ -185,6 +199,16 @@ export function PrepsView({ unit, notify }: { unit: (u: string) => string; notif
   const [open, setOpen] = useState<Prep | null>(null);
   const [batches, setBatches] = useState(1);
   const make = (p: Prep, n: number) => {
+    if (LIVE) {
+      void Promise.all(p.uses.map(([id, q]) => adjustStock(id, "writeoff", r1(q * n), tr("Into the prep: {p}", { p: tr(p.name) })))).then(
+        () => notify(tr("{p}: +{q} · ingredients written off", { p: tr(p.name), q: fmt(p.yields * n, unit(p.unit)) })),
+        (e: Error) => notify(e.message),
+      );
+      prepsStore.set(preps.map((x) => (x.id === p.id ? { ...x, qty: r1(x.qty + p.yields * n), madeAt: tr("Now") } : x)));
+      haptic("success");
+      setOpen(null);
+      return;
+    }
     const next = { ...qty };
     const moves = { ...movementsStore.get() };
     p.uses.forEach(([id, q]) => {
@@ -278,6 +302,16 @@ export function CountView({ unit, notify }: { unit: (u: string) => string; notif
   const counted = Object.keys(fact).length;
   const money = rows.reduce((n, r) => n + r.money, 0);
   const finish = () => {
+    if (LIVE) {
+      // The database sets each counted product to what is on the shelf.
+      void Promise.all(rows.filter((r) => r.diff !== 0).map((r) => adjustStock(r.it.id, "count", r.has, tr("Stock count")))).then(
+        () => notify(tr("Count saved · the difference went to the report")),
+        (e: Error) => notify(e.message),
+      );
+      setFact({});
+      haptic("success");
+      return;
+    }
     const next = { ...qty };
     const moves = { ...movementsStore.get() };
     rows.filter((r) => r.diff !== 0).forEach((r) => {
@@ -407,6 +441,100 @@ export function SupplierSheet({
               ))}
             </div>
           </div>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+const NEW_CATS: StockCat[] = ["Meat", "Vegetables", "Dry goods", "Dairy", "Drinks"];
+
+/** A new product on the shelf: name, group, unit, price, the minimum and how long it keeps. */
+export function NewProductSheet({ onClose, notify, start }: { onClose: () => void; notify: (t: string) => void; start?: string }) {
+  const tr = useTr();
+  const [name, setName] = useState(start ?? "");
+  const [cat, setCat] = useState<StockCat>("Dry goods");
+  const [unitV, setUnit] = useState<Unit>("kg");
+  const [cost, setCost] = useState("");
+  const [min, setMin] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [shelf, setShelf] = useState("");
+  const [busy, setBusy] = useState(false);
+  const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
+  const ok = name.trim().length > 1;
+  const save = async () => {
+    if (!ok || busy) return;
+    setBusy(true);
+    const item = { name: name.trim(), cat, unit: unitV, cost: num(cost), min: num(min), supplier: supplier.trim() || undefined, shelfDays: num(shelf) || undefined };
+    try {
+      if (LIVE) await saveStockItem(item);
+      else {
+        const id = `p-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${STOCK.length}`;
+        STOCK.push({ id, name: item.name, cat, unit: unitV, min: item.min, perDay: 0, cost: item.cost, supplier: item.supplier ?? "" });
+        stockStore.set({ ...stockStore.get(), [id]: 0 });
+      }
+      haptic("success");
+      notify(tr("Product added · receive it to put it on the shelf"));
+      onClose();
+    } catch (e) {
+      haptic("light");
+      notify((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = (label: string, value: string, set: (v: string) => void, opts: { num?: boolean; ph?: string } = {}) => (
+    <label className="block">
+      <span className="px-1 text-[13px] font-semibold text-g-ink-2">{label}</span>
+      <input
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        inputMode={opts.num ? "decimal" : undefined}
+        placeholder={opts.ph}
+        className="mt-1.5 h-12 w-full rounded-full bg-g-fill px-4 text-[15px] outline-none placeholder:text-g-faint focus:ring-2 focus:ring-g-blue/40"
+      />
+    </label>
+  );
+  const chip = (on: boolean) => `press h-10 shrink-0 rounded-full px-4 text-[14px] font-semibold ${on ? "bg-g-ink text-white" : "bg-g-fill text-g-ink-2"}`;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      label={tr("New product")}
+      footer={
+        <button type="button" disabled={!ok || busy} onClick={() => void save()} className="blue-grad press h-14 w-full rounded-full text-[16px] font-semibold disabled:opacity-50">
+          {tr("Add the product")}
+        </button>
+      }
+    >
+      <div className="grid gap-4 px-5 pt-2 pb-10">
+        <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em]">{tr("New product")}</h2>
+        {field(tr("Name"), name, setName, { ph: tr("Mozzarella") })}
+        <div>
+          <span className="px-1 text-[13px] font-semibold text-g-ink-2">{tr("Group")}</span>
+          <div className="no-scrollbar -mx-5 mt-1.5 flex gap-2 overflow-x-auto px-5">
+            {NEW_CATS.map((c) => (
+              <button key={c} type="button" onClick={() => (haptic("tick"), setCat(c))} className={chip(cat === c)}>
+                {tr(c)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="px-1 text-[13px] font-semibold text-g-ink-2">{tr("Counted in")}</span>
+          <div className="mt-1.5 flex gap-2">
+            {(["kg", "l", "pcs"] as Unit[]).map((u) => (
+              <button key={u} type="button" onClick={() => (haptic("tick"), setUnit(u))} className={chip(unitV === u)}>
+                {tr(u)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {field(tr("Price per {u}", { u: tr(unitV) }), cost, setCost, { num: true, ph: "0" })}
+          {field(tr("Keep at least"), min, setMin, { num: true, ph: "0" })}
+          {field(tr("Keeps, days"), shelf, setShelf, { num: true, ph: "—" })}
+          {field(tr("Supplier"), supplier, setSupplier)}
         </div>
       </div>
     </Sheet>

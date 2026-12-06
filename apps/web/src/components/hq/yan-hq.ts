@@ -9,6 +9,10 @@ import { invitesStore } from "@/lib/demo-hr";
 import { badgeStore, liveStore, QUEST_OPEN, recount, type BadgeRule, type GameBadge, type LiveQuest, type QuestOpen, type Tier } from "@/lib/demo-game";
 import type { CloudCommand } from "@/lib/yan-cloud";
 import { menuEdits } from "@/lib/menu-edits";
+import { LIVE } from "@/lib/live";
+import { saveQuest } from "@/lib/live-ops";
+import { endsAt as questEnds } from "@/lib/yan-quest";
+import { venueInsightText } from "./YanIdeas";
 import { gamesStore, normGames, type Games } from "@/lib/games";
 import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 
@@ -40,10 +44,10 @@ function numbers(q: string) {
 }
 const quoted = (q: string) => q.match(/[«"“']([^»"”']{3,40})[»"”']/)?.[1]?.trim();
 
-type QuestDraft = Pick<LiveQuest, "title" | "mode" | "target" | "ends" | "xp" | "bonus" | "open" | "prize"> & { goal: "dishes" | "orders" | "reviews" | "speed" | "upsells" | "checklists" | "ontime"; dish?: string };
+type QuestDraft = Pick<LiveQuest, "title" | "mode" | "target" | "ends" | "xp" | "bonus" | "open" | "prize"> & { goal: "dishes" | "orders" | "reviews" | "speed" | "upsells" | "checklists" | "ontime" | "revenue" | "guests"; dish?: string };
 type BadgeDraft = Pick<GameBadge, "name" | "text" | "tier" | "icon" | "rule">;
-const GOAL_UNIT: Record<QuestDraft["goal"], string> = { dishes: "dishes", orders: "orders", reviews: "reviews", speed: "tickets", upsells: "upsells", checklists: "checklists", ontime: "shifts" };
-const GOAL_NAME: Record<QuestDraft["goal"], string> = { dishes: "Sell dishes", orders: "Serve orders", reviews: "5-star reviews", speed: "Fast tickets", upsells: "Upsells", checklists: "Clean checklists", ontime: "On time to shift" };
+const GOAL_UNIT: Record<QuestDraft["goal"], string> = { dishes: "dishes", orders: "orders", reviews: "reviews", speed: "tickets", upsells: "upsells", checklists: "checklists", ontime: "shifts", revenue: "₫", guests: "guests" };
+const GOAL_NAME: Record<QuestDraft["goal"], string> = { dishes: "Sell dishes", orders: "Serve orders", reviews: "5-star reviews", speed: "Fast tickets", upsells: "Upsells", checklists: "Clean checklists", ontime: "On time to shift", revenue: "Takings", guests: "Guests" };
 const enc = (o: unknown) => encodeURIComponent(JSON.stringify(o));
 const dec = <T,>(s: string): T | null => {
   try {
@@ -436,6 +440,27 @@ export function hqAgent(d: {
     if (k === "quest-new") {
       const q = dec<QuestDraft>(a);
       if (!q) return null;
+      if (LIVE) {
+        // A live venue: the database keeps the quest and counts it from paid bills.
+        const metric = q.goal === "dishes" ? (q.dish ? "dish" : "items") : q.goal === "orders" ? "bills" : q.goal === "revenue" ? "revenue" : q.goal === "guests" ? "guests" : null;
+        if (!metric) return { done: tr("This goal is not counted automatically yet: pick dishes, bills, takings or guests") };
+        void saveQuest({
+          title: q.title,
+          mode: q.mode,
+          metric,
+          dish: q.dish,
+          target: q.target,
+          unit: GOAL_UNIT[q.goal],
+          xp: q.xp,
+          bonus: q.bonus,
+          prize: q.prize,
+          open: q.open,
+          endsAt: questEnds(q.ends as "End of shift"),
+          source: "yan",
+        }).catch(() => {});
+        logAction("team", "Quest «{q}» published · via Yan", false, who, { q: q.title });
+        return { done: tr("Quest “{q}” is on the board", { q: q.title }) };
+      }
       const counted = q.goal === "dishes" || q.goal === "orders" || q.goal === "reviews" || q.goal === "speed";
       const names = items.map((i) => dish(i.name));
       const di = q.dish ? items.findIndex((i) => i.id === q.dish) : -1;
@@ -516,7 +541,7 @@ export function hqAgent(d: {
     { cmd: "option-show:<optionId>", does: "show a hidden builder option again", risk: "change" },
     { cmd: "post:<url-encoded text>", does: "post a message to the whole team", risk: "critical" },
     { cmd: "invite:<url-encoded name>:<waiter|cook|bartender>:<url-encoded phone>", does: "invite a person to the team", risk: "critical" },
-    { cmd: "quest-new:<url-encoded JSON {title,goal:dishes|orders|reviews|speed|upsells|checklists|ontime,dish?:dishId,mode:solo|team|race,target,ends:'End of shift'|'End of week'|'End of month',xp,bonus?,open:all|hall|kitchen|bar,prize?}>", does: "publish a voluntary quest people may take up", risk: "change" },
+    { cmd: "quest-new:<url-encoded JSON {title,goal:dishes|orders|revenue|guests (live venues count only these; reviews|speed|upsells|checklists|ontime in the demo),dish?:dishId,mode:solo|team|race,target,ends:'End of shift'|'End of week'|'End of month',xp,bonus?,open:all|hall|kitchen|bar,prize?}>", does: "publish a voluntary quest people may take up", risk: "change" },
     { cmd: "badge-new:<url-encoded JSON {name,text,tier:bronze|silver|gold|sapphire|diamond,icon:crown|zap|users|shield|star|flame|cake|target|timer|glass|heart,rule:{kind:'manual'}|{kind:'count',metric:upsells|fast_tickets|five_stars|checklists_clean|shifts|dishes,target,period:shift|week|ever}}>", does: "create a badge people earn", risk: "change" },
   ];
   const context = () => {
@@ -529,6 +554,7 @@ export function hqAgent(d: {
       `Stop-list: ${d.stop.map((id) => (byId(id) ? dish(byId(id)!.name) : id)).join(", ") || "empty"}`,
       `Low stock: ${l.map((x) => `${x.it.name} (${x.qty} ${x.it.unit}, ${x.days.toFixed(1)} days)`).join(", ") || "none"}`,
       `Team: ${d.team.map((p) => `${p.name} @${p.handle}`).join(", ")}`,
+      ...(LIVE ? [`Yan's analysis (from the database):\n${venueInsightText(items.map((i) => ({ id: i.id, name: dish(i.name) })))}`] : []),
       `Quests running: ${liveStore.get().map((q) => `${q.title} (${q.mode}, ${q.target} ${q.unit}, ${q.ends})`).join("; ") || "none"}`,
       `Badges: ${badgeStore.get().map((b) => `${b.name} [${b.tier}]`).join(", ")}`,
       `Menu (id: name, price${d.owner ? "" : ""}, flags): ${items.map((i) => `${i.id}: ${dish(i.name)}, ${money(i.price)}${menuEdits(d.slug).get().items[i.id]?.hidden ? ", hidden" : ""}`).join("; ")}`,

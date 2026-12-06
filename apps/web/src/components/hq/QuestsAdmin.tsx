@@ -11,6 +11,7 @@ import {
   Hand,
   Minus,
   Plus,
+  Banknote,
   Sparkles,
   Target,
   Timer,
@@ -40,7 +41,11 @@ import { Sheet } from "@/components/guest/ui";
 import { PersonPic } from "@/components/system/PersonPic";
 import { BadgeEmblem, QuestMedal } from "@/components/crew/Emblems";
 import { compactMoney } from "@/components/crew/CrewApp";
-import { useTr } from "@/components/crew/prefs";
+import { usePrefs, useTr } from "@/components/crew/prefs";
+import { LIVE } from "@/lib/live";
+import { endQuest, saveQuest, type QuestDraft } from "@/lib/live-ops";
+import { YanIdeas } from "./YanIdeas";
+import { draftQuest, endsAt as questEnds } from "@/lib/yan-quest";
 
 /*
  * Quests and badges (yanyin.quest, docs/07 §85). Three tabs:
@@ -79,6 +84,8 @@ const uid = () => `${Date.now().toString(36)}${seq++}`;
 const GOALS = [
   { id: "dishes", label: "Sell dishes", unit: "dishes", icon: Target },
   { id: "orders", label: "Serve orders", unit: "orders", icon: Check },
+  { id: "revenue", label: "Takings", unit: "₫", icon: Banknote },
+  { id: "guests", label: "Guests", unit: "guests", icon: Users },
   { id: "reviews", label: "5-star reviews", unit: "reviews", icon: Sparkles },
   { id: "speed", label: "Fast tickets", unit: "tickets", icon: Timer },
   { id: "upsells", label: "Upsells", unit: "upsells", icon: TrendingUp },
@@ -89,6 +96,10 @@ const GOALS = [
 type GoalId = (typeof GOALS)[number]["id"];
 /** Goals counted from today's events the moment the quest is published. */
 const COUNTED = new Set<GoalId>(["dishes", "orders", "reviews", "speed"]);
+/** On a live venue the server counts these from every paid bill (ADR-036). */
+const LIVE_GOALS = new Set<GoalId>(["dishes", "orders", "revenue", "guests"]);
+const METRIC: Record<string, NonNullable<QuestDraft["metric"]>> = { orders: "bills", revenue: "revenue", guests: "guests" };
+type DishRef = { id: string; name: string };
 const PRIZES = ["Day off", "Dinner for two", "Pick your shift"] as const;
 const TIER_LABEL: Record<Tier, string> = {
   bronze: "Bronze",
@@ -115,7 +126,7 @@ export function QuestsAdmin({
   notify,
 }: {
   team: Person[];
-  dishes: string[];
+  dishes: DishRef[];
   notify: (t: string) => void;
 }) {
   const tr = useTr();
@@ -207,12 +218,13 @@ export function QuestsAdmin({
       </div>
 
       <div key={tab} className="animate-rise grid gap-3">
+        {tab === "live" && <YanIdeas dishes={dishes} notify={notify} />}
         {tab === "live" && (
           <div className="stagger grid gap-3 md:grid-cols-2">
             {live.map((x) => {
               const sum =
                 x.mode === "team"
-                  ? x.players.reduce((n, p) => n + p.value, 0)
+                  ? (x.total ?? x.players.reduce((n, p) => n + p.value, 0))
                   : Math.max(0, ...x.players.map((p) => p.value));
               const top = [...x.players]
                 .sort((a, c) => c.value - a.value)
@@ -451,12 +463,15 @@ export function QuestsAdmin({
                 </button>
                 <button
                   type="button"
-                  onClick={() => (
-                    haptic("light"),
-                    liveStore.set(live.filter((x) => x.id !== q.id)),
-                    notify(tr("Quest stopped")),
-                    setQuest(null)
-                  )}
+                  onClick={() => {
+                    haptic("light");
+                    if (LIVE) void endQuest(q.id).then(() => notify(tr("Quest stopped")), (e: Error) => notify(e.message));
+                    else {
+                      liveStore.set(live.filter((x) => x.id !== q.id));
+                      notify(tr("Quest stopped"));
+                    }
+                    setQuest(null);
+                  }}
                   className="press h-12 rounded-full bg-g-fill text-[14.5px] font-semibold text-[#e5484d]"
                 >
                   {tr("Stop")}
@@ -667,6 +682,14 @@ export function QuestsAdmin({
           team={team}
           dishes={dishes}
           onClose={() => setNewQuest(false)}
+          onSaveLive={(d) =>
+            saveQuest(d).then(() => {
+              haptic("success");
+              notify(tr("Quest published · the team sees it on the quest board"));
+              setNewQuest(false);
+              setTab("live");
+            })
+          }
           onSave={(x) => {
             liveStore.set([x, ...live]);
             haptic("success");
@@ -823,11 +846,13 @@ function QuestEditor({
   dishes,
   onClose,
   onSave,
+  onSaveLive,
 }: {
   team: Person[];
-  dishes: string[];
+  dishes: DishRef[];
   onClose: () => void;
   onSave: (q: LiveQuest) => void;
+  onSaveLive: (d: QuestDraft) => Promise<void>;
 }) {
   const tr = useTr();
   const [title, setTitle] = useState("");
@@ -843,6 +868,61 @@ function QuestEditor({
   const [ends, setEnds] = useState("End of shift");
   const [xp, setXp] = useState(150);
   const [bonus, setBonus] = useState(50_000);
+  const [ask, setAsk] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [byYan, setByYan] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const lang = usePrefs().prefs.lang;
+  const goals = GOALS.filter((x) => !LIVE || LIVE_GOALS.has(x.id));
+  const dishName = dishes.find((d) => d.id === dish)?.name ?? null;
+  const pickGoal = (id: GoalId) => {
+    setGoal(id);
+    if (id === "revenue" && target < 100_000) setTarget(10_000_000);
+    if (id !== "revenue" && target >= 100_000) setTarget(20);
+  };
+  // Yan fills the editor from the owner's words; the owner checks and publishes.
+  const yanFill = async () => {
+    if (!ask.trim() || thinking) return;
+    setThinking(true);
+    const idea = await draftQuest(ask, dishes, lang === "vi" ? "vi" : lang === "ru" ? "ru" : "en");
+    setThinking(false);
+    setTitle(tr(idea.title));
+    setGoal(idea.goal);
+    setDish(idea.dish);
+    setTarget(idea.target);
+    setMode(idea.mode);
+    setEnds(idea.ends);
+    setRepeat(idea.repeat);
+    setXp(idea.xp);
+    setBonus(idea.bonus);
+    setPrize(idea.prize);
+    setByYan(true);
+    haptic("success");
+  };
+  const publishLive = () => {
+    setSaving(true);
+    setError("");
+    const start = starts === "now" ? undefined : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d.toISOString(); })();
+    onSaveLive({
+      title: title.trim(),
+      text,
+      icon,
+      mode,
+      metric: goal === "dishes" ? (dish ? "dish" : "items") : METRIC[goal]!,
+      dish: dish ?? undefined,
+      target,
+      unit: g.unit,
+      xp,
+      bonus,
+      prize: prize.trim() || undefined,
+      open,
+      repeat: repeat === "every shift" ? "day" : repeat === "every week" ? "week" : "once",
+      endsAt: questEnds(ends as "End of shift" | "End of week" | "End of month"),
+      startsAt: start,
+      source: byYan ? "yan" : "owner",
+    }).catch((e: Error) => setError(e.message)).finally(() => setSaving(false));
+  };
   const g = GOALS.find((x) => x.id === goal)!;
   const icon =
     goal === "speed"
@@ -855,14 +935,16 @@ function QuestEditor({
   const text =
     goal === "own"
       ? `${own.trim() || tr("Own goal")} · ${target} ${tr(g.unit)}`
-      : `${tr(g.label)}${dish ? `: ${dish}` : ""} · ${target} ${tr(g.unit)}`;
+      : goal === "revenue"
+        ? `${tr(g.label)} · ${compactMoney(target)}`
+        : `${tr(g.label)}${dishName ? `: ${dishName}` : ""} · ${target} ${tr(g.unit)}`;
   // A quest is a rule over events: it counts the shift so far the moment it is published.
   const now =
     COUNTED.has(goal) && starts === "now"
       ? recount(
           goal as "dishes" | "orders" | "reviews" | "speed",
-          goal === "dishes" && dish ? dishes.indexOf(dish) : null,
-          (i) => dishes[i] ?? "",
+          goal === "dishes" && dish ? dishes.findIndex((d) => d.id === dish) : null,
+          (i) => dishes[i]?.name ?? "",
         )
       : { players: [], feed: [], total: 0 };
   const lead = now.players[0];
@@ -878,9 +960,9 @@ function QuestEditor({
       footer={
         <button
           type="button"
-          disabled={!ok}
+          disabled={!ok || saving}
           onClick={() =>
-            onSave({
+            LIVE ? publishLive() : onSave({
               id: `vq-${uid()}`,
               title: title.trim(),
               text,
@@ -913,6 +995,32 @@ function QuestEditor({
     >
       <div className="grid gap-6 px-5 pt-2 pb-10 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
         <div className="grid gap-6">
+          {/* «Создать Яном»: the owner's words in, a filled editor out. */}
+          <div className="rounded-[24px] bg-g-fill p-3">
+            <p className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-g-blue">
+              <Sparkles size={15} strokeWidth={2.2} /> {tr("Create with Yan")}
+            </p>
+            <textarea
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              rows={2}
+              placeholder={tr("For example: sell 20 Margherita pizzas this week as a team, bonus 100k")}
+              className="mt-2 w-full resize-none rounded-[18px] bg-g-card px-4 py-3 text-[15px] leading-snug outline-none placeholder:text-g-faint"
+            />
+            <button
+              type="button"
+              disabled={!ask.trim() || thinking}
+              onClick={() => void yanFill()}
+              className="press mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-g-blue text-[15px] font-semibold text-white disabled:opacity-50"
+            >
+              <Sparkles size={16} strokeWidth={2.2} className={thinking ? "animate-pulse" : ""} />
+              {thinking ? tr("Yan is thinking…") : tr("Create with Yan")}
+            </button>
+            {byYan && !thinking && (
+              <p className="mt-2 px-1 text-[12.5px] text-g-muted">{tr("Yan filled the quest · check and publish")}</p>
+            )}
+          </div>
+          {error && <p className="px-1 text-[13.5px] font-semibold text-[#e5484d]">{tr(error)}</p>}
           <Step n={1} title={tr("Name")}>
             <input
               value={title}
@@ -923,12 +1031,12 @@ function QuestEditor({
           </Step>
           <Step n={2} title={tr("Goal")}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {GOALS.map((x) => (
+              {goals.map((x) => (
                 <button
                   key={x.id}
                   type="button"
                   aria-pressed={goal === x.id}
-                  onClick={() => (haptic("tick"), setGoal(x.id))}
+                  onClick={() => (haptic("tick"), pickGoal(x.id))}
                   className={`press flex flex-col items-center gap-1.5 rounded-[20px] px-2 py-3 text-[13px] font-semibold transition-colors ${goal === x.id ? "bg-g-blue text-white" : "bg-g-fill"}`}
                 >
                   <x.icon size={20} strokeWidth={2} />
@@ -953,13 +1061,13 @@ function QuestEditor({
               <div className="no-scrollbar -mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5">
                 {[null, ...dishes].map((d) => (
                   <button
-                    key={d ?? "any"}
+                    key={d?.id ?? "any"}
                     type="button"
-                    aria-pressed={dish === d}
-                    onClick={() => (haptic("tick"), setDish(d))}
-                    className={`press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${dish === d ? "chip-blue" : "bg-g-fill text-g-ink-2"}`}
+                    aria-pressed={dish === (d?.id ?? null)}
+                    onClick={() => (haptic("tick"), setDish(d?.id ?? null))}
+                    className={`press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${dish === (d?.id ?? null) ? "chip-blue" : "bg-g-fill text-g-ink-2"}`}
                   >
-                    {d ?? tr("Any dish")}
+                    {d?.name ?? tr("Any dish")}
                   </button>
                 ))}
               </div>
@@ -968,7 +1076,7 @@ function QuestEditor({
               <Stepper
                 value={target}
                 onChange={setTarget}
-                step={goal === "reviews" ? 1 : 5}
+                step={goal === "reviews" ? 1 : goal === "revenue" ? 1_000_000 : 5}
                 min={1}
                 unit={tr(g.unit)}
               />
