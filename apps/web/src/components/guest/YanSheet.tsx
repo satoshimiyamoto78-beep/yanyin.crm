@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- small local dish photos in a static export */
 
-import { smallTalk } from "@/lib/yan-talk";
+import { langOf, smallTalk } from "@/lib/yan-talk";
+import { fold } from "@/components/crew/prefs";
 import {
   allItems,
   formatMoney,
@@ -93,7 +94,8 @@ function answer(
   roleOf: Map<string, Category["role"]>,
   currency: Menu["venue"]["currency"],
 ): Omit<Msg, "from"> {
-  const s = q.toLowerCase();
+  // Without accents too: "khong cay" reads as "không cay".
+  const s = `${q.toLowerCase()} ${fold(q)}`;
   const food = items.filter(
     (i) =>
       !["drink", "hot_drink", "alcohol", "hookah"].includes(
@@ -150,14 +152,12 @@ function answer(
       text: ui(lang, "yanAPopular"),
       items: pick(food.filter((i) => i.photo)),
     };
-  const words = s.split(/\s+/).filter((w) => w.length > 2);
+  const words = [...new Set(fold(q).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2))];
   const hits = items.filter((i) =>
     words.some(
       (w) =>
-        Object.values(i.name).some((n) => n?.toLowerCase().includes(w)) ||
-        Object.values(i.description ?? {}).some((d) =>
-          d?.toLowerCase().includes(w),
-        ),
+        Object.values(i.name).some((n) => n && fold(n).includes(w)) ||
+        Object.values(i.description ?? {}).some((d) => d && fold(d).includes(w)),
     ),
   );
   return hits.length
@@ -207,7 +207,10 @@ export function YanSheet({
     haptic("light");
     setText("");
     const talk = smallTalk(q, { can: [] });
-    const a = talk ? { text: talk.text } : answer(q, lang, items, roleOf, currency);
+    // Yan answers in the language the guest wrote in, whatever language the menu is shown in.
+    const said = langOf(q);
+    const replyLang: Lang = said !== "en" ? said : /[a-z]/i.test(q) && !/[^\x00-\x7F]/.test(q) ? "en" : lang;
+    const a = talk ? { text: talk.text } : answer(q, replyLang, items, roleOf, currency);
     // The answer bubble arrives blurred ("thinking"), then pulls into focus.
     setMsgs((m) => [
       ...m,

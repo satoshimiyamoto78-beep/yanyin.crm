@@ -1,5 +1,6 @@
 "use client";
 
+import { clockNow } from "@/lib/live";
 import { ChevronRight, History, ListOrdered, LogOut, Plus, UserRound, Armchair, Ban, CalendarDays, CalendarPlus, Check, Pencil, Phone, StickyNote, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Booking, FloorTable } from "@/lib/demo-floor";
@@ -37,7 +38,7 @@ const mins = (hhmm: string) => {
   return (h ?? 0) * 60 + (m ?? 0);
 };
 /** "in 45 min", "in 2 h", "now", "15 min late" — relative to the demo clock (12:45). */
-const NOW = mins("12:45");
+const NOW = mins(clockNow());
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
 /** Minutes a queued guest has waited, by the demo clock. */
 const waited = (time: string) => Math.max(0, NOW - mins(time));

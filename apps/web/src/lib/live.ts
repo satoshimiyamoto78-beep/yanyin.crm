@@ -5,13 +5,16 @@
  * builds (artifacts, local dev) keep the demo data.
  */
 const surface = process.env.NEXT_PUBLIC_SURFACE;
+const site = process.env.NEXT_PUBLIC_SPLIT === "1" && typeof window !== "undefined";
+/**
+ * The waiter's phone and the station tablet on their working sites (ADR-037):
+ * paired to a venue with a link from hq, they show only that venue's data.
+ */
+export const DEVICE_SITE = site && (surface === "crew" || surface === "kitchen");
 // Only in the browser: the server prerender of a live site never reads the database.
-export const LIVE =
-  process.env.NEXT_PUBLIC_SPLIT === "1" &&
-  (surface === "hq" || surface === "core") &&
-  typeof window !== "undefined";
+export const LIVE = site && (surface === "hq" || surface === "core" || surface === "crew" || surface === "kitchen");
 /** Which documents this site syncs: the venue's (hq) or the platform's (core). */
-export const LIVE_SCOPE: "venue" | "platform" | null = !LIVE
+export const LIVE_SCOPE: "venue" | "platform" | null = !LIVE || DEVICE_SITE
   ? null
   : surface === "core"
     ? "platform"

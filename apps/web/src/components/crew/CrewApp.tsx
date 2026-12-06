@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE } from "@/lib/live";
 import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-settings";
 import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
@@ -95,6 +96,12 @@ type HallSeg = "tables" | "orders" | "bookings";
 /** The last five days of takings, today last (earlier days are demo until the backend). */
 const PAST_TAKINGS = [3_900_000, 5_200_000, 4_300_000, 4_200_000];
 function lastDays(today: number, locale: string) {
+  // A live venue shows only what the database has: today.
+  if (LIVE) {
+    const d = new Date();
+    const wd = d.toLocaleDateString(locale, { weekday: "short" }).replace(".", "");
+    return [{ short: `${wd.charAt(0).toUpperCase()}${wd.slice(1)}`, date: String(d.getDate()), value: today }];
+  }
   return [...PAST_TAKINGS, today].map((value, i) => {
     const d = new Date(2026, 10, 14); // the demo's today (a fixed date keeps prerendering stable)
     d.setDate(d.getDate() - (4 - i));
@@ -204,13 +211,17 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   // The same light/dark choice as the guest menu: one system, one preference.
   const scheme = useScheme();
   // Profile (from the avatar), personal info, all badges and the notification inbox are full pages.
-  const [me, setMe] = useState<Me>({ first: data.staff.name, last: "Nguyen", phone: "+84 905 123 456", email: "linh@samarkand.vn", photo: "/staff/linh.webp", role: "Waiter · Samarkand" });
+  const [me, setMe] = useState<Me>(
+    LIVE
+      ? { first: data.staff.name, last: "", phone: "", email: "", photo: "", role: `${data.staff.role} · ${data.staff.venue}` }
+      : { first: data.staff.name, last: "Nguyen", phone: "+84 905 123 456", email: "linh@samarkand.vn", photo: "/staff/linh.webp", role: "Waiter · Samarkand" },
+  );
   const [profile, setProfile] = useState<"profile" | "personal" | "badges" | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the demo history once, with the real clock
-    setInbox(seedInbox(Date.now()));
+    if (!LIVE) setInbox(seedInbox(Date.now()));
   }, []);
   // The team with everyone's chosen @ID; mine is asked for on first entry.
   const ME_ID = data.staff.id;
@@ -847,14 +858,14 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
             setTables((ts) => ts.map((x) => (x.no === to ? { ...from, no: to, seats: x.seats, zone: x.zone, booking: x.booking } : x.no === from.no ? { ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined } : x)));
             setOpen(to);
             tableMoved(from.no, to);
-            logAction("orders", `Moved table ${from.no} → ${to}`, false, "staff-linh");
+            logAction("orders", `Moved table ${from.no} → ${to}`, false, ME_ID);
             notify({ title: tr("Table {a} moved to {b}", { a: from.no, b: to }), text: tr("The kitchen sees the new number") });
           }}
           onMerge={(other) => {
             const o = tables.find((x) => x.no === other);
             if (!o) return;
             setTables((ts) => ts.map((x) => (x.no === table.no ? { ...x, guests: x.guests + o.guests, lines: [...x.lines, ...o.lines], joined: [...(x.joined ?? []), other] } : x.no === other ? { ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined } : x)));
-            logAction("orders", `Joined table ${other} to ${table.no}`, false, "staff-linh");
+            logAction("orders", `Joined table ${other} to ${table.no}`, false, ME_ID);
             notify({ title: tr("Table {a} joined to {b}", { a: other, b: table.no }), text: tr("One bill for the whole group") });
           }}
           onDiscount={(d) => {

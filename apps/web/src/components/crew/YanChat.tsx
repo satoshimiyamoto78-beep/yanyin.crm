@@ -1,6 +1,6 @@
 "use client";
 
-import { smallTalk } from "@/lib/yan-talk";
+import { langOf, smallTalk } from "@/lib/yan-talk";
 import { askCloud, cloudResting } from "@/lib/yan-cloud";
 import {
   Armchair,
@@ -376,14 +376,14 @@ export function YanChat({
   /** Whose chats these are; each console keeps its own history. */
   chats?: string;
 }) {
-  const { tr, prefs } = usePrefs();
+  const { tr } = usePrefs();
   const dish = useDish();
   const ctx: Ctx = { tables, bookings, items, history, money, name, tr, dish };
   const [sessions, setSessions] = useState<Session[]>([]);
   const [cur, setCur] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
-  // A sheet first (bottom on phones, a side panel on computers); one tap makes it full screen.
-  const [full, setFull] = useState(false);
+  // Phones open Yan full screen at once; computers get a side panel that one tap makes full screen.
+  const [full, setFull] = useState(() => typeof window !== "undefined" && window.innerWidth < 1024);
   const [pull, setPull] = useState(0);
   const pullStart = useRef<number | null>(null);
   const [beta, setBeta] = useState(false);
@@ -535,7 +535,8 @@ export function YanChat({
     const reply = cloudFirst
       ? askCloud({
           role: agent!.cloud!.role,
-          lang: prefs.lang === "ru" || prefs.lang === "vi" ? prefs.lang : "en",
+          // The answer comes in the language the person wrote in, whatever the app language.
+          lang: langOf(query),
           q: query,
           history: past.map((m) => ({ from: m.from, text: m.text })),
           context: agent!.cloud!.context(),
@@ -547,7 +548,8 @@ export function YanChat({
       ? Promise.resolve(local)
       : askCloud({
           role: agent?.cloud?.role ?? "crew",
-          lang: prefs.lang === "ru" || prefs.lang === "vi" ? prefs.lang : "en",
+          // The answer comes in the language the person wrote in, whatever the app language.
+          lang: langOf(query),
           q: query,
           history: past.map((m) => ({ from: m.from, text: m.text })),
           context: agent?.cloud ? agent.cloud.context() : crewContext(),
@@ -669,7 +671,7 @@ export function YanChat({
       <div
         className={`absolute flex flex-col overflow-hidden bg-white text-g-ink transition-[inset,border-radius,width,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           full
-            ? "inset-0 rounded-none"
+            ? "inset-0 animate-[sheet-up_0.4s_cubic-bezier(0.22,1,0.36,1)] rounded-none lg:animate-none"
             : "inset-x-0 bottom-0 h-[82dvh] animate-[sheet-up_0.45s_cubic-bezier(0.22,1,0.36,1)] rounded-t-[28px] shadow-[0_-20px_50px_-20px_rgba(11,11,15,0.35)] lg:inset-y-3 lg:right-3 lg:left-auto lg:h-auto lg:w-[440px] lg:animate-[panel-in_0.45s_cubic-bezier(0.22,1,0.36,1)] lg:rounded-[28px]"
         }`}
         style={
@@ -753,7 +755,7 @@ export function YanChat({
               setFull((f) => !f);
             }}
             aria-label={full ? tr("Make it smaller") : tr("Full screen")}
-            className="press grid size-11 shrink-0 place-items-center rounded-full bg-g-fill"
+            className="press hidden size-11 lg:grid shrink-0 place-items-center rounded-full bg-g-fill"
           >
             {full ? (
               <Minimize2 size={18} strokeWidth={2} />

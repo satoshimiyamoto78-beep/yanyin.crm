@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/onest";
 import "./globals.css";
 import { AppFeel } from "@/components/AppFeel";
+import { ErrorReporter } from "@/components/ErrorReporter";
 
 /*
  * In the split build every staff surface is its own site that installs on a
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
         <AppFeel />
+        <ErrorReporter />
         {children}
       </body>
     </html>

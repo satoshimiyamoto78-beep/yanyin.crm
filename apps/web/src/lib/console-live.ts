@@ -116,7 +116,7 @@ export function ago(at: string | null, now = Date.now()) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-function applyHq(d: HqLive) {
+export function applyHq(d: HqLive) {
   const people: Person[] = d.team.map((m) => {
     const roles = m.roles.map((r) => (r === "senior" ? "waiter" : r)).filter((r): r is StaffRole => ROLES.includes(r as StaffRole));
     const stations = m.stations.filter((s): s is Station => STATIONS.includes(s as Station));

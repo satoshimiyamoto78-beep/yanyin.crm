@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { haptic } from "@/lib/haptics";
+import { LIVE } from "@/lib/live";
+import { DevicesLive } from "./DevicesLive";
 import { createStore } from "@/lib/store";
 import { Sheet } from "@/components/guest/ui";
 import {
@@ -223,8 +225,8 @@ export function SettingsAdmin({
         />
         <Row
           icon={Tablet}
-          title={tr("Station tablets")}
-          sub={tr("{n} connected", { n: s.tablets.length })}
+          title={LIVE ? tr("Devices") : tr("Station tablets")}
+          sub={LIVE ? tr("Waiter phones and station tablets") : tr("{n} connected", { n: s.tablets.length })}
           onClick={() => setPage("tablets")}
         />
       </Group>
@@ -425,7 +427,8 @@ export function SettingsAdmin({
         <RegionalPage onClose={() => setPage(null)} notify={notify} tax={s.tax} />
       )}
       {page === "journal" && <JournalPage onClose={() => setPage(null)} />}
-      {page === "tablets" && (
+      {page === "tablets" && LIVE && <DevicesLive onClose={() => setPage(null)} notify={notify} />}
+      {page === "tablets" && !LIVE && (
         <Page
           label={tr("Station tablets")}
           onClose={() => setPage(null)}

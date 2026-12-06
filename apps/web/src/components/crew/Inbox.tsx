@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE } from "@/lib/live";
 import { AtSign, Bell, ChevronRight, CalendarDays, ChefHat, Megaphone, ReceiptText, Sparkles, Trophy, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { haptic } from "@/lib/haptics";
@@ -43,11 +44,13 @@ export function seedInbox(now: number): InboxItem[] {
   ];
 }
 
-const NEWS = [
+const NEWS_DEMO = [
   { id: "n1", icon: Megaphone, from: "@huong · Admin", title: "Team meeting on Friday at 10:30", text: "New summer menu tasting before the shift. Lunch is on the house.", when: "Today" },
   { id: "n2", icon: UtensilsCrossed, from: "Menu", title: "Pizza from halves is live", text: "Guests can combine two halves in the QR menu. Suggest it to groups of two.", when: "Yesterday" },
   { id: "n3", icon: Sparkles, from: "yanyin", title: "Dark theme and a new home", text: "Switch the theme from the header, and customize your main screen at the bottom of Home.", when: "Mon" },
 ];
+// News from the admin live in hq; a live venue shows none here until they are records (ADR-037).
+const NEWS = LIVE ? [] : NEWS_DEMO;
 
 const timeOf = (at: number, now: number, tr: (s: string, v?: Record<string, number>) => string) => {
   const d = Math.round((now - at) / MIN);

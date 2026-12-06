@@ -1,4 +1,5 @@
 import type { FindItem } from "@/components/system/Kit";
+import { everyLang, fold } from "@/components/crew/prefs";
 import type { CloudCommand, CloudRole } from "./yan-cloud";
 
 /*
@@ -54,11 +55,12 @@ export function stems(q: string) {
 
 /** The best match among findable things (sections, people, venues, actions) for a query. */
 export function bestFind(q: string, items: FindItem[]) {
-  const ws = stems(q.replace(OPEN_RE, " "));
+  const ws = [...new Set([...stems(q.replace(OPEN_RE, " ")), ...stems(fold(q.replace(OPEN_RE, " ")))])];
   if (!ws.length) return null;
   let best: { it: FindItem; score: number } | null = null;
   for (const it of items) {
-    const hay = low(`${it.label} ${it.sub ?? ""} ${it.keys ?? ""}`);
+    // The label in all three languages: a question in English finds a section shown in Russian.
+    const hay = `${everyLang(it.label)} ${everyLang(it.sub ?? "")} ${fold(it.keys ?? "")} ${low(it.label)}`;
     const score = ws.reduce((n, w) => n + (hay.includes(w) ? w.length : 0), 0);
     if (score > (best?.score ?? 0)) best = { it, score };
   }

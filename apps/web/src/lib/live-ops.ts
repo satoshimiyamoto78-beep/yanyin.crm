@@ -288,3 +288,28 @@ export async function endQuest(id: string, status: "done" | "cancelled" = "cance
   if (!LIVE) return;
   await run("hq_quest_save", { quest: { id, status } });
 }
+
+/* -------------------------------------------------------------- devices (ADR-037) */
+
+export type DbDevice = { id: string; name: string; kind: "floor" | "station"; lastSeenAt: string | null; createdAt: string };
+
+/** The venue's paired phones and tablets. */
+export async function listDevices(): Promise<DbDevice[]> {
+  if (!LIVE || !location) return [];
+  const r = await authRpc<DbDevice[]>("hq_devices", { location });
+  return failed(r) ? [] : r;
+}
+
+/** Pair a new device; returns its secret token for the link. */
+export async function pairDevice(name: string, kind: "floor" | "station") {
+  const r = await authRpc<string>("hq_device_pair", { location, device_name: name, device_kind: kind });
+  if (failed(r)) throw new Error(r.error);
+  return r;
+}
+
+/** Unpair: the device stops reading at its next request. */
+export async function forgetDeviceDb(id: string) {
+  const r = await authRpc<boolean>("hq_device_forget", { location, device: id });
+  if (failed(r)) throw new Error(r.error);
+  return r;
+}

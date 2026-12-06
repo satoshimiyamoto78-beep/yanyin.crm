@@ -8,8 +8,8 @@ import type { CartLine, Menu } from "@yanyin/domain";
  * the stations and the waiter pick it up. Any failure keeps the static menu.
  */
 
-const BASE = "https://jsakozxrtxoekbyuufcv.supabase.co/rest/v1/rpc";
-const KEY = "sb_publishable_E16DoK8cDJZVDR8EvYZLUQ_oePz2uoj";
+export const BASE = "https://jsakozxrtxoekbyuufcv.supabase.co/rest/v1/rpc";
+export const KEY = "sb_publishable_E16DoK8cDJZVDR8EvYZLUQ_oePz2uoj";
 
 /** Venues already in the database; the slug is the same as the app's. */
 const IN_DB = new Set(["samarkand-danang"]);

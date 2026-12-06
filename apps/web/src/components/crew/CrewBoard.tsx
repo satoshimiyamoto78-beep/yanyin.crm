@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE } from "@/lib/live";
 import { formatMoney, levelFromXp, questPercent } from "@yanyin/domain";
 import { Bell, CakeSlice, ChefHat, CalendarDays, Check, ChevronRight, Clock, Coffee, CookingPot, Eye, EyeOff, LayoutGrid, ScanLine, Search, Info, MessagesSquare, Crown, Dices, Handshake, Moon, Martini, Flame, Heart, Recycle, Star, TrendingUp, Trophy, Users, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -226,7 +227,11 @@ export function CrewBoard({
   const unreadChat = useChatUnread(data.staff.id);
   // Each role opens and closes its shift by its own checklist (the hall's, the bar's, the kitchen's).
   const checklist = !station ? WAITER_CHECKLIST : station.pack === "kitchen" ? KITCHEN_CHECKLIST : BAR_CHECKLIST;
-  const [run, setRun] = useState(!station ? WAITER_RUN : station.pack === "kitchen" ? KITCHEN_RUN : BAR_RUN);
+  // A live phone starts today's list empty; the demo opens half done.
+  const [run, setRun] = useState(() => {
+    const seed = !station ? WAITER_RUN : station.pack === "kitchen" ? KITCHEN_RUN : BAR_RUN;
+    return LIVE ? { ...seed, personId: data.staff.id, marks: {} } : seed;
+  });
   const takeBtn = (q: CrewQuest) => (
     <button
       onClick={() => {
@@ -267,7 +272,7 @@ export function CrewBoard({
     chat: <StripSquare tone="teal" icon={<MessagesSquare size={21} strokeWidth={1.9} />} label={unreadChat ? `${tr("Chat")} ${unreadChat}` : tr("Chat")} onClick={() => setPage("chat")} />,
     break: <StripSquare tone="sunset" icon={<Coffee size={21} strokeWidth={1.9} />} label={tr("Break")} onClick={() => onNotify?.(tr("Break started"), station ? tr("The team sees “back in 10 min”") : tr("Tables see “back in 10 min”"))} />,
     bookings: station ? undefined : <StripSquare tone="green" icon={<CalendarDays size={21} strokeWidth={1.9} />} label={hot?.bookings ? `${tr("Bookings")} ${hot.bookings}` : tr("Bookings")} onClick={() => onGo?.("bookings")} />,
-    sales: station ? undefined : <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={`${tr("Sales today")} · +12%`} />,
+    sales: station ? undefined : <StripBig art="sales" onClick={() => onGo?.("orders")} icon={<TrendingUp size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.sales)} ₫`} sub={LIVE ? tr("Sales today") : `${tr("Sales today")} · +12%`} />,
     tips: station ? undefined : <StripBig art="tips" onClick={() => onGo?.("orders")} icon={<Heart size={19} strokeWidth={2} />} title={hidden ? "•••" : `${short(data.today.tips)} ₫`} sub={tr("Tips this shift")} />,
     level: (
       <StripBig art="trophy" icon={<Trophy size={19} strokeWidth={2} />} badge={<span className="text-[12px] font-medium text-g-muted">{tr("Level {n}", { n: level.level })}</span>} title={tr(level.title)} wide>
@@ -307,11 +312,12 @@ export function CrewBoard({
           ...(available[0]
             ? [{ id: "quest", kicker: tr("Quest of the week"), title: tr(available[0].title), text: tr(available[0].description), icon: Trophy, tone: "blue" as const, action: { label: tr("Take · +{n} XP", { n: available[0].reward.xp }), onClick: () => take(available[0]!.id) } }]
             : []),
-          ...(station ? stationTips : hallTips),
+          // On a live venue only real hints: the team goal when there is one (the rest are demo examples).
+          ...(LIVE ? (station ? stationTips : hallTips).filter((t) => t.id === "goal" && data.boss.target > 0) : station ? stationTips : hallTips),
         ]}
       />
     ),
-    streak: (
+    streak: LIVE ? null : (
         <Reveal as="section" delay={210} className="card mt-6 rounded-[28px] p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-[17px] font-semibold">
@@ -337,7 +343,7 @@ export function CrewBoard({
           </div>
         </Reveal>
     ),
-    goal: (
+    goal: LIVE && !data.boss.target ? null : (
         <Reveal as="section" delay={280} className="mesh-blue mt-6 overflow-hidden rounded-[28px] p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-[13px] font-medium text-g-ink-2">

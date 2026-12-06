@@ -1,5 +1,6 @@
 "use client";
 
+import { clockNow } from "@/lib/live";
 import {
   Camera,
   Check,
@@ -37,7 +38,7 @@ import { useTr } from "./prefs";
  */
 
 /** Demo clock, same as the rest of the waiter app. */
-const NOW = "12:45";
+const NOW = clockNow();
 const PHASES: { id: ChecklistPhase; label: string }[] = [
   { id: "open", label: "Opening" },
   { id: "during", label: "During the shift" },

@@ -8,7 +8,7 @@ import type { Booking, ClosedOrder, FloorTable } from "@/lib/demo-floor";
 import { haptic } from "@/lib/haptics";
 import { ScrollLock } from "@/lib/scroll-lock";
 import { YanOrb } from "@/components/guest/YanSheet";
-import { useDish, useTr } from "./prefs";
+import { everyLang, fold, useDish, useTr } from "./prefs";
 
 /** What a search result can lead to; the app decides how to open it. */
 export type SearchGo =
@@ -48,8 +48,6 @@ const saveRecent = (list: string[]) => {
   }
 };
 
-/** Lowercase without accents: "com" finds "Cơm", "plov" finds "Plov". */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/ё/g, "е").toLowerCase();
 
 type Quick = "bill" | "free" | "bookings" | "queue";
 
@@ -127,7 +125,7 @@ export function CrewSearch({
             : [];
     const ds = !quick && needle.length >= 2 && !/^\d+$/.test(needle) ? items.filter((i) => Object.values(i.name).some((n) => n && has(n))).slice(0, 6) : [];
     const os = !quick && num && (needle.startsWith("#") || num.length >= 3) ? history.filter((o) => String(o.id).includes(num)).slice(0, 4) : [];
-    const acts = !quick && needle.length >= 2 ? ACTIONS.filter((a) => has(`${a.words} ${tr(a.label)}`)) : [];
+    const acts = !quick && needle.length >= 2 ? ACTIONS.filter((a) => has(`${a.words} ${everyLang(a.label)} ${tr(a.label)}`)) : [];
     return { ts, bs, ds, os, acts };
   }, [needle, quick, tables, bookings, items, history, tr]);
 

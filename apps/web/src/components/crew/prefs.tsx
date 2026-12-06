@@ -9,6 +9,28 @@ import { setHaptics } from "@/lib/haptics";
 const RU = { ...RU_BASE, ...RU_OPS };
 const VI = { ...VI_BASE, ...VI_OPS };
 
+/** Lowercase without accents or ё: "tim ban" finds "Tìm bàn", "счет" finds "Счёт". */
+export const fold = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").replace(/ё/gi, "е").toLowerCase();
+
+let langIndex: Map<string, string> | null = null;
+/**
+ * A phrase in all three languages, folded, for search: a label shown in
+ * Russian is also found by its English or Vietnamese words, whatever the
+ * app language and whatever language the person types in.
+ */
+export function everyLang(text: string) {
+  if (!langIndex) {
+    langIndex = new Map();
+    for (const en of new Set([...Object.keys(RU), ...Object.keys(VI)])) {
+      const all = fold([en, RU[en as keyof typeof RU] ?? "", VI[en as keyof typeof VI] ?? ""].join(" ").replace(/[{}|]/g, " "));
+      for (const k of [en, RU[en as keyof typeof RU], VI[en as keyof typeof VI]]) if (k) langIndex.set(fold(k), all);
+    }
+  }
+  const f = fold(text);
+  return langIndex.get(f) ?? f;
+}
+
 /*
  * Waiter preferences that outlive a page: language, text size, notification
  * switches, zone, printer. Saved on this phone. `tr()` translates interface

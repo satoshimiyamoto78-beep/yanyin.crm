@@ -66,6 +66,7 @@ export function TipsCarousel({
     el.scrollTo({ left: i * (card.offsetWidth + 10), behavior: "smooth" });
   };
 
+  if (!tips.length) return null;
   return (
     <section className="mt-6">
       <div className="flex items-center justify-between">

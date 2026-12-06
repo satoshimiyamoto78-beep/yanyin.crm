@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE } from "@/lib/live";
 import { ChefHat, Banknote, BookOpen, CalendarDays, ChevronRight, Flame, Heart, MessageCircle, QrCode, Search, ShieldCheck, Sparkles, Star, Trophy, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { MenuItem } from "@yanyin/domain";
@@ -200,6 +201,8 @@ const dayName = (d: number, tr: (s: string) => string, now: number, locale: stri
 /** Demo history for the past ten weeks, built from today's real orders (the backend replaces this). */
 export function pastOrders(today: ClosedOrder[]): PastOrder[] {
   const out: PastOrder[] = today.map((o) => ({ ...o, day: 0 }));
+  // A live venue shows only what really happened; the padding is for the demo.
+  if (LIVE || !today.length) return out;
   let id = Math.min(...today.map((o) => o.id)) - 1;
   for (let d = 1; d <= 75; d++) {
     if (d % 7 === 3) continue; // a day off every week
@@ -235,7 +238,7 @@ const CABINET_BLOCKS: Record<CabinetBlock, { label: string; hint: string }> = {
   guides: { label: "Guides", hint: "How we work" },
 };
 /** Guest reviews that name the waiter (from the guest's review after paying). */
-const KIND_WORDS: { name: string; stars: number; text: string; table: number; when: string }[] = [
+const KIND_WORDS_DEMO: { name: string; stars: number; text: string; table: number; when: string }[] = [
   { name: "Anna K.", stars: 5, text: "Linh remembered we had a child with us and brought the dish without spice. Thank you!", table: 7, when: "Today" },
   { name: "David", stars: 5, text: "Fast, friendly, recommended the lamb and it was the best thing we ate in Da Nang.", table: 12, when: "Yesterday" },
   { name: "Minh Thư", stars: 5, text: "Phục vụ rất nhiệt tình, chị Linh tư vấn món rất kỹ.", table: 4, when: "Yesterday" },
@@ -252,7 +255,7 @@ const KIND_WORDS: { name: string; stars: number; text: string; table: number; wh
 
 function KindWordsSheet({ onClose }: { onClose: () => void }) {
   const tr = useTr();
-  const avg = KIND_WORDS.reduce((n, r) => n + r.stars, 0) / KIND_WORDS.length;
+  const avg = KIND_WORDS.length ? KIND_WORDS.reduce((n, r) => n + r.stars, 0) / KIND_WORDS.length : 0;
   return (
     <Sheet open onClose={onClose} label={tr("Kind words")} title={false}>
       <div className="px-5 pt-1 pb-10">
@@ -282,6 +285,8 @@ function KindWordsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+// Reviews come from the database once guests can rate a waiter there; a live venue shows none until then.
+const KIND_WORDS = LIVE ? [] : KIND_WORDS_DEMO;
 const CABINET_IDS = Object.keys(CABINET_BLOCKS) as CabinetBlock[];
 
 export function CabinetView({

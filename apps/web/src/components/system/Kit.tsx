@@ -12,6 +12,7 @@ import { Check, ChevronRight, ImagePlus, Menu, Search, WifiOff, X, type LucideIc
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import qrcode from "qrcode-generator";
 import { haptic } from "@/lib/haptics";
+import { everyLang, fold } from "@/components/crew/prefs";
 import { useScrollLock } from "@/lib/scroll-lock";
 import { ArtScene, type ArtName } from "./Art";
 
@@ -577,7 +578,14 @@ export function NavDock({
 
   const needle = q.trim().toLowerCase();
   const sections: FindItem[] = groups.flatMap((g) => g.items.map((it) => ({ id: `s:${it.id}`, label: it.label, sub: g.title, icon: it.icon, group: sectionsLabel, onPick: () => onPick(it.id) })));
-  const hits = needle ? [...sections, ...items].filter((it) => `${it.label} ${it.sub ?? ""} ${it.keys ?? ""}`.toLowerCase().includes(needle)) : [];
+  // Any language finds it: the label in all three, the sub and keys, all without accents.
+  const words = fold(needle).split(/\s+/).filter(Boolean);
+  const hits = words.length
+    ? [...sections, ...items].filter((it) => {
+        const hay = `${everyLang(it.label)} ${everyLang(it.sub ?? "")} ${fold(it.keys ?? "")} ${fold(it.label)}`;
+        return words.every((w) => hay.includes(w));
+      })
+    : [];
   const hitGroups = [...new Set(hits.map((h) => h.group))].map((g) => ({ title: g, rows: hits.filter((h) => h.group === g).slice(0, 8) }));
   const pick = (f: () => void) => {
     haptic("light");
