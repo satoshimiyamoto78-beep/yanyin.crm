@@ -31,6 +31,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Person } from "@yanyin/domain";
 import { haptic } from "@/lib/haptics";
 import { LIVE } from "@/lib/live";
+import { hqLive } from "@/lib/console-live";
+import { dbQuests } from "@/lib/live-ops";
+import { badgeStore, ICONS } from "@/lib/demo-game";
+import { clockStore } from "@/lib/demo-shifts";
 import { createStore } from "@/lib/store";
 import { nowHM, tasksStore } from "@/lib/team-stores";
 import { Sheet } from "@/components/guest/ui";
@@ -189,11 +193,86 @@ const BADGES: Badge[] = [
 const seed = (id: string) =>
   [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
 
+/** Quests from the database: the ones running now that this person plays or the whole team plays. */
+function liveQuests(p: Person): Quest[] {
+  return dbQuests
+    .get()
+    .filter((q) => q.status === "active" && (q.mode === "team" || q.players.some((x) => x.id === p.id)))
+    .map((q) => ({
+      id: q.id,
+      title: q.title,
+      text: q.text,
+      progress: Math.round(q.mode === "team" ? q.team : (q.players.find((x) => x.id === p.id)?.value ?? 0)),
+      goal: Math.max(1, Math.round(Number(q.target))),
+      reward: q.bonus ? `+${compactMoney(q.bonus)}` : `+${q.xp} XP`,
+      due: q.endsAt ? new Date(q.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "",
+      icon: ICONS[q.icon] ?? Target,
+    }));
+}
+/** The venue's badges as the hq quests screen keeps them. */
+function liveBadgeCatalog(): (Badge & { earned: string[] })[] {
+  return badgeStore.get().map((b) => ({
+    id: b.id,
+    name: b.name,
+    text: b.text,
+    tier: b.tier,
+    icon: ICONS[b.icon] ?? Star,
+    earned: b.earned.map((e) => e.id),
+  }));
+}
+
+/** A real person on a live console: only what the database knows, nothing made up (ADR-045). */
+function livePlayer(p: Person, tr: (en: string, v?: Record<string, string | number>) => string) {
+  const d = hqLive.get();
+  const tz = d?.timezone;
+  const today = new Date().toDateString();
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  const mine = (d?.orders ?? [])
+    .filter((o) => o.waiterId === p.id && new Date(o.openedAt).toDateString() === today)
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+  const pays = (d?.payments ?? []).filter((x) => x.status === "confirmed");
+  const table = (id: string | null) => d?.tables.find((t) => t.id === id)?.number;
+  const orders: Row[] = mine.map((o) => {
+    const items = o.items.filter((i) => !i.voided);
+    const paid = pays.filter((x) => x.orderId === o.id).reduce((n, x) => n + x.amount, 0);
+    const sum = paid || items.reduce((n, i) => n + i.price * i.qty, 0);
+    const t = table(o.tableId);
+    return {
+      at: hm(o.openedAt),
+      title: t ? tr("Table {n}", { n: t }) : tr("Takeaway"),
+      sub: tr("{n} dish|{n} dishes", { n: items.reduce((n, i) => n + i.qty, 0) }),
+      value: compactMoney(sum),
+    };
+  });
+  const ids = new Set(mine.map((o) => o.id));
+  const tips: Row[] = pays
+    .filter((x) => x.tip > 0 && x.orderId && ids.has(x.orderId))
+    .map((x) => ({ at: hm(x.at), title: tr(x.method === "cash" ? "Cash" : x.method === "card" ? "Card" : "VietQR"), value: compactMoney(x.tip) }));
+  const clock = clockStore.get()[p.id];
+  const shifts: Row[] = clock?.in ? [{ at: tr("Today"), title: `${clock.in}–${clock.out ?? "…"}`, value: "" }] : [];
+  const badgeCat = liveBadgeCatalog();
+  return {
+    skills: [] as Skill[],
+    quests: liveQuests(p),
+    badges: badgeCat.filter((b) => b.earned.includes(p.id)) as Badge[],
+    week: [0, 0, 0, 0, 0, 0, 0],
+    day: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    orders,
+    tips,
+    shifts,
+    shiftDays: [] as {
+      day: string; date: number; plan: string; fact: string; late: number; hours: number; rating: number; bills: number; tips: number; live: boolean;
+    }[],
+    xp: [] as Row[],
+  };
+}
+
 function player(
   p: Person,
   st: StaffStats,
   tr: (en: string, v?: Record<string, string | number>) => string,
 ) {
+  if (LIVE) return livePlayer(p, tr);
   const s = seed(p.id);
   const g = groupOf(p);
   const hall = g === "hall";
@@ -402,10 +481,13 @@ export function PersonPage({
   const level =
     st.xp >= st.next ? { ...st, level: st.level + 1, xp: st.xp - st.next } : st;
   const data = useMemo(() => player(p, base, tr), [p, base, tr]);
+  const questCat = LIVE ? data.quests : QUESTS;
+  const badgeCat: Badge[] = LIVE ? liveBadgeCatalog() : BADGES;
   const quests = [
     ...data.quests,
     ...ex.quests
-      .map((id) => QUESTS.find((q) => q.id === id)!)
+      .map((id) => questCat.find((q) => q.id === id))
+      .filter((q): q is Quest => !!q)
       .filter((q) => !data.quests.includes(q)),
   ].map((q) =>
     ex.quests.includes(q.id) && !data.quests.includes(q)
@@ -414,8 +496,8 @@ export function PersonPage({
   );
   const badges = [
     ...data.badges,
-    ...BADGES.filter(
-      (b) => ex.badges.includes(b.id) && !data.badges.includes(b),
+    ...badgeCat.filter(
+      (b) => ex.badges.includes(b.id) && !data.badges.some((x) => x.id === b.id),
     ),
   ];
   const [open, setOpen] = useState<Open | null>(null);
@@ -540,14 +622,14 @@ export function PersonPage({
         </div>
 
         <Caption>{tr("This week")}</Caption>
-        <BarsWidget
+        {!LIVE && <BarsWidget
           title={tr("Hours by day")}
           labels={data.day.map((d) => tr(d))}
           values={data.week}
           unit={tr("h")}
           now={4}
           initial={4}
-        />
+        />}
         {/* The week in four tiles; any of them opens the shifts in full. */}
         <div className="mt-2.5 grid grid-cols-4 gap-2">
           {(
@@ -589,8 +671,8 @@ export function PersonPage({
           ))}
         </div>
 
-        <Caption>{tr("Skills")}</Caption>
-        <div className="divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
+        {data.skills.length > 0 && <Caption>{tr("Skills")}</Caption>}
+        {data.skills.length > 0 && <div className="divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
           {data.skills.map((k) => (
             <button
               key={k.id}
@@ -616,7 +698,7 @@ export function PersonPage({
               <ChevronRight size={15} className="shrink-0 text-g-faint" />
             </button>
           ))}
-        </div>
+        </div>}
 
         <Caption
           aside={
@@ -628,6 +710,9 @@ export function PersonPage({
           {tr("Quests")}
         </Caption>
         <div className="divide-y divide-g-line rounded-[24px] bg-g-fill px-3">
+          {!quests.length && (
+            <p className="py-4 text-center text-[14px] text-g-muted">{tr("No quests yet. A quest started in Quests shows here with its progress.")}</p>
+          )}
           {quests.map((q) => (
             <button
               key={q.id}
@@ -936,7 +1021,7 @@ export function PersonPage({
       {open?.kind === "give-badge" && (
         <Pick
           title={tr("Award a badge")}
-          items={BADGES.filter((b) => !badges.some((x) => x.id === b.id)).map(
+          items={badgeCat.filter((b) => !badges.some((x) => x.id === b.id)).map(
             (b) => ({
               id: b.id,
               title: tr(b.name),
@@ -955,7 +1040,7 @@ export function PersonPage({
               log: [
                 {
                   at: tr("Now"),
-                  title: `${tr("Badge")}: ${tr(BADGES.find((b) => b.id === id)!.name)}`,
+                  title: `${tr("Badge")}: ${tr(badgeCat.find((b) => b.id === id)?.name ?? "")}`,
                   value: "+100 XP",
                 },
                 ...e.log,
