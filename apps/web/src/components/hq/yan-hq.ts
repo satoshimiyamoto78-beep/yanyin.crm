@@ -13,6 +13,7 @@ import { LIVE } from "@/lib/live";
 import { saveQuest } from "@/lib/live-ops";
 import { endsAt as questEnds } from "@/lib/yan-quest";
 import { venueInsightText } from "./YanIdeas";
+import { salesByDayText } from "@/lib/live-sales";
 import { gamesStore, normGames, type Games } from "@/lib/games";
 import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 
@@ -555,6 +556,8 @@ export function hqAgent(d: {
       `Low stock: ${l.map((x) => `${x.it.name} (${x.qty} ${x.it.unit}, ${x.days.toFixed(1)} days)`).join(", ") || "none"}`,
       `Team: ${d.team.map((p) => `${p.name} @${p.handle}`).join(", ")}`,
       ...(LIVE ? [`Yan's analysis (from the database):\n${venueInsightText(items.map((i) => ({ id: i.id, name: dish(i.name) })))}`] : []),
+      // Money by day is the owner's: the admin's Yan never sees it.
+      ...(LIVE && d.owner ? [`Closed bills by day (last 30 days, venue time):\n${salesByDayText(30)}`] : []),
       `Quests running: ${liveStore.get().map((q) => `${q.title} (${q.mode}, ${q.target} ${q.unit}, ${q.ends})`).join("; ") || "none"}`,
       `Badges: ${badgeStore.get().map((b) => `${b.name} [${b.tier}]`).join(", ")}`,
       `Menu (id: name, price${d.owner ? "" : ""}, flags): ${items.map((i) => `${i.id}: ${dish(i.name)}, ${money(i.price)}${menuEdits(d.slug).get().items[i.id]?.hidden ? ", hidden" : ""}`).join("; ")}`,

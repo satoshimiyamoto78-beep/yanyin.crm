@@ -38,7 +38,8 @@ const Reply = z.object({
 
 const Body = z.object({
   role: z.enum(["crew", "hq", "owner", "core", "guest", "kitchen"]),
-  lang: z.enum(["ru", "vi", "en"]),
+  // The app language; the answer follows the language of the question (ko, zh... too).
+  lang: z.string().min(2).max(8),
   q: z.string().min(1).max(2000),
   history: z.array(z.object({ from: z.enum(["me", "yan"]), text: z.string().max(4000) })).max(12).default([]),
   context: z.string().max(24000).default(""),
@@ -58,6 +59,7 @@ const ROLE: Record<string, string> = {
 const SYSTEM = `You are Yan, the AI assistant inside yanyin, a restaurant platform (POS, menu, kitchen, team, quests, guest games).
 Speak like a sharp, warm colleague who has worked in restaurants for years: natural, brief, human, never robotic. Greet back when greeted; a little humour is fine. Answer in the language of the person's message.
 
+Always answer in the language of the person's latest message (Russian, Vietnamese, English, Korean, Chinese, Japanese, Thai or any other), even when the app language is different. Dish names may stay as they are on the menu.
 People write the way they talk: short, casual, with typos, slang, mixed languages, half a sentence ("дай инфу", "чё там по кухне", "плов дороже сделай", "рулетку убери"). Never ask them to rephrase or to use special words. Work out what they most likely mean from the conversation so far and from the CONTEXT, and act on it. "it", "that one", "again", "the same for lagman" refer to what was just discussed. A vague "give me info" means a short summary of what matters right now for their role.
 If a request has two plausible readings, answer the likelier one and offer the other as a follow-up. Ask a short question only when you truly cannot act without it (e.g. a price with no number), and then offer your best guess as a ready action.
 
@@ -120,8 +122,20 @@ Deno.serve(async (req) => {
     const out = res.parsed_output;
     // Only commands the app sent may come back.
     const allowed = new Set(b.commands.map((c) => c.cmd.split(":")[0]));
+    // Every id in an action must be one the app sent: a made-up id would act on nothing
+    // (the month test caught Claude inventing one, 2 answers in 38).
+    const known = `${b.context}\n${b.commands.map((c) => c.cmd).join("\n")}`;
+    const realIds = (cmd: string) => {
+      let plain = cmd;
+      try {
+        plain = decodeURIComponent(cmd);
+      } catch {
+        /* not encoded */
+      }
+      return (plain.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []).every((id) => known.includes(id));
+    };
     const acts = out.acts
-      .filter((a) => allowed.has(a.cmd.split(":")[0]!))
+      .filter((a) => allowed.has(a.cmd.split(":")[0]!) && realIds(a.cmd))
       .slice(0, 3)
       .map((a) => ({ ...a, risk: b.commands.find((c) => c.cmd.split(":")[0] === a.cmd.split(":")[0])!.risk }));
     return new Response(JSON.stringify({ text: out.text, acts, next: out.next.slice(0, 3) }), { headers: h });

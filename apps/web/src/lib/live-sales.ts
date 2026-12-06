@@ -1,4 +1,5 @@
 import { createStore } from "./store";
+import { money } from "./currency";
 
 /*
  * The venue's paid orders for Finance and Reports on a live console
@@ -80,3 +81,32 @@ export const salesIn = (from: number, len: number) => {
   return out;
 };
 export const sum = (rows: Sale[], k: "amount" | "tip" = "amount") => rows.reduce((n, s) => n + s[k], 0);
+
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/**
+ * The last days of sales as plain lines for Yan's context (owner only):
+ * one line per day with bills, revenue, tips and guests, then the totals.
+ * Without it Yan cannot answer "how was the month" (found in the month test).
+ */
+export function salesByDayText(days = 30) {
+  const by = new Map<string, { wd: number; bills: number; amount: number; tip: number; guests: number }>();
+  for (const s of hqSales.get()) {
+    if (backOf(s.at) >= days) continue;
+    const p = parts(s.at);
+    const d = by.get(p.day) ?? { wd: p.wd, bills: 0, amount: 0, tip: 0, guests: 0 };
+    d.bills += 1;
+    d.amount += s.amount;
+    d.tip += s.tip;
+    d.guests += s.guests ?? 0;
+    by.set(p.day, d);
+  }
+  if (!by.size) return "no paid bills yet";
+  const rows = [...by.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const t = rows.reduce((x, [, d]) => ({ bills: x.bills + d.bills, amount: x.amount + d.amount, tip: x.tip + d.tip }), { bills: 0, amount: 0, tip: 0 });
+  return [
+    ...rows.map(([day, d]) => `${day} ${WD[d.wd]}: ${d.bills} bills, ${money(d.amount)}, tips ${money(d.tip)}, guests ${d.guests}`),
+    `Total ${rows.length} days: ${t.bills} bills, ${money(t.amount)}, tips ${money(t.tip)}, average bill ${money(Math.round(t.amount / t.bills))}.`,
+  ].join("\n");
+}
+
