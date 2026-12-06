@@ -1,7 +1,8 @@
 "use client";
 
 import { langOf, smallTalk } from "@/lib/yan-talk";
-import { askCloud, cloudResting } from "@/lib/yan-cloud";
+import { askCloud, cloudResting, type CloudRole } from "@/lib/yan-cloud";
+import { useStopList } from "@/lib/stoplist";
 import {
   Armchair,
   ArrowUp,
@@ -361,6 +362,8 @@ export function YanChat({
   onClose,
   agent,
   chats = "crew",
+  cloudRole = "crew",
+  extra,
 }: {
   tables?: FloorTable[];
   bookings?: Booking[];
@@ -375,7 +378,12 @@ export function YanChat({
   agent?: YanAgent;
   /** Whose chats these are; each console keeps its own history. */
   chats?: string;
+  /** Who asks, for the cloud brain: the hall ("crew") or a cook or bartender ("kitchen"). */
+  cloudRole?: CloudRole;
+  /** More of what the person sees (tickets, quests, tasks), as text lines. */
+  extra?: () => string;
 }) {
+  const stopIds = useStopList();
   const { tr } = usePrefs();
   const dish = useDish();
   const ctx: Ctx = { tables, bookings, items, history, money, name, tr, dish };
@@ -483,8 +491,13 @@ export function YanChat({
     [
       `Tables: ${tables.map((t) => `#${t.no} ${t.status}${t.lines.length ? ` (${t.lines.map((l) => `${dish(items.find((i) => i.id === l.itemId)?.name)}×${l.qty}`).join(", ")}; ${money(ticketTotal(t.lines))})` : ""}`).join("; ") || "none"}`,
       `Bookings today: ${bookings.filter((b) => b.day === 0).map((b) => `${b.time} ${b.name} (${b.guests}) ${b.status}`).join("; ") || "none"}`,
-      `Closed bills this shift: ${history.length}`,
-      `Menu: ${items.slice(0, 140).map((i) => `${dish(i.name)}${i.tags.length ? ` [${i.tags.join(",")}]` : ""}${i.description?.en ? ` — ${i.description.en}` : ""}`).join("; ")}`,
+      `Closed bills this shift: ${history.length}${history.length ? `, ${money(history.reduce((x, o) => x + o.subtotal, 0))}` : ""}`,
+      `Stop-list (ran out, do not offer): ${stopIds.map((id) => dish(items.find((i) => i.id === id)?.name) || id).join(", ") || "empty"}`,
+      `Menu (name, price, tags, allergens, description): ${items
+        .slice(0, 160)
+        .map((i) => `${dish(i.name)} ${money(i.price)}${i.tags.length ? ` [${i.tags.join(",")}]` : ""}${i.allergens?.length ? ` allergens: ${i.allergens.join(",")}` : ""}${stopIds.includes(i.id) ? " (ran out)" : ""}${i.description?.en ? ` — ${i.description.en}` : ""}`)
+        .join("; ")}`,
+      ...(extra ? [extra()] : []),
     ].join("\n");
 
   const ask = (q: string) => {
@@ -494,10 +507,9 @@ export function YanChat({
     setText("");
     const mine: Msg = { id: uid(), from: "me", text: query };
     const yanId = uid();
-    const local =
-      smallTalk(query, { name: name.split(" ")[0], can: agent ? agent.starters.map((x) => x.text) : [tr("Who waits for the bill?"), tr("What to offer table 7?"), tr("Shift summary")] }) ??
-      agent?.answer(query) ??
-      (tables.length ? think(query, ctx) : null);
+    // Greetings and thanks stay on the phone; everything else goes to the cloud brain first.
+    const talk = smallTalk(query, { name: name.split(" ")[0], can: agent ? agent.starters.map((x) => x.text) : [tr("Who waits for the bill?"), tr("What to offer table 7?"), tr("Shift summary")] });
+    const rules = () => agent?.answer(query) ?? (tables.length ? think(query, ctx) : null);
     // Nothing matched: offer the closest things Yan can do, so nobody has to guess the right words.
     const close = agent ? closest(query, agent.starters.map((x) => x.text)) : [];
     const fallback = agent
@@ -531,31 +543,21 @@ export function YanChat({
     const started = Date.now();
     // The cloud brain first (Claude with the conversation and what the person sees), so plain,
     // half-said or misspelt requests are understood; the on-device rules answer when it is offline.
-    const cloudFirst = !!agent?.cloud && !cloudResting();
-    const reply = cloudFirst
-      ? askCloud({
-          role: agent!.cloud!.role,
-          // The answer comes in the language the person wrote in, whatever the app language.
-          lang: langOf(query),
-          q: query,
-          history: past.map((m) => ({ from: m.from, text: m.text })),
-          context: agent!.cloud!.context(),
-          commands: agent!.cloud!.commands,
-          name,
-          timeoutMs: 20000,
-        }).then((r) => r ?? local ?? fallback)
-      : local
-      ? Promise.resolve(local)
-      : askCloud({
-          role: agent?.cloud?.role ?? "crew",
-          // The answer comes in the language the person wrote in, whatever the app language.
-          lang: langOf(query),
-          q: query,
-          history: past.map((m) => ({ from: m.from, text: m.text })),
-          context: agent?.cloud ? agent.cloud.context() : crewContext(),
-          commands: agent?.cloud?.commands,
-          name,
-        }).then((r) => r ?? fallback);
+    const reply = talk
+      ? Promise.resolve(talk)
+      : cloudResting()
+        ? Promise.resolve(rules() ?? fallback)
+        : askCloud({
+            role: agent?.cloud?.role ?? cloudRole,
+            // The answer comes in the language the person wrote in, whatever the app language.
+            lang: langOf(query),
+            q: query,
+            history: past.map((m) => ({ from: m.from, text: m.text })),
+            context: agent?.cloud ? agent.cloud.context() : crewContext(),
+            commands: agent?.cloud?.commands,
+            name,
+            timeoutMs: 20000,
+          }).then((r) => r ?? rules() ?? fallback);
     void reply.then((r) => {
       const yan: Msg = { id: yanId, from: "yan", ...r };
       setTimeout(

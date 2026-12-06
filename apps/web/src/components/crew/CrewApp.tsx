@@ -1064,6 +1064,13 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           money={money}
           name={me.first}
           initial={yan.q}
+          // A cook or bartender asks as the kitchen: the tickets in work, with notes and waiting time.
+          cloudRole={isHall ? "crew" : "kitchen"}
+          extra={() =>
+            `Tickets in work: ${tables
+              .flatMap((t) => t.lines.filter((l) => !l.cancelled && l.state !== "served").map((l) => `table ${t.no}: ${dish(itemById.get(l.itemId)?.name)}×${l.qty} ${l.state}${l.at ? ` since ${l.at}` : ""}${l.note ? ` note "${l.note}"` : ""}${l.course && l.course > 1 ? ` course ${l.course}` : ""}`))
+              .join("; ") || "none"}`
+          }
           onOpenTable={(no) => {
             setYan(null);
             setOpen(no);

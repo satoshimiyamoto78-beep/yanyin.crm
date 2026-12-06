@@ -14,6 +14,7 @@ import { saveQuest } from "@/lib/live-ops";
 import { endsAt as questEnds } from "@/lib/yan-quest";
 import { venueInsightText } from "./YanIdeas";
 import { salesByDayText } from "@/lib/live-sales";
+import { alertLines, financeLive } from "@/lib/live-finance";
 import { gamesStore, normGames, type Games } from "@/lib/games";
 import { OPEN_RE, bestFind, change, low, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 
@@ -558,6 +559,23 @@ export function hqAgent(d: {
       ...(LIVE ? [`Yan's analysis (from the database):\n${venueInsightText(items.map((i) => ({ id: i.id, name: dish(i.name) })))}`] : []),
       // Money by day is the owner's: the admin's Yan never sees it.
       ...(LIVE && d.owner ? [`Closed bills by day (last 30 days, venue time):\n${salesByDayText(30)}`] : []),
+      // What the database raised in the last 3 days: stock out or low, a bill the phone counted differently.
+      ...(LIVE ? [`Alerts (last 3 days): ${alertLines().join("; ") || "none"}`] : []),
+      // The books from real records: product cost by month, bonuses, discounts and cancelled dishes.
+      ...(LIVE && d.owner
+        ? (() => {
+            const f = financeLive.get();
+            if (!f) return [];
+            const months = f.months.map((m) => `${m.month}: kitchen products ${money(m.food)}, bar products ${money(m.drinks)}, quest bonuses ${money(m.bonus)}`).join("; ");
+            const disc = f.refunds.filter((r) => r.kind === "discount");
+            const voids = f.refunds.filter((r) => r.kind === "void");
+            const sum = (rs: typeof disc) => money(rs.reduce((x, r) => x + r.amount, 0));
+            return [
+              `Recorded costs by month (stock write-offs at cost price): ${months || "nothing written off yet"}`,
+              `Last 90 days: ${disc.length} discounts for ${sum(disc)}, ${voids.length} cancelled dishes for ${sum(voids)}. Latest: ${f.refunds.slice(0, 8).map((r) => `${r.at.slice(0, 10)} bill #${r.bill} ${r.kind} ${money(r.amount)} (${r.reason})`).join("; ") || "none"}`,
+            ];
+          })()
+        : []),
       `Quests running: ${liveStore.get().map((q) => `${q.title} (${q.mode}, ${q.target} ${q.unit}, ${q.ends})`).join("; ") || "none"}`,
       `Badges: ${badgeStore.get().map((b) => `${b.name} [${b.tier}]`).join(", ")}`,
       `Menu (id: name, price${d.owner ? "" : ""}, flags): ${items.map((i) => `${i.id}: ${dish(i.name)}, ${money(i.price)}${menuEdits(d.slug).get().items[i.id]?.hidden ? ", hidden" : ""}`).join("; ")}`,

@@ -101,6 +101,7 @@ import {
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { ConsoleGate } from "@/components/auth/ConsoleGate";
 import { LIVE } from "@/lib/live";
+import { financeLive } from "@/lib/live-finance";
 import { clockStore, shiftStore } from "@/lib/demo-shifts";
 import { hqLive, liveSelf, loadHq, seedIds } from "@/lib/console-live";
 import { dishIds } from "@/lib/live-station";
@@ -285,6 +286,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const [notice, setNotice] = useState<IslandNotice | null>(null);
   // Live: the floor and the kitchen are the database's, read again every 30 s (lib/console-live.ts).
   const liveData = hqLive.use();
+  const books = financeLive.use();
   const [, idsReady] = useState(0);
   useEffect(() => {
     if (LIVE) void dishIds(menu).then((m) => (m.forEach((v, k) => seedIds.set(k, v)), opsMenu(menu), idsReady((n) => n + 1)));
@@ -479,6 +481,26 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
             },
           ]
         : [],
+    ),
+    // The database's own alerts (ADR-040): stock that ran out or went low, and bills the phone counted differently.
+    ...(books?.alerts ?? []).slice(0, 6).map((a) =>
+      a.type === "payment.mismatch"
+        ? {
+            id: `a-${a.id}`,
+            badge: "≠",
+            badgeLabel: tr("Bill"),
+            title: tr("A phone counted a bill differently"),
+            sub: tr("Sent {sent}, the bill was {due}. The bill was recorded", { sent: money(a.data.sent ?? 0), due: money(a.data.due ?? 0) }),
+            action: { label: tr("Open it"), onClick: () => open("finance") },
+          }
+        : {
+            id: `a-${a.id}`,
+            badge: a.type === "stock.out" ? "0" : String(a.data.qty ?? ""),
+            badgeLabel: a.data.unit ?? "",
+            title: a.type === "stock.out" ? tr("{name} ran out", { name: a.data.name ?? "" }) : tr("{name} is running low", { name: a.data.name ?? "" }),
+            sub: a.type === "stock.out" && a.data.stopped ? tr("Stopped: {list}", { list: a.data.stopped }) : tr("Order more"),
+            action: { label: tr("Stock"), onClick: () => open("stock") },
+          },
     ),
     ...(stopped.length
       ? [

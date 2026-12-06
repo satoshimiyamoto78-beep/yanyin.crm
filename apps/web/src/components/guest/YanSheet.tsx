@@ -2,6 +2,8 @@
 /* eslint-disable @next/next/no-img-element -- small local dish photos in a static export */
 
 import { langOf, smallTalk } from "@/lib/yan-talk";
+import { askCloud, cloudResting } from "@/lib/yan-cloud";
+import { useStopList } from "@/lib/stoplist";
 import { fold } from "@/components/crew/prefs";
 import {
   allItems,
@@ -195,6 +197,22 @@ export function YanSheet({
   const [added, setAdded] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const { currency } = menu.venue;
+  const stop = useStopList();
+  // The menu as the guest sees it, for the cloud brain: dish ids so it can show cards.
+  const menuText = () =>
+    [
+      `Venue: ${menu.venue.name}. Prices in ${currency}.`,
+      `Menu (dishId: category | name | price | tags | allergens | description): ${menu.categories
+        .flatMap((c) =>
+          c.items
+            .filter((i) => !stop.includes(i.id))
+            .map((i) => `${i.id}: ${t(c.name, "en")} | ${t(i.name, "en")} | ${formatMoney(i.price, currency, "en")}${i.tags.length ? ` | ${i.tags.join(",")}` : ""}${i.allergens?.length ? ` | allergens ${i.allergens.join(",")}` : ""}${i.description?.en ? ` | ${i.description.en.slice(0, 120)}` : ""}`),
+        )
+        .join("\n")}`,
+      `Ran out today (never suggest): ${stop.map((id) => items.find((i) => i.id === id)).filter(Boolean).map((i) => t(i!.name, "en")).join(", ") || "none"}`,
+    ].join("\n");
+  // "show:<dishId>" puts a dish card under Yan's answer, with Add.
+  const SHOW = [{ cmd: "show:<dishId>", does: "show a dish card the guest can add to the order (up to 3 per answer)", risk: "read" as const }];
 
   useEffect(() => {
     // Braces matter: scroll methods return a Promise in new Chromium, which React would treat as a cleanup.
@@ -203,27 +221,46 @@ export function YanSheet({
   }, [msgs]);
 
   const ask = (q: string) => {
-    if (!q.trim()) return;
+    // One question at a time: the next waits for Yan's answer.
+    if (!q.trim() || msgs.some((m) => m.pending)) return;
     haptic("light");
     setText("");
     const talk = smallTalk(q, { can: [] });
     // Yan answers in the language the guest wrote in, whatever language the menu is shown in.
     const said = langOf(q);
     const replyLang: Lang = said !== "en" ? said : /[a-z]/i.test(q) && !/[^\x00-\x7F]/.test(q) ? "en" : lang;
-    const a = talk ? { text: talk.text } : answer(q, replyLang, items, roleOf, currency);
+    const local = talk ? { text: talk.text } : answer(q, replyLang, items, roleOf, currency);
+    const at = msgs.length + 1;
     // The answer bubble arrives blurred ("thinking"), then pulls into focus.
-    setMsgs((m) => [
-      ...m,
-      { from: "guest", text: q },
-      { from: "yan", ...a, pending: true },
-    ]);
-    setTimeout(
-      () =>
-        setMsgs((m) =>
-          m.map((x, i) => (i === m.length - 1 ? { ...x, pending: false } : x)),
-        ),
-      900,
-    );
+    setMsgs((m) => [...m, { from: "guest", text: q }, { from: "yan", text: "…", pending: true }]);
+    // Greetings stay on the phone; questions go to Yan in the cloud (Claude with the menu), the rules answer offline.
+    const reply: Promise<Omit<Msg, "from">> =
+      talk || cloudResting()
+        ? Promise.resolve(local)
+        : askCloud({
+            role: "guest",
+            lang: replyLang === "vi" || replyLang === "ru" ? replyLang : "en",
+            q,
+            history: msgs.filter((m) => !m.pending && m.text && m.text !== "…").map((m) => ({ from: m.from === "guest" ? ("me" as const) : ("yan" as const), text: m.text })),
+            context: menuText(),
+            commands: SHOW,
+          }).then((r) => {
+            if (!r) return local;
+            const shown = (r.acts ?? [])
+              .map((x) => x.cmd.match(/^show:(.+)$/)?.[1])
+              .map((id) => items.find((i) => i.id === id))
+              .filter((i): i is MenuItem => !!i && !stop.includes(i.id));
+            // No cards proposed: the dishes Yan names in the answer become the cards.
+            const named = shown.length
+              ? shown
+              : items
+                  .filter((i) => !stop.includes(i.id) && Object.values(i.name).some((n) => n && n.length > 2 && fold(r.text).includes(fold(n))))
+                  .slice(0, 3);
+            return { text: r.text, items: named.length ? named : undefined };
+          });
+    // At least a short beat of "thinking", so a local answer does not flash.
+    const beat = new Promise((ok) => setTimeout(ok, 900));
+    void Promise.all([reply, beat]).then(([a]) => setMsgs((m) => m.map((x, i) => (i === at ? { ...x, ...a, pending: false } : x))));
   };
 
   return (

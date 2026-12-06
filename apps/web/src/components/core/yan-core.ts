@@ -12,6 +12,7 @@ import {
 } from "@/lib/platform";
 import { OPEN_RE, bestFind, change, low, numIn, stems, tail, type AgentReply, type RunResult, type YanAgent } from "@/lib/yan-agent";
 import { LIVE } from "@/lib/live";
+import { platformLive } from "@/lib/console-live";
 
 type Tr = (en: string, v?: Record<string, string | number>) => string;
 
@@ -221,12 +222,25 @@ export function coreAgent(d: { tr: Tr; money: (n: number) => string; find: FindI
     return null;
   };
 
-  const context = () =>
-    [
+  const context = () => {
+    // A live platform: the venues as the database counts them. Billing is not connected yet, so
+    // there is no MRR or AI cost to report; Yan says so instead of quoting zeros.
+    const p = LIVE ? platformLive.get() : null;
+    if (p)
+      return [
+        `Platform now ${p.now.slice(0, 16)}. Billing is not connected yet: there is no MRR or AI cost data; never quote them.`,
+        `Venues (id: name, city, plan, status, people, devices, tables, last activity, orders today / 30 days, takings 30 days, orders per day for 14 days oldest first): ${p.venues
+          .filter((v) => v.status !== "deleted")
+          .map((v) => `${v.slug}: ${v.name}, ${v.city ?? "?"}, ${v.plan}, ${v.status}, ${v.members} people, ${v.devices} devices, ${v.tables} tables, last ${v.lastSeen?.slice(0, 16) ?? "never"}, ${v.ordersToday}/${v.orders30} orders, ${v.gmv30} ${v.currency ?? ""}, [${v.orders14.join(",")}]`)
+          .join("; ") || "none"}`,
+        `Features: ${Object.entries(featureStore.get()).map(([k, f]) => `${k}: ${f.name} (${f.stage})`).join("; ")}`,
+      ].join("\n");
+    return [
       `Venues: ${VENUES.map((v) => `${v.id}: ${v.name}, ${v.city}, plan ${v.plan}, ${v.status}, MRR ${money(v.mrr)}, GMV ${money(v.gmv)}, AI cost ${money(v.ai)}, staff ${v.staff}, active ${v.active}, owner ${v.owner}`).join("; ")}`,
       `Total MRR ${money(mrr)}, AI cost ${money(ai)}.`,
       `Features: ${Object.entries(featureStore.get()).map(([k, f]) => `${k}: ${f.name} (${f.stage})`).join("; ")}`,
     ].join("\n");
+  };
   const commands = [
     ...d.find.slice(0, 40).map((f) => ({ cmd: `find:${f.id}`, does: `open ${f.label}`, risk: "read" as const })),
     { cmd: "yan:<venueId>:<1|0>", does: "switch Yan on or off for a venue", risk: "change" as const },

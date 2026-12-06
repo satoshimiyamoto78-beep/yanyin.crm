@@ -56,6 +56,16 @@ const ROLE: Record<string, string> = {
   guest: "a guest at the table, ordering from the QR menu",
 };
 
+/** What each role needs from Yan beyond the shared rules. */
+const RULES: Record<string, string> = {
+  guest:
+    "You serve a guest. Talk only about the menu, the dishes, ingredients, allergens, taste, pairing and the venue. Never mention staff, costs, margins, stock or anything internal. Recommend real dishes from the CONTEXT only, never one that ran out. For every dish you recommend add an action show:<dishId> (up to 3), so the guest gets a card to add it; never for a dish you advise against. With allergies, say plainly what the CONTEXT knows and advise checking with the waiter. Short and appetising: 2 to 4 sentences.",
+  kitchen:
+    "You help a cook or bartender during service. Hands are busy: answer in one or two short lines. Tickets, waiting times, notes, the stop-list and dish composition come from the CONTEXT.",
+  crew:
+    "You help a waiter during service: tables, bills, bookings, what to offer, allergens, the stop-list. Be quick; lead with the answer.",
+};
+
 const SYSTEM = `You are Yan, the AI assistant inside yanyin, a restaurant platform (POS, menu, kitchen, team, quests, guest games).
 Speak like a sharp, warm colleague who has worked in restaurants for years: natural, brief, human, never robotic. Greet back when greeted; a little humour is fine. Answer in the language of the person's message.
 
@@ -98,7 +108,7 @@ Deno.serve(async (req) => {
     { type: "text" as const, text: SYSTEM, cache_control: { type: "ephemeral" as const } },
     {
       type: "text" as const,
-      text: `The person is ${ROLE[b.role]}${b.name ? `, ${b.name}` : ""}. App language: ${b.lang}.\n\nALLOWED COMMANDS:\n${commands}\n\nCONTEXT (live, ${new Date().toISOString().slice(0, 16)}):\n${b.context || "(empty)"}`,
+      text: `The person is ${ROLE[b.role]}${b.name ? `, ${b.name}` : ""}. App language: ${b.lang}.${RULES[b.role] ? `\n${RULES[b.role]}` : ""}\n\nALLOWED COMMANDS:\n${commands}\n\nCONTEXT (live, ${new Date().toISOString().slice(0, 16)}):\n${b.context || "(empty)"}`,
     },
   ];
   const messages = [
@@ -136,6 +146,8 @@ Deno.serve(async (req) => {
     };
     const acts = out.acts
       .filter((a) => allowed.has(a.cmd.split(":")[0]!) && realIds(a.cmd))
+      // A dish card must name a dish from the menu sent (guest ids are not UUIDs).
+      .filter((a) => !a.cmd.startsWith("show:") || b.context.includes(`\n${a.cmd.slice(5)}: `) || b.context.includes(`: ${a.cmd.slice(5)}: `))
       .slice(0, 3)
       .map((a) => ({ ...a, risk: b.commands.find((c) => c.cmd.split(":")[0] === a.cmd.split(":")[0])!.risk }));
     return new Response(JSON.stringify({ text: out.text, acts, next: out.next.slice(0, 3) }), { headers: h });
