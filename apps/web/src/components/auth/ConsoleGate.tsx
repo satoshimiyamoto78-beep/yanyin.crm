@@ -2,7 +2,7 @@
 
 import { LogOut, ShieldAlert } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { authRpc, failed, signOut, useAccess, type Access, type VenueAccess } from "@/lib/auth";
+import { authRpc, canConsole, failed, signOut, useAccess, type Access, type VenueAccess } from "@/lib/auth";
 import { createStore } from "@/lib/store";
 import { docsState, startDocs } from "@/lib/cloud-docs";
 import { keepLoading, loadHq, loadPlatform } from "@/lib/console-live";
@@ -134,11 +134,12 @@ export function ConsoleGate({
     );
   // Signed in: wait for the rights, then let in only who belongs here.
   if (!access || (surface === "hq" && venue === undefined)) return <Waiting />;
-  const allowed = surface === "core" ? access.founder : !!venue;
+  // hq is the owner's and admin's console: a waiter or cook of the venue is turned away too.
+  const allowed = surface === "core" ? access.founder : !!venue && (access.founder || canConsole(venue));
   if (!allowed)
     return (
       <CrewPrefsProvider>
-        <NoAccess surface={surface} email={access.email} />
+        <NoAccess surface={surface} email={access.email} staff={!!venue} />
       </CrewPrefsProvider>
     );
   return (
@@ -158,14 +159,20 @@ function Waiting() {
   );
 }
 
-function NoAccess({ surface, email }: { surface: "hq" | "core"; email: string }) {
+function NoAccess({ surface, email, staff }: { surface: "hq" | "core"; email: string; staff: boolean }) {
   const tr = useTr();
   return (
     <AuthFrame
       step={0}
       onBack={() => {}}
       title={tr("No access here")}
-      sub={surface === "core" ? tr("This console is for the platform owner only.") : tr("This account is not on the team of this venue.")}
+      sub={
+        surface === "core"
+          ? tr("This console is for the platform owner only.")
+          : staff
+            ? tr("This console is for the owner and admins. Your work is in the staff app.")
+            : tr("This account is not on the team of this venue.")
+      }
     >
       <div className="grid gap-3 pt-6">
         <p className="flex items-start gap-2.5 rounded-[24px] bg-g-fill px-4 py-3.5 text-[14px] leading-snug text-g-muted">

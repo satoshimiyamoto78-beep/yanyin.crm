@@ -5,9 +5,35 @@ import { haptic } from "@/lib/haptics";
 import { Sheet } from "@/components/guest/ui";
 import { ArtTile } from "@/components/system/Art";
 import { useTr } from "@/components/crew/prefs";
-import { LOGIN_HREF, SEATS } from "./demo-account";
-import { sessionStore, signOut } from "@/lib/auth";
-import { demoChoice } from "./ConsoleGate";
+import { LOGIN_HREF, SEATS, type Seat } from "./demo-account";
+import { accessStore, canConsole, sessionStore, signOut, type Access } from "@/lib/auth";
+import { go } from "@/lib/surfaces";
+import { demoChoice, LIVE_SITE } from "./ConsoleGate";
+
+/**
+ * The real account's roles (ADR-042): only what the database gives this person.
+ * A waiter sees the staff app and nothing else; the console only with console
+ * rights; the platform console only for the founder.
+ */
+function realSeats(a: Access): Seat[] {
+  const seats: Seat[] = [];
+  if (a.founder) seats.push(SEATS.find((s) => s.id === "core")!);
+  for (const v of a.venues) {
+    if (v.status === "deleted") continue;
+    const base = { venue: v.name, city: "" };
+    if (canConsole(v)) {
+      const owner = v.roles.includes("owner");
+      seats.push({ ...base, id: owner ? "owner" : "hq", role: owner ? "Owner" : "Admin", sub: owner ? "Finance, reports, payments + all the admin does" : "Menu, stock, team, shifts, floor · no finance", href: go("hq"), art: owner ? "tips" : "sales" });
+    }
+    const crew = v.roles.filter((r) => !["owner", "admin", "manager"].includes(r));
+    if (crew.length) {
+      const cook = crew.every((r) => r === "cook");
+      seats.push({ ...base, id: cook ? "cook" : "crew", role: cook ? "Cook" : "Staff app", sub: cook ? "The kitchen queue on your phone" : "Tables, orders, tips, quests", href: go("crew"), art: cook ? "salad" : "tables" });
+    }
+  }
+  // The same seat twice (two venues with one app) stays once.
+  return seats.filter((s, i) => seats.findIndex((x) => x.id === s.id && x.venue === s.venue) === i);
+}
 
 /**
  * "I am now…": one person, several roles (an admin who also waits tables).
@@ -17,14 +43,17 @@ import { demoChoice } from "./ConsoleGate";
 export function RoleSwitch({ current, onClose }: { current: string; onClose: () => void }) {
   const tr = useTr();
   const session = sessionStore.use();
+  const access = accessStore.use();
+  // A real account sees only its own roles; the demo list is for the demo build only.
+  const seats = session && access ? realSeats(access) : LIVE_SITE ? [] : SEATS;
   return (
     <Sheet open onClose={onClose} label={tr("Switch role")} title={false}>
       <div className="px-5 pt-1 pb-10">
         <h2 className="text-[30px] leading-tight font-bold tracking-[-0.025em]">{tr("I am now…")}</h2>
         <p className="mt-0.5 text-[14px] text-g-muted">{tr("Your roles in your venues. The app opens for the role you pick.")}</p>
         <div className="mt-6 grid gap-2">
-          {SEATS.map((s) => {
-            const on = s.id === current;
+          {seats.map((s) => {
+            const on = s.id === current || (current === "crew" && s.id === "cook");
             return (
               <a
                 key={s.id}

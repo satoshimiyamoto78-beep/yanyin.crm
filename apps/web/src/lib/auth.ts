@@ -35,6 +35,13 @@ export type VenueAccess = {
 };
 export type Access = { userId: string; email: string; name: string; handle?: string | null; founder: boolean; venues: VenueAccess[] };
 
+/**
+ * The rights that open the hq console, the same list as private.console_ok in
+ * the database: a waiter or cook has none of them and works in their own app.
+ */
+const CONSOLE_PERMS = ["menu.edit", "stock.edit", "team.edit", "schedule.edit", "reports.view", "finance.view", "settings.money", "settings.edit", "quests.edit"];
+export const canConsole = (v: VenueAccess) => (v.perms ?? []).some((p) => CONSOLE_PERMS.includes(p));
+
 export const sessionStore = createStore<Session | null>("yanyin:session", null);
 export const accessStore = createStore<Access | null>("yanyin:access", null);
 
