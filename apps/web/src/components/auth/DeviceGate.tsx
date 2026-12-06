@@ -55,7 +55,7 @@ export function DeviceGate({
 
 function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: DeviceLive, me: string) => ReactNode }) {
   const [token] = useState(() => deviceToken(KEY[kind]));
-  const [state, setState] = useState<"loading" | "ready" | "unpaired" | "offline">(token ? "loading" : "unpaired");
+  const [state, setState] = useState<"loading" | "ready" | "unpaired" | "offline" | "paused">(token ? "loading" : "unpaired");
   const d = deviceLive.use();
   const me = deviceMe.use();
   useEffect(() => {
@@ -67,7 +67,8 @@ function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: 
         if (r === "unpaired") {
           forgetDevice(KEY[kind]);
           setState("unpaired");
-        } else setState((cur) => (r ? "ready" : cur === "ready" ? "ready" : "offline"));
+        } else if (r === "paused") setState("paused");
+        else setState((cur) => (r ? "ready" : cur === "ready" ? "ready" : "offline"));
       });
     void load();
     const stop = keepDevice(load);
@@ -82,6 +83,7 @@ function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: 
 
   if (state === "unpaired") return <Connect kind={kind} revoked={!!token} />;
   if (state === "offline") return <Offline />;
+  if (state === "paused") return <Paused />;
   if (state === "loading" || !d) return <Waiting />;
   // A device paired as a station tablet opened on the waiter site, or the other way round.
   if (d.device.kind !== kind) return <Connect kind={kind} revoked={false} />;
@@ -104,6 +106,24 @@ function Waiting() {
     <main className="grid min-h-dvh place-items-center bg-g-bg">
       <span className="size-8 animate-spin rounded-full border-[3px] border-g-fill border-t-g-blue" aria-label="Loading" />
     </main>
+  );
+}
+
+/** The venue is paused on the platform: the device stays paired and opens again by itself. */
+function Paused() {
+  const tr = useTr();
+  return (
+    <AuthFrame step={0} onBack={() => {}} title={tr("The venue is paused")} sub={tr("Orders and payments are stopped for now. This device stays connected and opens again as soon as the venue is back.")}>
+      <div className="grid gap-3 pt-6">
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="press flex h-14 items-center justify-center rounded-full bg-g-blue text-[16px] font-semibold text-white"
+        >
+          {tr("Check again")}
+        </button>
+      </div>
+    </AuthFrame>
   );
 }
 

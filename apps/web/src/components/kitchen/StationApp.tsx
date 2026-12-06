@@ -35,7 +35,7 @@ import { logAction } from "@/lib/demo-settings";
 import { kdsLiveStore, stationChanged } from "@/lib/live-sync";
 import { deviceToken, fetchStation, forgetDevice, markStation } from "@/lib/live-station";
 import { PersonPic } from "@/components/system/PersonPic";
-import { saveStopList, useStopList } from "@/lib/stoplist";
+import { deviceStopWriter, saveStopList, useStopList, useStopSync } from "@/lib/stoplist";
 import { TEAM } from "@/lib/demo-team";
 import {
   BAR_CHECKLIST,
@@ -197,6 +197,9 @@ const HISTORY = [
   { table: 6, waiter: "an", at: "11:52", done: "12:04", n: 5, voided: 0 },
   { table: 11, waiter: "minh", at: "12:10", done: "12:19", n: 3, voided: 0 },
 ];
+/** The station tablet changes the venue's stop-list with its own pairing. */
+const STOP_WRITE = deviceStopWriter(() => deviceToken());
+
 export function StationApp({ menu }: { menu: Menu }) {
   return (
     <CrewPrefsProvider>
@@ -206,6 +209,7 @@ export function StationApp({ menu }: { menu: Menu }) {
 }
 
 function Screen({ menu }: { menu: Menu }) {
+  useStopSync(menu, STOP_WRITE);
   // Dish names follow the owner's saved menu.
   useVenuePull(menu.venue.slug);
   const tr = useTr();

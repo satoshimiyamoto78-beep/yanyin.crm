@@ -49,8 +49,8 @@ export const deviceLive = createStore<DeviceLive | null>("yanyin:device-live", n
 /** Who works on this phone: picked from the venue's team once, kept on the phone. */
 export const deviceMe = createStore<string | null>("yanyin:device-me", null);
 
-/** Read the venue once; "unpaired" when the token was revoked, null when offline. */
-export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive | "unpaired" | null> {
+/** Read the venue once; "unpaired" when the token was revoked, "paused" while the venue is paused, null when offline. */
+export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive | "unpaired" | "paused" | null> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 9000);
@@ -64,7 +64,11 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
     });
     markNet(true);
     // The database refuses a revoked or unknown token by name; any other failure is the network.
-    if (!res.ok) return /not paired/.test(await res.text()) ? "unpaired" : null;
+    if (!res.ok) {
+      const why = await res.text();
+      // Paused is not unpaired: the device keeps its link and opens again when the venue is back.
+      return /paused/.test(why) ? "paused" : /not paired/.test(why) ? "unpaired" : null;
+    }
     d = (await res.json()) as DeviceLive;
   } catch {
     markNet(false);

@@ -1,6 +1,7 @@
 import { createStore } from "./store";
 import { demo, fill, LIVE } from "./live";
 import { hqSales, salesOn, sum, todayKey, type Sale } from "./live-sales";
+import { monthCosts } from "./live-finance";
 
 /*
  * Demo money of the pilot venue for the owner's Finance and Reports. Every
@@ -114,12 +115,21 @@ export const PNL: PnlGroup[] = [
 
 /** A line's amount in month m; fixed costs count by the days passed in the current month. */
 export const lineAmount = (l: PnlLine, takings: number, m: number) =>
-  // Live: a cost counts only once it is recorded (Finance, Expenses), never estimated.
-  LIVE ? 0 : Math.round(
+  // Live: a cost counts only once it is recorded (Finance, Expenses), never estimated;
+  // products and quest bonuses come from the venue's own records (ADR-040).
+  LIVE ? liveLine(l.id, m) : Math.round(
     (l.fixed !== undefined
       ? l.fixed * (m === 5 ? 14 / 30 : 1)
       : takings * l.share * (0.94 + rnd(`${l.id}${m}`) * 0.12)) / 1000,
   ) * 1000;
+
+/** Month m's key in the database ("2026-11"). */
+export const monthKey = (m: number) => `${MONTH_YEAR[m]}-${String(SHORT.indexOf(MONTHS[m] ?? "") + 1).padStart(2, "0")}`;
+function liveLine(id: string, m: number) {
+  const c = monthCosts(monthKey(m));
+  if (!c) return 0;
+  return id === "food" ? c.food : id === "drinks" ? c.drinks : id === "bonus" ? c.bonus : 0;
+}
 
 export type Entry = {
   date: string;
@@ -149,7 +159,13 @@ const WHO: Record<string, string[]> = {
 };
 /** The operations behind a P&L line for a month: what the line is made of. */
 export function entries(lineId: string, total: number, m: number): Entry[] {
-  if (LIVE) return [];
+  if (LIVE) {
+    // What the recorded line is made of: the write-offs by tech cards, the quest bonuses paid.
+    const v = liveLine(lineId, m);
+    if (!v) return [];
+    const text = lineId === "bonus" ? "Quest bonuses paid" : "Written off by tech cards on sale";
+    return [{ date: `${MONTHS[m]}`, who: lineId === "bonus" ? "Quests" : "Stock", text, amount: v }];
+  }
   const who = WHO[lineId] ?? ["Other"];
   const n =
     lineId === "rent" || lineId === "software"
@@ -349,7 +365,7 @@ export type Refund = {
   who: string;
   reason: string;
   amount: number;
-  kind: "refund" | "discount";
+  kind: "refund" | "discount" | "void";
 };
 export const REFUNDS: Refund[] = demo([
   {

@@ -124,7 +124,7 @@ export async function liveSession(): Promise<Session | null> {
 
 /** A database function called as the signed-in person. */
 /* Reads, and the saves that register their write when the change is made (lib/cloud-docs.ts, lib/venue-sync.ts). */
-const NOT_WRITES = /^(doc_list|doc_save|platform_doc_list|platform_doc_save|hq_save_menu|hq_save_games|hq_live|hq_sales|hq_stock|hq_quests|hq_devices|hq_invites|my_access|my_device|platform_live|platform_venues)$/;
+const NOT_WRITES = /^(doc_list|doc_save|platform_doc_list|platform_doc_save|hq_save_menu|hq_save_games|hq_live|hq_sales|hq_finance|hq_stock|hq_quests|hq_devices|hq_invites|my_access|my_device|platform_live|platform_venues)$/;
 
 /** A signed-in call; every call that changes something is a write (lib/writes.ts). */
 export async function authRpc<T>(fn: string, body: unknown = {}): Promise<T | Fail> {

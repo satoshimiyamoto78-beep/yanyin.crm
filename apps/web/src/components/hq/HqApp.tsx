@@ -76,7 +76,7 @@ import {
 } from "@/lib/demo-team";
 import { postNews, useNews, type NewsPost } from "@/lib/news";
 import { useHandles, withHandles } from "@/lib/handles";
-import { saveStopList, useStopList } from "@/lib/stoplist";
+import { saveStopList, useStopList, useStopSync } from "@/lib/stoplist";
 import {
   CountMoney,
   Island,
@@ -213,6 +213,13 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   // Live: the books open for the venue's owner (and the founder), never by a link.
   const owner = LIVE ? !!venue?.roles.includes("owner") : asOwner;
   const [quick, setQuick] = useState(false);
+  // hq changes the venue's stop-list as the signed-in person (menu or stock rights).
+  const loc = venue?.locationId;
+  const stopWrite = useMemo(
+    () => (loc ? (item: string, stopped: boolean) => authRpc("hq_stop", { location: loc, item, stopped }) : null),
+    [loc],
+  );
+  useStopSync(menu, stopWrite);
   const [inviting, setInviting] = useState(false);
   const desktop = useDesktop();
   // Pages open beside the sidebar on computers (globals.css, html[data-console]).

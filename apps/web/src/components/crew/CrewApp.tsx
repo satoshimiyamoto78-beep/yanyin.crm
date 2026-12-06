@@ -9,7 +9,9 @@ import { billOf, logAction, moneyRulesStore, plusService } from "@/lib/demo-sett
 import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
 import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
-import { floorPaid, useFloorSync } from "@/lib/live-floor";
+import { floorPaid, FLOOR_KEY, useFloorSync } from "@/lib/live-floor";
+import { deviceMe } from "@/lib/device-live";
+import { deviceToken } from "@/lib/live-station";
 import { useVenuePull } from "@/lib/venue-sync";
 import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
 import {
@@ -58,7 +60,7 @@ import {
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CrewData } from "@/lib/demo-crew";
 import { bookingsStore, setterOf, tablesStore, ticketTotal, type Booking, type ClosedOrder, type FloorData, type FloorTable, type LineState, type PayMethod, type TicketLine } from "@/lib/demo-floor";
-import { useStopList } from "@/lib/stoplist";
+import { deviceStopWriter, useStopList, useStopSync } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
@@ -165,6 +167,9 @@ function CrewIsland({ onExpand }: { onExpand: (open: boolean) => void }) {
  * orders, bookings and the waiter's own quest page. Every secondary screen is a
  * full-screen page (table, take order, check, payment, new booking).
  */
+/** The waiter's or cook's phone changes the venue's stop-list with its own pairing. */
+const STOP_WRITE = deviceStopWriter(() => deviceToken(FLOOR_KEY), () => deviceMe.get());
+
 export function CrewApp(props: { data: CrewData; floor: FloorData; menu: Menu }) {
   return (
     <CrewPrefsProvider>
@@ -307,7 +312,8 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   // Honest notices (ADR-038): a tick only after the database confirms the change.
   const notify = useCallback((n: Notice) => honest(showNow, tr)(n), [showNow, tr]);
   // A waiter's phone paired to the venue works the real orders (ADR-032).
-  useFloorSync(menu, tables, setTables, (text) => notify({ title: tr("Not saved"), text: tr(text), tone: "orange" }));
+  useStopSync(menu, STOP_WRITE);
+  useFloorSync(menu, tables, setTables, (text, p) => notify({ title: tr("Not saved"), text: tr(text, p), tone: "orange" }));
   // The owner's saved menu (prices, new and hidden dishes) reaches the picker within 30 s.
   useVenuePull(menu.venue.slug);
   // A new post that mentions me arrives as an island with a way to read it.
@@ -978,7 +984,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
               patch(table.no, (x) => ({ ...x, lines: x.lines.map((l) => ((lineIds ?? []).includes(l.id) ? { ...l, paid: true } : l)) }));
               return;
             }
-            floorPaid(table.no, method, b.total, tip);
+            floorPaid(table.no, method, b.total, tip, table.discount?.name);
             patch(table.no, (x) => ({ ...x, status: "free", guests: 0, since: undefined, lines: [], discount: undefined, joined: undefined }));
             // A freed table goes first to whoever has waited longest and fits.
             const next = bookings.filter((b) => b.day === 0 && b.status === "waiting" && b.guests <= table.seats).sort((a, b) => a.time.localeCompare(b.time))[0];
@@ -1671,7 +1677,10 @@ function OrderPicker({ table, menu: seedMenu, money, onClose, onSend }: { table:
       return next;
     });
   };
-  const send = () => onSend(entries.map(([itemId, qty]) => ({ id: lineId(), itemId, qty, price: byId.get(itemId)?.price ?? 0, state: "new" as const, by: "waiter" as const, at: new Date().toTimeString().slice(0, 5) })));
+  const sendNow = () => onSend(entries.map(([itemId, qty]) => ({ id: lineId(), itemId, qty, price: byId.get(itemId)?.price ?? 0, state: "new" as const, by: "waiter" as const, at: new Date().toTimeString().slice(0, 5) })));
+  // A slip of the finger (99 instead of 9) asks once before it reaches the kitchen.
+  const [big, setBig] = useState(false);
+  const send = () => (count >= 30 || entries.some(([, n]) => n >= 15) ? setBig(true) : sendNow());
   const stepper = (id: string, n: number) => (
     <div className="flex h-10 w-[104px] shrink-0 items-center justify-between rounded-full bg-g-ink px-1 text-white">
       <button aria-label={tr("One less")} onClick={() => set(id, n - 1)} className="grid size-8 place-items-center">
@@ -1752,6 +1761,25 @@ function OrderPicker({ table, menu: seedMenu, money, onClose, onSend }: { table:
         </div>
       </Sheet>
 
+      {big && (
+        <Sheet
+          open
+          onClose={() => setBig(false)}
+          label={tr("Big order")}
+          footer={
+            <div className="flex gap-2.5">
+              <button onClick={() => setBig(false)} className="press flex h-14 flex-1 items-center justify-center rounded-full bg-g-fill text-[16px] font-semibold">
+                {tr("Back")}
+              </button>
+              <button onClick={sendNow} className="blue-grad press flex h-14 flex-[1.4] items-center justify-center rounded-full text-[16px] font-semibold">
+                {tr("Send to the kitchen")}
+              </button>
+            </div>
+          }
+        >
+          <p className="px-1 pb-2 text-[16px] leading-snug">{tr("{n} portions for {sum}. Send to the kitchen?", { n: String(count), sum: money(total) })}</p>
+        </Sheet>
+      )}
       {review && (
         <Sheet
           open

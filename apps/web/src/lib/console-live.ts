@@ -5,7 +5,8 @@ import { authRpc, failed } from "./auth";
 import { fill } from "./live";
 import { createStore } from "./store";
 import { TEAM } from "./demo-team";
-import { applySales } from "./demo-money";
+import { applySales, REFUNDS } from "./demo-money";
+import { loadFinance } from "./live-finance";
 import { hqSales, setSalesZone, type Sale } from "./live-sales";
 import { PLANS, VENUES, type AuditArea, type AuditRow, type Plan, type Venue } from "./platform";
 
@@ -167,11 +168,27 @@ function applyPlatform(d: PlatformLive) {
   platformLive.set(d);
 }
 
+const SHORT_MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Discounts and cancelled dishes into the Reports table, with the person's @ID. */
+function applyFinance(r: Awaited<ReturnType<typeof loadFinance>>) {
+  if (failed(r)) return;
+  const handle = (id: string) => TEAM.find((p) => p.id === id)?.handle ?? (id ? "staff" : "station");
+  fill(
+    REFUNDS,
+    r.refunds.map((x) => {
+      const d = new Date(x.at);
+      return { date: `${d.getDate()} ${SHORT_MONTH[d.getMonth()]}`, bill: x.bill, who: handle(x.who), reason: x.reason, amount: x.amount, kind: x.kind };
+    }),
+  );
+}
+
 export async function loadHq(location: string, self?: { id: string; name: string; roles: string[] }) {
   if (self) Object.assign(liveSelf, self);
   const [d, sales] = await Promise.all([
     authRpc<HqLive>("hq_live", { location }),
     authRpc<Sale[]>("hq_sales", { location }),
+    // The owner's books (an admin is refused and keeps none).
+    loadFinance(location).then(applyFinance),
   ]);
   if (failed(d)) return d;
   setSalesZone(d.timezone);

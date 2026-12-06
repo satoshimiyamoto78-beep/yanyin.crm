@@ -1027,9 +1027,9 @@ export function ReportsAdmin({
                 align: "left",
                 render: (r) => (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${r.kind === "refund" ? "chip-red" : "chip-blue"}`}
+                    className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${r.kind === "discount" ? "chip-blue" : "chip-red"}`}
                   >
-                    {tr(r.kind === "refund" ? "Refund" : "Discount")}
+                    {tr(r.kind === "refund" ? "Refund" : r.kind === "void" ? "Cancelled" : "Discount")}
                   </span>
                 ),
               },

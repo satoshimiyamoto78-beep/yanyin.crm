@@ -32,6 +32,13 @@ export type LiveOverlay = Map<string, LiveDish>;
 
 const norm = (s?: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
+/**
+ * Why the database refused the last call ("Plov ran out", "this venue is
+ * paused"), or null when it was the network. Screens show it instead of a
+ * vague "not saved".
+ */
+export let lastRefusal: string | null = null;
+
 const DEVICE_WRITES = /^(floor_|station_mark|guest_place_order|device_)/;
 
 /** An anonymous call (guest, paired device); a call that changes something is a write (lib/writes.ts). */
@@ -39,7 +46,7 @@ export async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promi
   if (!DEVICE_WRITES.test(fn) || fn === "device_live") return anonCall<T>(fn, body, timeoutMs);
   const end = beginWrite();
   const r = await anonCall<T>(fn, body, timeoutMs);
-  end(r === null ? "Not saved. Check the connection" : null);
+  end(r === null ? (lastRefusal ? `Not saved: ${lastRefusal}` : "Not saved. Check the connection") : null);
   return r;
 }
 
@@ -55,10 +62,18 @@ async function anonCall<T>(fn: string, body: unknown, timeoutMs: number): Promis
       signal: ctl.signal,
     });
     markNet(true);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      lastRefusal = await res
+        .json()
+        .then((e: { message?: string }) => (typeof e?.message === "string" ? e.message : null))
+        .catch(() => null);
+      return null;
+    }
+    lastRefusal = null;
     return (await res.json()) as T;
   } catch {
     markNet(false);
+    lastRefusal = null;
     return null;
   } finally {
     clearTimeout(t);

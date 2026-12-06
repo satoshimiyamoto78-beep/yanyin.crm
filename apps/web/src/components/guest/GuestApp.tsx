@@ -59,7 +59,7 @@ import {
   type PlacedOrder,
 } from "./sheets";
 import Image from "next/image";
-import { useStopList, withoutStopped } from "@/lib/stoplist";
+import { useStopList, useStopSync, withoutStopped } from "@/lib/stoplist";
 import { applyLive, fetchLive, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { applyGames, gamePool, useGames } from "@/lib/games";
@@ -111,6 +111,8 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
   const edits = menuEdits(seedMenu.venue.slug).use();
   // What the owner saved in the console (menu, games, the venue's status) reaches this phone within 30 s.
   useVenuePull(seedMenu.venue.slug);
+  // The venue's stop-list, read every few seconds: a dish the kitchen stopped leaves the menu.
+  useStopSync(seedMenu);
   const games = useGames(seedMenu.venue.slug);
   const status = venueStatus(seedMenu.venue.slug).use();
   // The live layer (ADR-030): prices and sold-out dishes from the database, refreshed every minute.

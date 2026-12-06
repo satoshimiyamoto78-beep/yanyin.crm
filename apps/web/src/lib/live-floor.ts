@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { Menu } from "@yanyin/domain";
-import { fetchLive, rpc, type LiveOverlay } from "./live-menu";
+import { fetchLive, lastRefusal, rpc, type LiveOverlay } from "./live-menu";
+import { deviceMe } from "./device-live";
 import { deviceToken, dishIds, type FeedOrder } from "./live-station";
 import type { FloorTable, LineState, PayMethod, TicketLine } from "./demo-floor";
 
@@ -18,6 +19,11 @@ import type { FloorTable, LineState, PayMethod, TicketLine } from "./demo-floor"
 export const FLOOR_KEY = "yanyin:floor-device";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isDb = (id: string) => UUID.test(id);
+/** Who works on this phone, so every order, dish and payment carries the waiter (ADR-040). */
+const waiter = () => {
+  const me = deviceMe.get();
+  return me && UUID.test(me) ? me : null;
+};
 
 /** The open database order behind each table, for the payment. */
 const orderOf = new Map<number, string>();
@@ -27,20 +33,25 @@ const hhmmOf = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** The table was paid on this phone: the database records it and frees the table. */
-export function floorPaid(table: number, method: PayMethod, amount: number, tip: number) {
+/**
+ * The table was paid on this phone: the database counts the bill itself
+ * (dishes, the venue's discount by name, service, VAT, rounding), records it
+ * and frees the table. `amount` is what the phone showed; a different count
+ * is kept in the journal as a mismatch.
+ */
+export function floorPaid(table: number, method: PayMethod, amount: number, tip: number, discount?: string) {
   const token = deviceToken(FLOOR_KEY);
   const order = orderOf.get(table);
   if (!token || !order) return;
   orderOf.delete(table);
-  void rpc("floor_paid", { device_token: token, order_ref: order, method, amount, tip });
+  void rpc("floor_paid", { device_token: token, order_ref: order, method, amount, tip, discount: discount ?? null, waiter: waiter() });
 }
 
 export function useFloorSync(
   menu: Menu,
   tables: FloorTable[],
   setTables: (f: (cur: FloorTable[]) => FloorTable[]) => void,
-  onError: (text: string) => void,
+  onError: (text: string, params?: Record<string, string>) => void,
 ) {
   const token = useRef<string | null>(null);
   const live = useRef<LiveOverlay | null>(null);
@@ -150,10 +161,17 @@ export function useFloorSync(
             device_token: t0,
             table_no: t.no,
             lines: send.map((l) => ({ key: l.id, itemId: live.current!.get(l.itemId)!.dbId, qty: l.qty, note: l.note ?? null, course: l.course ?? 1, held: !!l.held, guests: t.guests })),
+            waiter: waiter(),
           }).then((r) => {
             if (!r) {
               send.forEach((l) => sending.current.delete(l.id));
-              fail.current("Not sent to the kitchen. Check the connection");
+              // The database says why ("Plov ran out"); otherwise it was the network.
+              const out = lastRefusal?.match(/^(.+) ran out$/);
+              const choice = lastRefusal?.match(/^(.+) needs a choice: (.+)$/);
+              if (out) fail.current("{dish} ran out, not sent to the kitchen", { dish: out[1]! });
+              else if (choice) fail.current("{dish} needs a choice: {group}", { dish: choice[1]!, group: choice[2]! });
+              else if (lastRefusal && /paused/.test(lastRefusal)) fail.current("The venue is paused");
+              else fail.current("Not sent to the kitchen. Check the connection");
               return;
             }
             orderOf.set(t.no, r.order);
@@ -167,7 +185,10 @@ export function useFloorSync(
         if (!isDb(l.id)) continue;
         const b = was.lines.find((x) => x.id === l.id);
         if (!b) continue;
-        if (l.state === "served" && b.state !== "served") void rpc("floor_serve", { device_token: t0, item: l.id });
+        if (l.state === "served" && b.state !== "served") void rpc("floor_serve", { device_token: t0, item: l.id, waiter: waiter() });
+        // A dish the waiter cancelled: the kitchen stops it and the bill drops it.
+        if (l.cancelled && !b.cancelled)
+          void rpc("floor_void", { device_token: t0, item: l.id, reason: l.cancelled.reason || "Cancelled by the waiter", waiter: waiter() });
         if (b.held && !l.held) void rpc("floor_release", { device_token: t0, item: l.id });
       }
     }
