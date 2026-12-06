@@ -541,6 +541,8 @@ export function ReportsAdmin({
                 </div>
               </WidgetCard>
             </div>
+            {/* Yan's advice needs sold dishes; a new venue has none yet. */}
+            {dishes.length > 0 && (
             <div className="flex items-start gap-3 rounded-[22px] bg-g-fill p-4">
               <span className="blue-grad grid size-9 shrink-0 place-items-center rounded-full">
                 <Sparkles size={16} />
@@ -564,6 +566,7 @@ export function ReportsAdmin({
                 )}
               </p>
             </div>
+            )}
           </>
         )}
 

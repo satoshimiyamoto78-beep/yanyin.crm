@@ -553,7 +553,7 @@ export function InsightCard({
 export function DaysCompareWidget({
   title,
   icon,
-  days,
+  days: given,
   format,
   todayNote,
   className = "",
@@ -568,11 +568,13 @@ export function DaysCompareWidget({
 }) {
   const id = useId();
   const on = useEntered();
+  // A new venue has only today (or nothing yet): draw it alone, with nothing to compare.
+  const days = given.length ? given : [{ short: "", date: "", value: 0 }];
   const n = days.length;
   const today = days[n - 1]!;
   const [pick, setPick] = useState(n - 2);
-  const ref = days[pick]!;
-  const change = ref.value ? (today.value - ref.value) / ref.value : 0;
+  const ref = n > 1 ? (days[pick] ?? days[n - 2]!) : null;
+  const change = ref?.value ? (today.value - ref.value) / ref.value : 0;
   const trend = change > 0.02 ? "up" : change < -0.02 ? "down" : "flat";
   const color = { up: "#12a150", down: "#e5484d", flat: "#8b909a" }[trend];
   const chip = { up: "chip-green", down: "chip-red", flat: "chip-gray" }[trend];
@@ -595,16 +597,20 @@ export function DaysCompareWidget({
       icon={icon}
       className={className}
       aside={
-        <span key={pick} className={`animate-pop rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums ${chip}`}>
-          {arrow} {Math.abs(Math.round(change * 100))}%
-        </span>
+        ref && (
+          <span key={pick} className={`animate-pop rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums ${chip}`}>
+            {arrow} {Math.abs(Math.round(change * 100))}%
+          </span>
+        )
       }
     >
       <p className="mt-2 flex items-baseline justify-between gap-2">
         <span className="live text-[32px] leading-none font-semibold tracking-[-0.035em] tabular-nums">{format(today.value)}</span>
-        <span className="truncate text-[12px] text-g-muted tabular-nums">
-          {ref.date ? `${ref.short} ${ref.date}` : ref.short} · {format(ref.value)}
-        </span>
+        {ref && (
+          <span className="truncate text-[12px] text-g-muted tabular-nums">
+            {ref.date ? `${ref.short} ${ref.date}` : ref.short} · {format(ref.value)}
+          </span>
+        )}
       </p>
       <div className="relative mt-3 h-[60px] select-none">
         <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
@@ -618,7 +624,7 @@ export function DaysCompareWidget({
           <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={{ opacity: on ? 1 : 0, transition: "opacity 0.6s ease" }} />
         </svg>
         {/* The day we compare with: a dashed hairline and a ring. */}
-        <span className="pointer-events-none absolute top-0 bottom-0 w-0 border-l-[1.5px] border-dashed border-g-faint transition-[left] duration-300" style={{ left: `${(X(pick) / 300) * 100}%` }} />
+        {ref && <span className="pointer-events-none absolute top-0 bottom-0 w-0 border-l-[1.5px] border-dashed border-g-faint transition-[left] duration-300" style={{ left: `${(X(pick) / 300) * 100}%` }} />}
         {days.map((d, i) => (
           <span
             key={i}
@@ -654,7 +660,7 @@ export function DaysCompareWidget({
           );
         })}
       </div>
-      {todayNote && <p className="mt-1.5 text-[11px] text-g-faint">{todayNote}</p>}
+      {todayNote && n > 1 && <p className="mt-1.5 text-[11px] text-g-faint">{todayNote}</p>}
     </WidgetCard>
   );
 }
