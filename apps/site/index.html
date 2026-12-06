@@ -852,10 +852,10 @@ footer .logo .mk { width: 28px; height: 28px; font-size: 16px; border-radius: 9p
         <p data-t="c_p">Живой прототип на реальных меню наших пилотных заведений.</p>
       </div>
       <div class="demos stag">
-        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-book"/></svg></span><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/zabey-danang" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-flame"/></svg></span><div><b data-t="d2">Кальянная</b><span>Zabey · 18+</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-clip"/></svg></span><div><b data-t="d3">Официант</b><span data-t="d3s">приложение команды</span></div><svg class="i go"><use href="#i-right"/></svg></a>
-        <a href="https://yanyin-hq.satoshi-miyamoto78.workers.dev/hq" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-chart"/></svg></span><div><b data-t="d4">Владелец</b><span data-t="d4s">кабинет заведения</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="demo/samarkand.html?table=7" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-book"/></svg></span><div><b data-t="d1">Меню гостя</b><span>Samarkand</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="demo/zabey.html?table=3" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-flame"/></svg></span><div><b data-t="d2">Кальянная</b><span>Zabey · 18+</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="demo/crew.html" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-clip"/></svg></span><div><b data-t="d3">Официант</b><span data-t="d3s">приложение команды</span></div><svg class="i go"><use href="#i-right"/></svg></a>
+        <a href="demo/hq.html" target="_blank" rel="noopener"><span class="ib"><svg class="g"><use href="#g-chart"/></svg></span><div><b data-t="d4">Владелец</b><span data-t="d4s">кабинет заведения</span></div><svg class="i go"><use href="#i-right"/></svg></a>
       </div>
     </div>
   </section>
@@ -940,7 +940,7 @@ document.documentElement.classList.add("js");
   const TILE = { live: "store", cell: "server", soon: "card" };
   const STATS = { ru: [["2", "заведения в пилоте"], ["1", "страна запущена"], ["4", "страны готовятся"], ["99,9%", "цель доступности"]], en: [["2", "pilot venues"], ["1", "country live"], ["4", "countries in progress"], ["99.9%", "uptime target"]] };
   const OPEN = { ru: "Открыть демо", en: "Open the demo" };
-  const LINKS = ["https://yanyin-menu.satoshi-miyamoto78.workers.dev/m/samarkand-danang", "https://yanyin-crew.satoshi-miyamoto78.workers.dev/crew", "https://yanyin-kitchen.satoshi-miyamoto78.workers.dev/kitchen", "https://yanyin-hq.satoshi-miyamoto78.workers.dev/hq"];
+  const LINKS = ["demo/samarkand.html?table=7", "demo/crew.html", "demo/kitchen.html", "demo/hq.html"];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
   const gi = (n) => `<svg class="g"><use href="#g-${n}"/></svg>`;

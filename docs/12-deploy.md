@@ -36,6 +36,8 @@ Cloudflare → Compute (Workers & Pages) → Create → Import a repository → 
 - **Deploy command:** `npx wrangler deploy --assets=apps/site --name=yanyin-site --compatibility-date=2026-11-01`
 - После покупки домена подключить корень домена и `www`.
 
+**Демо внутри сайта (`apps/site/demo`).** Рабочие сайты (`yanyin-menu`, `crew`, `kitchen`, `hq`, `core`) работают без демо (ADR-034), поэтому все ссылки «Демо» на сайте продукта ведут в статичную демо-сборку по адресу `/demo/`: `samarkand.html?table=7`, `zabey.html?table=3`, `crew.html`, `kitchen.html`, `hq.html`. Это та же сборка, что в артефактах, на тестовых данных пилота. Пересобрать после заметных изменений в приложениях: `python3 apps/web/scripts/build-demo.py apps/site/demo` (около 5,5 МБ), затем закоммитить — сайт выложится сам.
+
 Экраны на сайте — снимки демо. Когда интерфейс заметно изменится, их пересняли и положили в `apps/site/assets/screens` (webp, ширина 600 px для телефона, 1600 px для планшета и компьютера).
 
 ## Когда купим домен
