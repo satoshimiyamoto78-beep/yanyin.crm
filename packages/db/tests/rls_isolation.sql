@@ -34,6 +34,10 @@ insert into public.dining_tables (id, organization_id, location_id, number, qr_t
 insert into public.join_links (organization_id, location_id, code) values
   ('a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'TEAMA1');
 
+-- Staff may not read the event log (console data); the tests count events as the server does.
+create or replace function pg_temp.events(t text) returns bigint language sql security definer as $$
+  select count(*) from public.domain_events where type = t
+$$;
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), true);
@@ -123,8 +127,11 @@ exception when insufficient_privilege then raise notice 'ok  waiter cannot make 
 end $$;
 insert into public.payments (organization_id, location_id, order_id, amount, tip, method, created_by)
 values ('a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'a6000000-0000-0000-0000-000000000000', 275000, 20000, 'vietqr', 'a0000000-0000-0000-0000-00000000000c');
-select pg_temp.expect((select count(*) from public.domain_events where type = 'order.paid') = 1, 'payment writes order.paid');
-select pg_temp.expect((select count(*) from public.domain_events where type = 'order_item.placed') = 1, 'dish writes order_item.placed');
+-- A waiter may not read the event log or the journal (console data, 2026-12-06): check them as the server.
+select pg_temp.expect((select count(*) from public.domain_events) = 0, 'waiter cannot read the event log');
+reset role;
+select pg_temp.expect(pg_temp.events('order.paid') = 1, 'payment writes order.paid');
+select pg_temp.expect(pg_temp.events('order_item.placed') = 1, 'dish writes order_item.placed');
 select pg_temp.expect((select count(*) from public.audit_log where sensitive) = 1, 'discount is in the journal');
 rollback;
 
@@ -136,7 +143,7 @@ insert into public.order_items (id, organization_id, location_id, order_id, name
 values ('a7000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'a6000000-0000-0000-0000-000000000001', '{"en":"Plov"}', 155000, 1);
 select pg_temp.as_user('a0000000-0000-0000-0000-00000000000d');
 with u as (update public.order_items set state = 'ready' where id = 'a7000000-0000-0000-0000-000000000001' returning 1) select pg_temp.expect((select count(*) from u) > 0, 'cook marks a dish ready');
-select pg_temp.expect((select count(*) from public.domain_events where type = 'order_item.ready') = 1, 'ready writes an event');
+select pg_temp.expect(pg_temp.events('order_item.ready') = 1, 'ready writes an event');
 do $$ begin
   update public.order_items set voided_at = now(), voided_reason = '' where id = 'a7000000-0000-0000-0000-000000000001';
   raise exception 'FAIL: cancelled without a reason';
@@ -185,6 +192,73 @@ do $$ begin
 exception when raise_exception then
   if sqlerrm like 'FAIL%' then raise; end if;
   raise notice 'ok  another company cannot decide requests';
+end $$;
+rollback;
+
+-- 8. Devices (ADR-047): a phone acts only in its own venue; a waiter cancels only a dish
+--    the kitchen has not started; the same free table opened twice is one bill; payments are the bill's total.
+begin;
+insert into private.venue_devices (id, organization_id, location_id, kind, name, token) values
+  ('a8000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'floor', 'Hall phone A', 'aaaa0000000000000000000000000001'),
+  ('b8000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000000', 'b2000000-0000-0000-0000-000000000000', 'floor', 'Hall phone B', 'bbbb0000000000000000000000000001');
+create temp table t8 (k text primary key, v jsonb);
+grant all on t8 to anon;
+select pg_temp.as_user(null);
+insert into t8 values ('o1', public.floor_order('aaaa0000000000000000000000000001', 6,
+  '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1},{"itemId":"a4000000-0000-0000-0000-000000000000","qty":2}]',
+  'a0000000-0000-0000-0000-00000000000c'));
+do $$ begin
+  perform public.floor_order('bbbb0000000000000000000000000001', 6, '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]', null);
+  raise exception 'FAIL: venue B phone ordered a venue A dish';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok  a phone cannot order another venue''s dish';
+end $$;
+select pg_temp.expect(not public.floor_void('bbbb0000000000000000000000000001', ((select v from t8) -> 'lines' -> 0 ->> 'id')::uuid, 'x', null),
+  'a phone cannot cancel another venue''s dish');
+select pg_temp.expect(not public.floor_paid('bbbb0000000000000000000000000001', ((select v from t8) ->> 'order')::uuid, 'cash', 1, 0, null, null),
+  'a phone cannot close another venue''s bill');
+select pg_temp.expect(public.guest_place_order('qr-a-6', '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]') = ((select v from t8) ->> 'order')::uuid,
+  'a guest at an open table joins the same bill');
+reset role;
+update public.order_items set state = 'cooking' where id = ((select v from t8) -> 'lines' -> 1 ->> 'id')::uuid;
+select pg_temp.as_user(null);
+select pg_temp.expect(public.floor_void('aaaa0000000000000000000000000001', ((select v from t8) -> 'lines' -> 0 ->> 'id')::uuid, 'changed mind', 'a0000000-0000-0000-0000-00000000000c'),
+  'a waiter cancels their own dish the kitchen has not started');
+do $$ begin
+  perform public.floor_void('aaaa0000000000000000000000000001', ((select v from t8) -> 'lines' -> 1 ->> 'id')::uuid, 'x', 'a0000000-0000-0000-0000-00000000000c');
+  raise exception 'FAIL: a waiter cancelled a dish that is cooking';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok  a waiter cannot cancel a dish that is cooking';
+end $$;
+select pg_temp.expect(public.floor_void('aaaa0000000000000000000000000001', ((select v from t8) -> 'lines' -> 1 ->> 'id')::uuid, 'manager call', 'a0000000-0000-0000-0000-00000000000b'),
+  'a manager cancels a dish that is cooking');
+select pg_temp.expect(public.floor_paid('aaaa0000000000000000000000000001', ((select v from t8) ->> 'order')::uuid, 'cash', 1, 0, null, 'a0000000-0000-0000-0000-00000000000c'),
+  'the bill is paid');
+select pg_temp.expect(not public.floor_paid('aaaa0000000000000000000000000001', ((select v from t8) ->> 'order')::uuid, 'cash', 1, 0, null, 'a0000000-0000-0000-0000-00000000000c'),
+  'a paid bill cannot be paid twice');
+reset role;
+select pg_temp.expect((select amount from public.payments where order_id = ((select v from t8) ->> 'order')::uuid)
+  = ((private.order_due(((select v from t8) ->> 'order')::uuid, null)) ->> 'total')::bigint,
+  'the payment is the bill''s total, not what the phone sent');
+rollback;
+
+-- 9. Rate limits (ADR-048): a photographed QR cannot flood a table with orders.
+begin;
+select pg_temp.as_user(null);
+do $$
+declare n integer := 0;
+begin
+  for i in 1..20 loop
+    begin
+      perform public.guest_place_order('qr-a-6', '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]');
+      n := n + 1;
+    exception when sqlstate '54000' then exit;
+    end;
+  end loop;
+  if n <> 12 then raise exception 'FAIL: the table took % orders before the limit, not 12', n; end if;
+  raise notice 'ok  a table takes 12 orders in 10 minutes, then waits';
 end $$;
 rollback;
 
