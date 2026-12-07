@@ -1,5 +1,7 @@
 "use client";
 
+import { readStaffNotes, staffNotes } from "@/lib/staff-sync";
+import { noteNotice } from "@/components/system/staff-notes";
 import { honest, useLostWrites } from "@/components/system/honest";
 import { authRpc } from "@/lib/auth";
 import { setCurrency } from "@/lib/currency";
@@ -288,6 +290,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   // Live: the floor and the kitchen are the database's, read again every 30 s (lib/console-live.ts).
   const liveData = hqLive.use();
   const books = financeLive.use();
+  const staffNotesNow = staffNotes.use();
   const [, idsReady] = useState(0);
   useEffect(() => {
     if (LIVE) void dishIds(menu).then((m) => (m.forEach((v, k) => seedIds.set(k, v)), opsMenu(menu), idsReady((n) => n + 1)));
@@ -485,6 +488,27 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
           ]
         : [],
     ),
+    // Notifications from the database for me (ADR-046): requests, tasks done, messages, documents running out.
+    ...staffNotesNow
+      .filter((n) => !n.read)
+      .slice(0, 6)
+      .map((n) => {
+        const x = noteNotice(n, (hqLive.get()?.team ?? []).map((p) => ({ id: p.userId, handle: p.handle, name: p.name })), tr);
+        return {
+          id: `s-${n.id}`,
+          badge: "",
+          badgeLabel: "",
+          title: x.title,
+          sub: x.text ?? "",
+          action: {
+            label: tr("Open it"),
+            onClick: () => {
+              void readStaffNotes([n.id]);
+              open("team");
+            },
+          },
+        };
+      }),
     // The database's own alerts (ADR-040): stock that ran out or went low, and bills the phone counted differently.
     ...(books?.alerts ?? []).slice(0, 6).map((a) =>
       a.type === "payment.mismatch"

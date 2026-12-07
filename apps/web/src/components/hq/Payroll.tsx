@@ -206,7 +206,7 @@ export function AskSheet({ me, onClose, onSent }: { me: string; onClose: () => v
   const ok = when.trim().length > 2 && (kind !== "swap" || withId);
   const send = () => {
     requestsStore.set([
-      { id: `r-${reqs.length + 1}-${when.replace(/\W/g, "")}`, person: me, kind, when: when.trim(), days, note: note.trim(), with: withId ?? undefined, status: "new", at: "today" },
+      { id: `r-${stamp()}`, person: me, kind, when: when.trim(), days, note: note.trim(), with: withId ?? undefined, status: "new", at: "today" },
       ...reqs,
     ]);
     logAction("team", `Request: ${kind} · ${when.trim()}`, false, me);

@@ -26,6 +26,18 @@ export const onLocalChange = (f: typeof pushHook) => {
 };
 export const docKey = (key: string) => key.replace(/^yanyin:/, "");
 
+/*
+ * Staff work is kept as rows, one per message, task, clock mark, request or
+ * post (ADR-046), not as one shared document: lib/staff-sync.ts sends each
+ * change and fills these stores from the database, on hq and on the phones.
+ */
+export const ROW_KEYS = new Set(["chat-v2", "tasks-v2", "clock", "requests", "news"]);
+let rowHook: ((key: string, value: unknown) => void) | null = null;
+export const onRowChange = (f: typeof rowHook) => {
+  rowHook = f;
+};
+export const rowStores = new Map<string, { get: () => unknown; write: (v: unknown) => void }>();
+
 export function createStore<T>(
   baseKey: string,
   demoSeed: T,
@@ -84,9 +96,14 @@ export function createStore<T>(
     const value =
       typeof next === "function" ? (next as (cur: T) => T)(get()) : next;
     write(value);
-    if (synced) pushHook?.(docKey(baseKey), opts.sync!, value);
+    if (!synced) return;
+    const dk = docKey(baseKey);
+    if (ROW_KEYS.has(dk)) rowHook?.(dk, value);
+    else pushHook?.(dk, opts.sync!, value);
   };
-  if (synced) {
+  if (synced && ROW_KEYS.has(docKey(baseKey))) {
+    rowStores.set(docKey(baseKey), { get, write: (v) => write(v as T) });
+  } else if (synced) {
     const doc = docKey(baseKey);
     syncedDocs.set(doc, { scope: opts.sync!, apply: (v) => write(v as T) });
     if (pulledDocs.has(doc) && typeof window !== "undefined")

@@ -1,5 +1,7 @@
 "use client";
 
+import { readStaffNotes, staffNotes } from "@/lib/staff-sync";
+import { noteNotice } from "@/components/system/staff-notes";
 import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
 
 import { honest } from "@/components/system/honest";
@@ -259,7 +261,17 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
   const shows = useMemo(() => sectionsOf(roles), [roles]);
   // A notification meant for the hall never reaches a cook, and the other way round.
   const isHall = shows.has("bills") || shows.has("tables");
-  const myInbox = useMemo(() => inbox.filter((i) => !i.who || (i.who === "hall") === isHall), [inbox, isHall]);
+  // Notifications from the database sit in the same list, newest first, with their own read mark (ADR-046).
+  const dbNotes = staffNotes.use();
+  const myInbox = useMemo(() => {
+    const local = inbox.filter((i) => !i.who || (i.who === "hall") === isHall);
+    if (!LIVE) return local;
+    const db: InboxItem[] = dbNotes.map((n) => {
+      const x = noteNotice(n, team, tr);
+      return { id: `db-${n.id}`, kind: "team", title: x.title, text: x.text, at: new Date(n.at).getTime(), read: n.read };
+    });
+    return [...db, ...local].sort((a, b) => b.at - a.at);
+  }, [inbox, isHall, dbNotes, team, tr]);
   const unread = myInbox.filter((i) => !i.read).length + myNews.filter((p) => !p.read.includes(ME_ID)).length;
   const packs = stationRoles(roles).map((r) => ROLE_PACKS[r].station!) as Pack[];
   const [pack, setPack] = useState<Pack>("kitchen");
@@ -347,6 +359,29 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice store setter is stable
   }, [myNews, team, notify, tr]);
+  // Notifications from the database (ADR-046): a mention, a direct message, a task, an answer to a request.
+  const notes = staffNotes.use();
+  const seenNotes = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!LIVE) return;
+    if (!seenNotes.current) {
+      seenNotes.current = new Set(notes.map((n) => n.id));
+      return;
+    }
+    for (const n of [...notes].reverse()) {
+      if (seenNotes.current.has(n.id)) continue;
+      seenNotes.current.add(n.id);
+      // Posts already arrive with their own island above.
+      if (n.read || n.kind === "news") continue;
+      // The island only; the list already holds it.
+      const x: Notice = noteNotice(n, team, tr);
+      haptic("success");
+      setNotice(x);
+      clearTimeout(noticeTimer.current);
+      noticeTimer.current = setTimeout(() => setNotice((cur) => (cur === x ? null : cur)), 4000);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice store setter is stable
+  }, [notes, team, tr]);
   const patch = (no: number, f: (x: FloorTable) => FloorTable) => setTables((ts) => ts.map((x) => (x.no === no ? f(x) : x)));
   const now = () => new Date().toTimeString().slice(0, 5);
   const openBill = (no: number) => {
@@ -814,6 +849,7 @@ function CrewAppInner({ data, floor, menu }: { data: CrewData; floor: FloorData;
           }}
           onReadAll={() => {
             setInbox((xs) => xs.map((i) => ({ ...i, read: true })));
+            if (LIVE) void readStaffNotes();
             myNews.filter((p) => !p.read.includes(ME_ID)).forEach((p) => markRead(p.id, ME_ID));
           }}
         />

@@ -1,5 +1,6 @@
 "use client";
 
+import { startStaff } from "@/lib/staff-sync";
 import { LogOut, ShieldAlert } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authRpc, canConsole, failed, signOut, useAccess, type Access, type VenueAccess } from "@/lib/auth";
@@ -50,9 +51,12 @@ function LiveBoot({
         setData((cur) => (failed(r) ? (cur === "ready" ? "ready" : "error") : "ready")),
       );
     const stopDocs = startDocs(surface === "core" ? { scope: "platform" } : { scope: "venue", location });
+    // Chat, tasks, the clock, requests and posts are rows of their own (ADR-046).
+    const stopStaff = surface === "core" ? () => {} : startStaff({ location: location! });
     void load();
     const stopLoad = keepLoading(load);
     return () => {
+      stopStaff();
       stopDocs();
       stopLoad();
     };

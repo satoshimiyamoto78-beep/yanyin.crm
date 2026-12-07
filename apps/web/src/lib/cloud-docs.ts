@@ -4,6 +4,7 @@ import { authRpc, failed } from "./auth";
 import {
   createStore,
   onLocalChange,
+  ROW_KEYS,
   pulledDocs,
   syncedDocs,
   type SyncScope,
@@ -102,6 +103,7 @@ export async function pullDocs() {
   }
   for (const r of rows) {
     if (
+      ROW_KEYS.has(r.key) ||
       timers.has(r.key) ||
       inFlight.has(r.key) ||
       versions.get(r.key) === r.version

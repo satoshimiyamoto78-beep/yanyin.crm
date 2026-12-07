@@ -407,12 +407,12 @@ export function CabinetView({
       </section>
     ),
     // Pay: the slip as the admin sees it, and requests that land in the admin's Requests.
-    // Pay slips, advances and time off are not in the database yet (ADR-043), so a live phone leaves them out.
-    pay: !LIVE && (
+    // Advances and time off are rows in the database (ADR-046); the pay slip is not yet, so a live phone leaves it out.
+    pay: (
       <section className="mt-10">
         <h2 className="text-[24px] leading-tight font-bold tracking-[-0.025em]">{tr("Pay")}</h2>
         <div className="mt-3 divide-y divide-g-line rounded-[24px] bg-g-fill px-4">
-          {listRow("slip", <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-g-blue"><Wallet size={18} strokeWidth={2} /></span>, tr("My pay slip"), tr("November · so far"), () => setSheet("slip"))}
+          {!LIVE && listRow("slip", <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-g-blue"><Wallet size={18} strokeWidth={2} /></span>, tr("My pay slip"), tr("November · so far"), () => setSheet("slip"))}
           {listRow("advance", <span className="chip-green grid size-9 shrink-0 place-items-center rounded-full"><Banknote size={18} strokeWidth={2} /></span>, tr("Request an advance"), tr("Amount and reason · the admin approves"), () => setSheet("advance"))}
           {listRow("ask", <span className="grid size-9 shrink-0 place-items-center rounded-full bg-g-card text-g-blue"><CalendarDays size={18} strokeWidth={2} /></span>, tr("Time off and swaps"), tr("Ask the admin"), () => setSheet("ask"))}
         </div>

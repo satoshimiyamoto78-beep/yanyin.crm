@@ -40,6 +40,7 @@ const norm = (s?: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ")
 export let lastRefusal: string | null = null;
 
 const DEVICE_WRITES = /^(floor_|station_mark|guest_place_order|device_)/;
+// staff_put reports its own writes (lib/staff-sync.ts); staff_sync and staff_note_read only read or mark.
 
 /** An anonymous call (guest, paired device); a call that changes something is a write (lib/writes.ts). */
 export async function rpc<T>(fn: string, body: unknown, timeoutMs = 8000): Promise<T | null> {

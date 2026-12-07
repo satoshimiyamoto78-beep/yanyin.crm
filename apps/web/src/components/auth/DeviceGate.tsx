@@ -1,5 +1,6 @@
 "use client";
 
+import { startStaff } from "@/lib/staff-sync";
 import { Check, Link2, QrCode, Settings2 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Menu } from "@yanyin/domain";
@@ -74,10 +75,13 @@ function Boot({ kind, menu, children }: { kind: Kind; menu: Menu; children: (d: 
     const stop = keepDevice(load);
     // Tell the venue this device is here, and learn who else is (ADR-039).
     const stopPulse = startPulse(token);
+    // The team's chat, tasks, clock, requests and posts, from the database (ADR-046).
+    const stopStaff = kind === "floor" ? startStaff({ token, waiter: () => deviceMe.get() }) : () => {};
     return () => {
       alive = false;
       stop();
       stopPulse();
+      stopStaff();
     };
   }, [token, menu, kind]);
 
