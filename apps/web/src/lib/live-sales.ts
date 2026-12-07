@@ -9,6 +9,8 @@ import { money } from "./currency";
  */
 
 export type Sale = {
+  /** The order id; a later read replaces the row with the same id. */
+  id?: string;
   at: string;
   waiterId: string | null;
   guests: number | null;

@@ -27,7 +27,7 @@ export type StaffNote = {
   at: string;
   read: boolean;
 };
-type Sync = { now: string; me: string; items: Row[]; notes: StaffNote[] };
+type Sync = { now: string; me: string; delta?: boolean; items: Row[]; notes: StaffNote[] };
 type Kind = "chat" | "task" | "clock" | "request" | "news";
 
 const KIND: Record<string, Kind> = { "chat-v2": "chat", "tasks-v2": "task", clock: "clock", requests: "request", news: "news" };
@@ -177,7 +177,14 @@ export async function pullStaff() {
     }
   }
   for (const k of touched) if (!timers.has(k) && !busy.has(k)) show(k);
-  staffNotes.set(r.notes);
+  // After the first read the database sends only new notes and ones read elsewhere; merge them by id.
+  if (r.delta) {
+    if (r.notes.length) {
+      const fresh = new Map(r.notes.map((n) => [n.id, n]));
+      const next = [...r.notes, ...staffNotes.get().filter((n) => !fresh.has(n.id))];
+      staffNotes.set(next.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100));
+    }
+  } else staffNotes.set(r.notes);
 }
 
 /** Mark notifications read (all of them when no ids are given). */

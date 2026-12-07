@@ -172,7 +172,9 @@ const SHORT_MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 /** Discounts and cancelled dishes into the Reports table, with the person's @ID. */
 function applyFinance(r: Awaited<ReturnType<typeof loadFinance>>) {
   if (failed(r)) return;
-  const handle = (id: string) => TEAM.find((p) => p.id === id)?.handle ?? (id ? "staff" : "station");
+  // A station tablet that cancelled a dish comes as "device:<its name>".
+  const handle = (id: string) =>
+    id.startsWith("device:") ? id.slice(7) : (TEAM.find((p) => p.id === id)?.handle ?? (id ? "staff" : "station"));
   fill(
     REFUNDS,
     r.refunds.map((x) => {
@@ -182,11 +184,16 @@ function applyFinance(r: Awaited<ReturnType<typeof loadFinance>>) {
   );
 }
 
+// Sales are read in full once (and every 10 minutes, for refunds on older bills), then only what closed since.
+const salesRead = { location: "", full: 0, since: null as string | null };
+
 export async function loadHq(location: string, self?: { id: string; name: string; roles: string[] }) {
   if (self) Object.assign(liveSelf, self);
+  const full = salesRead.location !== location || Date.now() - salesRead.full > 600_000 || !salesRead.since;
+  const asked = new Date().toISOString();
   const [d, sales] = await Promise.all([
     authRpc<HqLive>("hq_live", { location }),
-    authRpc<Sale[]>("hq_sales", { location }),
+    authRpc<Sale[]>("hq_sales", full ? { location } : { location, since: salesRead.since }),
     // The owner's books (an admin is refused and keeps none).
     loadFinance(location).then(applyFinance),
   ]);
@@ -194,8 +201,18 @@ export async function loadHq(location: string, self?: { id: string; name: string
   setSalesZone(d.timezone);
   // Sales feed Finance and Reports; a failed read keeps the last one.
   if (!failed(sales)) {
-    applySales(sales);
-    hqSales.set(sales);
+    // The next delta starts a minute back so a bill closing during this read is not missed.
+    salesRead.since = new Date(Date.parse(asked) - 60_000).toISOString();
+    if (full) {
+      Object.assign(salesRead, { location, full: Date.now() });
+      applySales(sales);
+      hqSales.set(sales);
+    } else if (sales.length) {
+      const fresh = new Set(sales.map((x) => x.id));
+      const next = [...hqSales.get().filter((x) => !x.id || !fresh.has(x.id)), ...sales];
+      applySales(next);
+      hqSales.set(next);
+    }
   }
   applyHq(d);
   return d;

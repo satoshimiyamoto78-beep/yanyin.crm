@@ -1049,7 +1049,8 @@ export function ReportsAdmin({
                 key: "who",
                 label: tr("Who"),
                 align: "left",
-                render: (r) => <span className="text-g-blue">@{r.who}</span>,
+                // A person's @ID, or the plain name of the tablet that cancelled the dish.
+                render: (r) => <span className="text-g-blue">{/^[\w.]+$/.test(r.who) && r.who !== "station" ? `@${r.who}` : r.who}</span>,
               },
               {
                 key: "amount",
