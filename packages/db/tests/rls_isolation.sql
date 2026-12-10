@@ -333,4 +333,33 @@ select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
 select pg_temp.expect((select count(*) from public.einvoices) = 1, 'the owner reads their e-invoices');
 rollback;
 
+-- 12. Team onboarding (ADR-050): the owner sees each person's progress; a reset link works once, for one person.
+begin;
+create temp table t12 (k text primary key, v text);
+grant all on t12 to authenticated;
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
+select pg_temp.expect(jsonb_array_length(public.hq_onboarding('a2000000-0000-0000-0000-000000000000')) = 4,
+  'the owner sees the onboarding of the whole team');
+select pg_temp.expect((select bool_and((x ->> 'floor')::boolean) from jsonb_array_elements(public.hq_onboarding('a2000000-0000-0000-0000-000000000000')) x
+  where x ->> 'userId' = 'a0000000-0000-0000-0000-00000000000c'), 'a waiter is marked as working on the floor');
+insert into t12 values ('code', public.hq_password_link('a2000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000000c'));
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform public.hq_onboarding('a2000000-0000-0000-0000-000000000000');
+  raise exception 'FAIL: a waiter read the team onboarding';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+do $$ begin
+  perform public.redeem_invite((select v from t12 where k = 'code'));
+  raise exception 'FAIL: a reset link joined a team';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.hq_password_link('a2000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-00000000000a');
+  raise exception 'FAIL: a manager reset the owner''s password';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+reset role;
+select pg_temp.expect(public.reset_take((select v from t12 where k = 'code')) ->> 'email' = 'waiter-a@test', 'a reset link names its person');
+select pg_temp.expect(public.reset_take((select v from t12 where k = 'code')) is null, 'a reset link works only once');
+rollback;
+
 \echo 'ALL CHECKS PASSED'

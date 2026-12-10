@@ -6,6 +6,7 @@ import { haptic } from "@/lib/haptics";
 import { checkInvite, failed, joinByCode, loadAccess, signIn } from "@/lib/auth";
 import { TextField, useStepHistory } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
+import { go as goTo } from "@/lib/surfaces";
 import { AuthFrame } from "./LoginApp";
 
 /*
@@ -98,7 +99,12 @@ export function OwnerSignIn({ surface, onDemo }: { surface: "hq" | "core"; onDem
             void run(async () => {
               const r = await checkInvite(code);
               if (failed(r)) return tr(r.error);
-              setInvite(r);
+              // A new-password link pasted here: it has its own page.
+              if (r.kind === "reset") {
+                window.location.href = goTo("join", `?code=${encodeURIComponent(code)}`);
+                return null;
+              }
+              setInvite({ kind: r.kind, venue: r.venue });
               go(2);
               return null;
             });

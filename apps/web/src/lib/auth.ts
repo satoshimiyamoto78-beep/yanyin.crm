@@ -131,7 +131,7 @@ export async function liveSession(): Promise<Session | null> {
 
 /** A database function called as the signed-in person. */
 /* Reads, and the saves that register their write when the change is made (lib/cloud-docs.ts, lib/venue-sync.ts). */
-const NOT_WRITES = /^(doc_list|doc_save|platform_doc_list|platform_doc_save|hq_save_menu|hq_save_games|hq_live|hq_sales|hq_finance|hq_stock|hq_quests|hq_devices|hq_invites|my_access|my_device|platform_live|platform_venues|staff_sync|staff_note_read)$/;
+const NOT_WRITES = /^(doc_list|doc_save|platform_doc_list|platform_doc_save|hq_save_menu|hq_save_games|hq_live|hq_sales|hq_finance|hq_stock|hq_quests|hq_devices|hq_invites|hq_onboarding|my_access|my_device|platform_live|platform_venues|staff_sync|staff_note_read)$/;
 
 /** A signed-in call; every call that changes something is a write (lib/writes.ts). */
 export async function authRpc<T>(fn: string, body: unknown = {}): Promise<T | Fail> {
@@ -158,8 +158,9 @@ async function authCall<T>(fn: string, body: unknown): Promise<T | Fail> {
   return r.body as T;
 }
 
-/** What a code is for, before the person signs up: founder rights or a venue. */
-export async function checkInvite(code: string): Promise<{ kind: "founder" | "venue"; venue: string | null } | Fail> {
+/** What a code is for, before the person signs up: founder rights, a venue, or a password reset (ADR-050). */
+export type InviteInfo = { kind: "founder" | "venue" | "reset"; venue: string | null; name?: string | null };
+export async function checkInvite(code: string): Promise<InviteInfo | Fail> {
   const r = await call("/functions/v1/join", {
     method: "POST",
     headers: { apikey: KEY, "content-type": "application/json" },
@@ -167,8 +168,38 @@ export async function checkInvite(code: string): Promise<{ kind: "founder" | "ve
   });
   if (r.status === 0) return fail("No connection");
   if (!r.ok) return fail("This code is not valid or was already used");
-  return r.body as { kind: "founder" | "venue"; venue: string | null };
+  return r.body as InviteInfo;
 }
+
+/** A reset link from the owner: sets the new password, then signs in with it. */
+export async function resetByCode(code: string, password: string): Promise<Access | Fail> {
+  const r = await call("/functions/v1/join", {
+    method: "POST",
+    headers: { apikey: KEY, "content-type": "application/json" },
+    body: JSON.stringify({ code, password }),
+  });
+  if (r.status === 0) return fail("No connection");
+  const b = r.body as { email?: string; error?: string } | null;
+  if (!r.ok || !b?.email) return fail(b?.error === "password" ? "The password needs at least 8 characters" : "This link is not valid or was already used");
+  const s = await signIn(b.email, password);
+  if (failed(s)) return s;
+  const acc = await authRpc<Access>("my_access");
+  if (!failed(acc)) accessStore.set(acc);
+  return acc;
+}
+
+/** Signs in and reads what the person may do (the staff app's own door). */
+export async function signInAccess(email: string, password: string): Promise<Access | Fail> {
+  const s = await signIn(email, password);
+  if (failed(s)) return s;
+  const acc = await authRpc<Access>("my_access");
+  if (!failed(acc)) accessStore.set(acc);
+  return acc;
+}
+
+/** Rights that mean the person works on the floor or at a station, so a phone app is for them. */
+const FLOOR_PERMS = ["orders.take", "payments.accept", "station.screen"];
+export const canFloor = (v: VenueAccess) => (v.perms ?? []).some((p) => FLOOR_PERMS.includes(p));
 
 /**
  * Joins by invitation: creates the account (or, when the email already has

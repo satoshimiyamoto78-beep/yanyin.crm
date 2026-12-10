@@ -46,10 +46,25 @@ Deno.serve(async (req) => {
 
   const svc = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "content-type": "application/json" };
   const chk = await fetch(`${URL_}/rest/v1/rpc/invite_check`, { method: "POST", headers: svc, body: JSON.stringify({ code }) });
-  const invite = chk.ok ? ((await chk.json()) as { ok?: boolean; kind?: string; venue?: string } | null) : null;
+  const invite = chk.ok ? ((await chk.json()) as { ok?: boolean; kind?: string; venue?: string; name?: string } | null) : null;
   if (!invite?.ok) return json({ error: "code" }, 404, h);
-  // The app can ask first what the code is for, to greet the person by venue.
-  if (b?.check) return json({ ok: true, kind: invite.kind, venue: invite.venue ?? null }, 200, h);
+  // The app can ask first what the code is for, to greet the person by venue (or by name for a reset).
+  if (b?.check) return json({ ok: true, kind: invite.kind, venue: invite.venue ?? null, name: invite.name ?? null }, 200, h);
+
+  // A reset link from the owner (ADR-050): a new password for that one person, no email needed.
+  if (invite.kind === "reset") {
+    const pw = b?.password ?? "";
+    if (pw.length < 8 || pw.length > 72) return json({ error: "password" }, 400, h);
+    const take = await fetch(`${URL_}/rest/v1/rpc/reset_take`, { method: "POST", headers: svc, body: JSON.stringify({ code }) });
+    const who = take.ok ? ((await take.json()) as { userId?: string; email?: string } | null) : null;
+    if (!who?.userId || !who.email) return json({ error: "code" }, 404, h);
+    const up = await fetch(`${URL_}/auth/v1/admin/users/${who.userId}`, { method: "PUT", headers: svc, body: JSON.stringify({ password: pw }) });
+    if (!up.ok) {
+      const e = (await up.json().catch(() => ({}))) as { error_code?: string };
+      return json({ error: e.error_code === "weak_password" ? "password" : "failed" }, up.status === 422 ? 400 : 502, h);
+    }
+    return json({ ok: true, kind: "reset", email: who.email }, 200, h);
+  }
 
   const email = (b?.email ?? "").trim().toLowerCase();
   const password = b?.password ?? "";

@@ -2,12 +2,10 @@
 
 import { AtSign, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { authRpc, checkInvite, failed, joinByCode, type Access } from "@/lib/auth";
+import { authRpc, checkInvite, failed, joinByCode, resetByCode, type Access } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
-import { FLOOR_KEY } from "@/lib/live-floor";
-import { deviceMe } from "@/lib/device-live";
 import { saveHandle } from "@/lib/handles";
-import { go } from "@/lib/surfaces";
+import { YourApps } from "./YourApps";
 import { TextField, useStepHistory } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
 import { AuthFrame } from "./LoginApp";
@@ -19,12 +17,11 @@ import { AuthFrame } from "./LoginApp";
  *   2. enters their name, email and a password: the account is created and
  *      the code gives them the roles the owner chose;
  *   3. picks their @ID;
- *   4. this phone becomes their own: the database pairs it to them, and the
- *      staff app opens straight on their screen. Managers go to hq instead.
+ *   4. sees their apps (ADR-050): the staff app on this phone for floor and
+ *      station work, hq for console rights, both for an admin.
+ * A reset link from the owner (kind "reset") asks only for a new password.
  * Nothing here is a demo: every step is a database call, and a failed one says why.
  */
-
-const CONSOLE_ROLES = ["owner", "admin", "manager", "accountant"];
 
 export function JoinLive({ code }: { code: string }) {
   const tr = useTr();
@@ -38,13 +35,18 @@ export function JoinLive({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
+  const [reset, setReset] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     let alive = true;
     void checkInvite(code).then((r) => {
       if (!alive) return;
       if (failed(r)) setBad(r.error);
-      else if (r.kind !== "venue") setBad("This code is not for a venue team");
+      else if (r.kind === "reset") {
+        setReset(r.name ?? "");
+        setVenue(r.venue ?? "");
+      } else if (r.kind !== "venue") setBad("This code is not for a venue team");
       else setVenue(r.venue ?? "");
     });
     return () => {
@@ -76,29 +78,22 @@ export function JoinLive({ code }: { code: string }) {
       return setError(set.error);
     }
     saveHandle(access.userId, h);
-    const v = access.venues.find((x) => x.status === "open") ?? access.venues[0];
-    if (!v) {
-      setBusy(false);
-      return setError("The invitation did not reach a venue. Ask the owner for a new link");
-    }
-    // Managers work in the console; everyone else gets this phone as their own.
-    if (v.roles.some((r) => CONSOLE_ROLES.includes(r))) {
-      window.location.href = go("hq");
-      return;
-    }
-    const token = await authRpc<string>("my_device", { location: v.locationId });
-    if (failed(token)) {
-      setBusy(false);
-      return setError(token.error);
-    }
-    try {
-      localStorage.setItem(FLOOR_KEY, token);
-    } catch {
-      /* private mode: the link below still carries it */
-    }
-    deviceMe.set(access.userId);
+    setAccess({ ...access, handle: h });
+    setBusy(false);
     haptic("success");
-    window.location.href = go("crew", `?d=${encodeURIComponent(token)}`);
+    setDone(true);
+  };
+
+  const newPassword = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await resetByCode(code, password);
+    setBusy(false);
+    if (failed(r)) return setError(r.error);
+    haptic("success");
+    setAccess(r);
+    setDone(true);
   };
 
   if (bad)
@@ -115,11 +110,31 @@ export function JoinLive({ code }: { code: string }) {
         </AuthFrame>
       )
     );
+  if (done && access) return <YourApps access={access} />;
   if (venue === undefined)
     return (
       <main className="grid min-h-dvh place-items-center bg-g-bg">
         <LoaderCircle className="animate-spin text-g-blue" size={30} aria-label={tr("Loading…")} />
       </main>
+    );
+
+  if (reset !== null)
+    return (
+      <AuthFrame step={0} onBack={() => {}} title={reset ? tr("A new password for {name}", { name: reset }) : tr("A new password")} sub={tr("The owner sent you this link. It works once, for 24 hours.")}>
+        <form className="grid gap-3 pt-6" onSubmit={(e) => e.preventDefault()}>
+          <TextField value={password} onChange={setPassword} placeholder={tr("Password, 8 characters or more")} type="password" autoFocus maxLength={72} />
+          <button
+            type="submit"
+            disabled={password.length < 8 || busy}
+            onClick={(e) => (e.preventDefault(), void newPassword())}
+            className="press mt-2 flex h-14 items-center justify-center gap-2 rounded-full bg-g-blue text-[16px] font-semibold text-white disabled:opacity-40"
+          >
+            {busy && <LoaderCircle size={18} className="animate-spin" />}
+            {tr("Save and sign in")}
+          </button>
+          {error && <p className="rounded-[16px] bg-[#ff8a3d]/12 px-4 py-3 text-[14px] leading-snug font-medium text-[#c2410c]">{tr(error)}</p>}
+        </form>
+      </AuthFrame>
     );
 
   const titles = [

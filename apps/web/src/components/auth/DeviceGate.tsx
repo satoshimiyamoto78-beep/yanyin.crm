@@ -1,7 +1,10 @@
 "use client";
 
 import { startStaff } from "@/lib/staff-sync";
-import { Check, Link2, QrCode, Settings2 } from "lucide-react";
+import { Check, Link2, LoaderCircle, QrCode, Settings2 } from "lucide-react";
+import { canConsole, canFloor, failed, signInAccess } from "@/lib/auth";
+import { TextField } from "@/components/system/Kit";
+import { pairThisPhone } from "./YourApps";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Menu } from "@yanyin/domain";
 import { DEVICE_SITE } from "@/lib/live";
@@ -178,7 +181,66 @@ function Connect({ kind, revoked }: { kind: Kind; revoked: boolean }) {
           </li>
         ))}
       </ol>
+      {phone && <MySignIn />}
     </AuthFrame>
+  );
+}
+
+/**
+ * Someone already on the team, on a new phone or after clearing the browser
+ * (ADR-050): email and password make this phone theirs again, no owner needed.
+ */
+function MySignIn() {
+  const tr = useTr();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go_ = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const acc = await signInAccess(email, password);
+    if (failed(acc)) {
+      setBusy(false);
+      return setError(acc.error);
+    }
+    const v = acc.venues.find((x) => x.status === "open" && canFloor(x)) ?? acc.venues.find((x) => canFloor(x));
+    if (!v) {
+      setBusy(false);
+      return setError(acc.venues.some(canConsole) ? "Your work is in hq: open it on this phone or a computer" : "This account is not on a venue team yet");
+    }
+    const t = await pairThisPhone(acc, v.locationId);
+    if (typeof t !== "string") {
+      setBusy(false);
+      return setError(t.error);
+    }
+    haptic("success");
+    window.location.reload();
+  };
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="press mt-4 flex h-14 w-full items-center justify-center rounded-full bg-g-blue text-[16px] font-semibold text-white">
+        {tr("I'm on the team: sign in")}
+      </button>
+    );
+  return (
+    <form className="mt-4 grid gap-3" onSubmit={(e) => e.preventDefault()}>
+      <TextField value={email} onChange={setEmail} placeholder="email@example.com" type="email" inputMode="email" autoFocus maxLength={200} />
+      <TextField value={password} onChange={setPassword} placeholder={tr("Password")} type="password" maxLength={72} />
+      <button
+        type="submit"
+        disabled={busy || !email.includes("@") || password.length < 8}
+        onClick={(e) => (e.preventDefault(), void go_())}
+        className="press flex h-14 items-center justify-center gap-2 rounded-full bg-g-blue text-[16px] font-semibold text-white disabled:opacity-40"
+      >
+        {busy && <LoaderCircle size={18} className="animate-spin" />}
+        {tr("Sign in")}
+      </button>
+      {error && <p className="rounded-[16px] bg-[#ff8a3d]/12 px-4 py-3 text-[14px] leading-snug font-medium text-[#c2410c]">{tr(error)}</p>}
+      <p className="px-1 text-[13px] leading-snug text-g-muted">{tr("Forgot the password? The owner or admin sends you a new-password link: hq → Team → your card.")}</p>
+    </form>
   );
 }
 

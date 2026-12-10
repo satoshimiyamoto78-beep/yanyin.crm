@@ -10,6 +10,7 @@ import { keepLoading, loadHq, loadPlatform } from "@/lib/console-live";
 import { loadOps } from "@/lib/live-ops";
 import { CrewPrefsProvider, useTr } from "@/components/crew/prefs";
 import { OwnerSignIn } from "./OwnerSignIn";
+import { go } from "@/lib/surfaces";
 import { AuthFrame } from "./LoginApp";
 
 /*
@@ -179,6 +180,11 @@ function NoAccess({ surface, email, staff }: { surface: "hq" | "core"; email: st
       }
     >
       <div className="grid gap-3 pt-6">
+        {staff && surface === "hq" && (
+          <a href={go("crew")} className="press flex h-14 items-center justify-center rounded-full bg-g-blue text-[16px] font-semibold text-white">
+            {tr("Open the staff app")}
+          </a>
+        )}
         <p className="flex items-start gap-2.5 rounded-[24px] bg-g-fill px-4 py-3.5 text-[14px] leading-snug text-g-muted">
           <ShieldAlert size={18} strokeWidth={2} className="mt-px shrink-0 text-[#e5484d]" />
           {tr("Signed in as {who}", { who: email })}

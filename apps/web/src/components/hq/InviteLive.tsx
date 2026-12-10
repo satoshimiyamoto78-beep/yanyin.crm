@@ -10,6 +10,7 @@ import { Sheet } from "@/components/guest/ui";
 import { BrandQr, TextField } from "@/components/system/Kit";
 import { useTr } from "@/components/crew/prefs";
 import { ROLE_NAMES, roleName } from "./People";
+import { appsFor, TeamOnboarding } from "./TeamOnboarding";
 
 /*
  * Inviting a real person (ADR-038). The owner picks the roles (custom ones
@@ -158,7 +159,7 @@ export function InviteLive({
         >
           <Link2 size={18} /> {busy ? tr("Making the link…") : tr("Make the link")}
         </button>
-        <p className="mt-2 text-center text-[13px] text-g-muted">{tr("Joins as: {roles}", { roles: names(roles) })}</p>
+        <p className="mt-2 text-center text-[13px] text-g-muted">{tr("Joins as: {roles}", { roles: names(roles) })} · {tr(appsFor(roles))}</p>
 
         {made && (
           <div className="card animate-rise mt-4 rounded-[26px] p-4">
@@ -235,6 +236,9 @@ export function InviteLive({
         <p className="mt-2 px-1 text-[12px] leading-snug text-g-faint">
           {tr("For safety the link is shown only once. Need it again? Tap New link: the old one stops working.")}
         </p>
+
+        <p className="mt-6 mb-2 px-1 text-[17px] font-semibold">{tr("How the team got on")}</p>
+        <TeamOnboarding location={location} names={names} notify={notify} share={(u) => void share(u)} />
       </div>
     </Sheet>
   );
