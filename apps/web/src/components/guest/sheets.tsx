@@ -17,6 +17,9 @@ import {
   type Menu,
   type MenuItem,
   type ModifierGroup,
+  type VietQrAccount,
+  vietQrBank,
+  vietQrPayload,
 } from "@yanyin/domain";
 import {
   Shuffle,
@@ -61,7 +64,7 @@ import { haptic } from "@/lib/haptics";
 import { SlideToConfirm } from "@/components/system/SlideToConfirm";
 import { BrandQr, useStepHistory } from "@/components/system/Kit";
 import { ArtTile } from "@/components/system/Art";
-import type { GuestOrderStatus } from "@/lib/live-menu";
+import { requestInvoice, type GuestOrderStatus } from "@/lib/live-menu";
 import {
   DrinkPreview,
   HalvesPicker,
@@ -2316,6 +2319,7 @@ export function BillSheet({
   onRequest,
   onPaid,
   serviceRate = DEFAULT_SERVICE_RATE,
+  bank,
 }: {
   open: boolean;
   onClose: () => void;
@@ -2328,6 +2332,8 @@ export function BillSheet({
   /** Paid in the app (VietQR): the island says so and the waiter sees the table as paid. */
   onPaid?: (total: number) => void;
   serviceRate?: number;
+  /** The venue's bank for VietQR; null hides the in-app transfer. */
+  bank?: VietQrAccount | null;
 }) {
   if (!open) return null;
   return (
@@ -2341,6 +2347,7 @@ export function BillSheet({
       onRequest={onRequest}
       onPaid={onPaid}
       serviceRate={serviceRate}
+      bank={bank ?? null}
     />
   );
 }
@@ -2367,6 +2374,7 @@ function BillFlow({
   onRequest,
   onPaid,
   serviceRate,
+  bank,
 }: {
   onClose: () => void;
   lang: Lang;
@@ -2377,11 +2385,12 @@ function BillFlow({
   onRequest: (total: number, method: string) => void;
   onPaid?: (total: number) => void;
   serviceRate: number;
+  bank: VietQrAccount | null;
 }) {
   const { step, go, back } = useStepHistory();
   const [tip, setTip] = useState(0);
   const [method, setMethod] = useState<"billQr" | "billCard" | "billCash">(
-    "billQr",
+    bank ? "billQr" : "billCard",
   );
   const [split, setSplit] = useState<Split>("all");
   const [people, setPeople] = useState(2);
@@ -2420,6 +2429,8 @@ function BillFlow({
         disabled={!ready}
         onClick={() => {
           haptic("success");
+          if (invoice)
+            void requestInvoice({ name: company.name.trim(), taxCode: company.tax.replace(/[^\d-]/g, ""), email: company.email.trim() });
           if (method === "billQr") go(1);
           else onRequest(total, ui(lang, method));
         }}
@@ -2672,7 +2683,7 @@ function BillFlow({
                     ["billCard", "payCardSub"],
                     ["billCash", "payCashSub"],
                   ] as const
-                ).map(([m, sub]) => {
+                ).filter(([m]) => bank || m !== "billQr").map(([m, sub]) => {
                   const on = method === m;
                   return (
                     <button
@@ -2779,7 +2790,7 @@ function BillFlow({
             </p>
             <div className="mx-auto mt-6 w-fit rounded-[28px] bg-white p-4 shadow-[0_1px_3px_rgba(11,11,15,0.1),0_18px_40px_-20px_rgba(11,11,15,0.35)]">
               <BrandQr
-                value={`https://vietqr.net/pay?bank=VCB&acc=0071000123456&amount=${total}&note=T${table ?? "0"}`}
+                value={bank ? vietQrPayload({ ...bank, amount: total, note: `T${table ?? "0"}` }) : ""}
                 size={220}
                 label="VietQR"
               />
@@ -2788,7 +2799,7 @@ function BillFlow({
               {money(total)}
             </p>
             <p className="mt-2 text-[13.5px] text-g-muted">
-              Vietcombank · SAMARKAND CO., LTD · 0071 000 123 456
+              {bank && [vietQrBank(bank.bin)?.name ?? bank.bin, bank.name, bank.account.replace(/(.{4})(?=.)/g, "$1 ")].filter(Boolean).join(" · ")}
             </p>
             <div className="mt-6 grid gap-2 text-left">
               {(["payQrStep1", "payQrStep2", "payQrStep3"] as UiKey[]).map(

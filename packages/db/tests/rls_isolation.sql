@@ -301,4 +301,36 @@ select pg_temp.expect(
   'a dish the phone sends twice after a lost answer is taken once');
 rollback;
 
+-- 11. VietQR bank and e-invoices: only the venue sets its bank; a company invoice joins the queue when paid.
+begin;
+create temp table t11 (k text primary key, v text);
+grant all on t11 to anon;
+select pg_temp.as_user('b0000000-0000-0000-0000-00000000000a');
+do $$ begin
+  perform public.hq_venue_bank('a2000000-0000-0000-0000-000000000000', '{"bin":"970436","account":"123456789"}');
+  raise exception 'FAIL: B set A''s bank account';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
+select pg_temp.expect(public.hq_venue_bank('a2000000-0000-0000-0000-000000000000', '{"bin":"970436","account":"123456789","name":"Cafe A"}') ->> 'name' = 'CAFE A',
+  'the owner saves the VietQR account');
+select pg_temp.as_user(null);
+select pg_temp.expect(public.guest_menu('venue-a') -> 'venue' -> 'bank' ->> 'bin' = '970436',
+  'the guest menu carries the bank for the QR');
+insert into t11 values ('order', public.guest_place_order('qr-a-6', '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]')::text);
+do $$ begin
+  perform public.guest_request_invoice('qr-a-6', '{"name":"ACME","taxCode":"12","email":"a@b.vn"}');
+  raise exception 'FAIL: a wrong tax code was taken';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+select pg_temp.expect(public.guest_request_invoice('qr-a-6', '{"name":"ACME Co","taxCode":"0401234567","email":"acc@acme.vn"}') ->> 'status' = 'draft',
+  'a company invoice waits as a draft until the bill is paid');
+reset role;
+update public.orders set status = 'paid' where id = (select v from t11 where k = 'order')::uuid;
+select pg_temp.expect((select status from public.einvoices where order_id = (select v from t11 where k = 'order')::uuid) = 'queued',
+  'a paid order joins the e-invoice queue');
+select pg_temp.as_user('b0000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select count(*) from public.einvoices) = 0, 'B cannot read A e-invoices');
+select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select count(*) from public.einvoices) = 1, 'the owner reads their e-invoices');
+rollback;
+
 \echo 'ALL CHECKS PASSED'

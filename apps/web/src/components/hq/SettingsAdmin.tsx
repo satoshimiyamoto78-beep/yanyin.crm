@@ -27,6 +27,7 @@ import { useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { LIVE } from "@/lib/live";
 import { DevicesLive } from "./DevicesLive";
+import { BankFields } from "./BankFields";
 import { createStore } from "@/lib/store";
 import { Sheet } from "@/components/guest/ui";
 import {
@@ -364,6 +365,7 @@ export function SettingsAdmin({
               />
             ))}
           </Group>
+          {s.pay.vietqr && <BankFields notify={notify} />}
         </Page>
       )}
       {page === "einvoice" && (

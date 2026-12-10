@@ -12,10 +12,10 @@ import { preCheck, print } from "@/lib/print";
 import { hrStore } from "@/lib/demo-hr";
 import { courseCalled, sendToStations, tableMoved } from "@/lib/live-sync";
 import { floorPaid, FLOOR_KEY, useFloorSync } from "@/lib/live-floor";
-import { deviceMe } from "@/lib/device-live";
+import { deviceLive, deviceMe } from "@/lib/device-live";
 import { deviceToken } from "@/lib/live-station";
 import { useVenuePull } from "@/lib/venue-sync";
-import { allItems, formatMoney, type Menu, type MenuItem } from "@yanyin/domain";
+import { allItems, formatMoney, vietQrPayload, type Menu, type MenuItem, type VietQrAccount } from "@yanyin/domain";
 import {
   Check,
   Lock,
@@ -66,7 +66,7 @@ import { deviceStopWriter, useStopList, useStopSync } from "@/lib/stoplist";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { RoleSwitch } from "@/components/auth/RoleSwitch";
 import { useBackNav } from "@/components/system/BackNav";
-import { NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
+import { BrandQr, NavDock, OfflineBar, type FindItem, type NavItem } from "@/components/system/Kit";
 import { crewRolesStore, packStationOf, ROLE_PACKS, rolesFromLink, sectionsOf, seesMoney, stationRoles } from "@/lib/crew-roles";
 import { PACK_ART, PACK_QUEUE, StationQueue, StopListView, type Pack } from "./StationQueue";
 import { haptic } from "@/lib/haptics";
@@ -1885,32 +1885,16 @@ function OrderPicker({ table, menu: seedMenu, money, onClose, onSend }: { table:
 
 /* ---------------------------------------------------------------- Check */
 
-/** Deterministic pseudo QR for the VietQR placeholder (real payload comes from the payment provider). */
-function FakeQr({ seed, size = 132 }: { seed: number; size?: number }) {
-  const n = 25;
-  // Pure per-cell hash, so the pattern is stable across renders.
-  const on = (r: number, c: number) => (Math.imul(r * 73 + c * 151 + seed, 2654435761) >>> 0) % 100 < 48;
-  const finder = (r: number, c: number) => [0, n - 7].some((a) => r >= a && r < a + 7) && [0, n - 7].some((b) => c >= b && c < b + 7) && !(r >= n - 7 && c >= n - 7);
-  const cells: ReactNode[] = [];
-  for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) {
-      if (finder(r, c)) continue;
-      if (on(r, c)) cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} />);
-    }
-  const eye = (r: number, c: number) => (
-    <g key={`e${r}${c}`}>
-      <rect x={c + 0.5} y={r + 0.5} width={6} height={6} rx={1.5} fill="none" stroke="currentColor" strokeWidth={1} />
-      <rect x={c + 2} y={r + 2} width={3} height={3} rx={0.8} />
-    </g>
-  );
-  return (
-    <svg viewBox={`0 0 ${n} ${n}`} width={size} height={size} fill="currentColor" aria-label="VietQR code">
-      {cells}
-      {eye(0, 0)}
-      {eye(0, n - 7)}
-      {eye(n - 7, 0)}
-    </svg>
-  );
+/** Demo phones (no venue in the database) show a sample account so the flow can be tried. */
+const DEMO_BANK: VietQrAccount = { bin: "970436", account: "0071000123456", name: "SAMARKAND CO., LTD" };
+
+/** The venue's real VietQR for this amount: bank details from the venue settings (hq), built on the phone. */
+function PayQr({ amount, note, size = 132 }: { amount: number; note: string; size?: number }) {
+  const tr = useTr();
+  const live = deviceLive.use();
+  const bank = LIVE ? live?.venue.bank ?? null : DEMO_BANK;
+  if (!bank) return <span className="block w-[120px] text-[12.5px] leading-snug text-g-muted">{tr("Add the venue's bank in Settings, Payments")}</span>;
+  return <BrandQr value={vietQrPayload({ ...bank, amount, note })} size={size} label="VietQR" />;
 }
 
 function Receipt({
@@ -1983,7 +1967,7 @@ function Receipt({
       {qr && (
         <div className="mt-5 flex items-center gap-4 rounded-[20px] bg-white p-3.5">
           <span className="text-g-ink">
-            <FakeQr seed={table * 97 + subtotal} size={96} />
+            <PayQr amount={total} note={`T${table}`} size={96} />
           </span>
           <span>
             <span className="block text-[15px] font-semibold">{tr("Scan to pay")}</span>
@@ -2200,7 +2184,7 @@ function PaymentPage({ table, money, itemById, onClose, onPaid, onDone }: { tabl
           {(method === "vietqr" || method === "momo") && (
             <div className="animate-rise mt-3 flex items-center gap-4 rounded-[22px] bg-g-fill p-3.5">
               <span className="rounded-[14px] bg-[#fff] p-2 text-[#0b0b0f]">
-                <FakeQr seed={table.no * 31 + total} size={88} />
+                <PayQr amount={total} note={`T${table.no}`} size={88} />
               </span>
               <span className="text-[14px] leading-snug text-g-muted">{tr("Show this to the guest. Payment confirms automatically when the bank sends the notice.")}</span>
             </div>

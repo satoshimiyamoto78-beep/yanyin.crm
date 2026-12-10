@@ -43,7 +43,7 @@ export type DeviceLive = HqLive & {
   /** True when only the orders and payments changed since the last read came back. */
   delta?: boolean;
   device: { id: string; kind: "floor" | "station"; name: string; userId?: string | null; stations?: string[] | null };
-  venue: { id: string; name: string; slug: string; currency: string };
+  venue: { id: string; name: string; slug: string; currency: string; bank?: { bin: string; account: string; name?: string } | null };
   quests: DeviceQuest[];
   xp: Record<string, { xp: number; bonus: number }>;
 };

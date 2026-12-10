@@ -20,6 +20,7 @@ import {
   type Lang,
   type Menu,
   type MenuItem,
+  type VietQrAccount,
 } from "@yanyin/domain";
 import {
   BellRing,
@@ -63,7 +64,7 @@ import {
 } from "./sheets";
 import Image from "next/image";
 import { useStopList, useStopSync, withoutStopped } from "@/lib/stoplist";
-import { applyLive, fetchLive, guestOrderStatus, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
+import { applyLive, fetchLive, inDb, guestOrderStatus, sendLiveOrder, type LiveOverlay } from "@/lib/live-menu";
 import { LIVE } from "@/lib/live";
 import { applyEdits, menuEdits } from "@/lib/menu-edits";
 import { applyGames, gamePool, useGames } from "@/lib/games";
@@ -84,6 +85,9 @@ import {
 } from "./motion";
 import { DishCard, DishRow } from "./ui";
 import { YanOrb, YanSheet } from "./YanSheet";
+
+/** Demo venues (not in the database) show a sample VietQR so the flow can be tried. */
+const DEMO_BANK: VietQrAccount = { bin: "970436", account: "0071000123456", name: "SAMARKAND CO., LTD" };
 
 function initialLang(): Lang {
   const code = navigator.language.slice(0, 2);
@@ -800,6 +804,7 @@ export function GuestApp({ menu: seedMenu }: { menu: Menu }) {
         itemById={itemById}
         table={table}
         serviceRate={serviceRate}
+        bank={menu.venue.currency !== "VND" ? null : (menu.venue.bank ?? (inDb(menu.venue.slug) ? null : DEMO_BANK))}
         onPaid={() =>
           flash({
             title: ui(lang, "paidIsland"),

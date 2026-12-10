@@ -125,6 +125,8 @@ export type Venue = {
    * the whole photo in its own proportions.
    */
   imageFormat?: "square" | "portrait" | "landscape";
+  /** Bank details for VietQR (bin, account, name). Absent: the guest pays the waiter. */
+  bank?: { bin: string; account: string; name?: string };
 };
 
 export type Menu = { venue: Venue; categories: Category[] };

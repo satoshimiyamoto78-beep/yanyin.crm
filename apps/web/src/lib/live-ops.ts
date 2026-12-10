@@ -333,3 +333,13 @@ export async function forgetDeviceDb(id: string) {
   if (failed(r)) throw new Error(r.error);
   return r;
 }
+
+/** The venue's bank for VietQR (locations.settings.bank). Without `bank`, reads it. */
+export async function venueBank(bank?: { bin: string; account: string; name: string } | null) {
+  const r = await authRpc<{ bin: string; account: string; name?: string } | null>(
+    "hq_venue_bank",
+    bank === null ? { location, clear: true } : bank ? { location, bank } : { location },
+  );
+  if (failed(r)) throw new Error(r.error);
+  return r;
+}
