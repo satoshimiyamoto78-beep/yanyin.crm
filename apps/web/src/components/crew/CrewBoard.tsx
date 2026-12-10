@@ -1,5 +1,6 @@
 "use client";
 
+import { checklistRuns, runFor, saveRun, todayIso } from "@/lib/checklist-runs";
 import { compactMoney as compactCur, money as moneyCur, sym } from "@/lib/currency";
 
 import { LIVE } from "@/lib/live";
@@ -230,10 +231,11 @@ export function CrewBoard({
   // Each role opens and closes its shift by its own checklist (the hall's, the bar's, the kitchen's).
   const checklist = !station ? WAITER_CHECKLIST : station.pack === "kitchen" ? KITCHEN_CHECKLIST : BAR_CHECKLIST;
   // A live phone starts today's list empty; the demo opens half done.
-  const [run, setRun] = useState(() => {
-    const seed = !station ? WAITER_RUN : station.pack === "kitchen" ? KITCHEN_RUN : BAR_RUN;
-    return LIVE ? { ...seed, personId: data.staff.id, marks: {} } : seed;
-  });
+  // Live, today's list is a row in the database, so the admin sees each mark (ADR-049).
+  const runRows = checklistRuns.use();
+  const [demoRun, setDemoRun] = useState(() => (!station ? WAITER_RUN : station.pack === "kitchen" ? KITCHEN_RUN : BAR_RUN));
+  const run = LIVE ? runFor(runRows, { ...demoRun, personId: data.staff.id, date: todayIso(), marks: {} }) : demoRun;
+  const setRun = LIVE ? saveRun : setDemoRun;
   const takeBtn = (q: CrewQuest) => (
     <button
       onClick={() => {

@@ -2927,6 +2927,9 @@ export const RU_OPS: Record<string, string> = {
   "Get mentions, tasks and QR orders with the app closed": "Получайте упоминания, задачи и заказы по QR при закрытом приложении",
   "Lock screen": "Экран блокировки",
   "Push notifications": "Push-уведомления",
+  "Sending the photo…": "Отправляем фото…",
+  "The photo did not go through. Check the connection and sign again": "Фото не отправилось. Проверьте связь и подпишите ещё раз",
+  "Open photo": "Открыть фото",
 };
 export const VI_OPS: Record<string, string> = {
   "Platform sign-in": "Đăng nhập nền tảng",
@@ -5467,4 +5470,7 @@ export const VI_OPS: Record<string, string> = {
   "Get mentions, tasks and QR orders with the app closed": "Nhận nhắc tên, công việc và đơn QR khi ứng dụng đóng",
   "Lock screen": "Màn hình khóa",
   "Push notifications": "Thông báo đẩy",
+  "Sending the photo…": "Đang gửi ảnh…",
+  "The photo did not go through. Check the connection and sign again": "Ảnh chưa gửi được. Kiểm tra kết nối và ký lại",
+  "Open photo": "Mở ảnh",
 };

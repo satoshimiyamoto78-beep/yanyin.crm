@@ -1,5 +1,6 @@
 "use client";
 
+import { checklistRuns, mergedToday, saveRun, todayIso } from "@/lib/checklist-runs";
 import { readStaffNotes, staffNotes } from "@/lib/staff-sync";
 import { noteNotice } from "@/components/system/staff-notes";
 import { honest, useLostWrites } from "@/components/system/honest";
@@ -282,6 +283,12 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     bar: BAR_RUN,
     kitchen: KITCHEN_RUN,
   });
+  // Live: every person's marks for today from the database (ADR-049).
+  const runRows = checklistRuns.use();
+  const shown = useMemo(
+    () => (LIVE ? Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, mergedToday(runRows, r)])) : runs),
+    [runs, runRows],
+  );
   const [openList, setOpenList] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"tables" | "stop" | null>(null);
   const [yan, setYan] = useState(false);
@@ -404,7 +411,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   ];
   const progress = lists.map((l) => ({
     ...l,
-    p: checklistProgress(l.tpl, runs[l.key]!, now),
+    p: checklistProgress(l.tpl, shown[l.key]!, now),
   }))
     // Live: nothing is late while the shift is closed.
     .map((l) => (LIVE && !shiftOpen ? { ...l, p: { ...l.p, late: [] } } : l));
@@ -437,7 +444,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
   const closeItems = lists.flatMap((l) =>
     l.tpl.items
       .filter((i) => i.phase === "close")
-      .map((i) => ({ title: i.title, done: !!runs[l.key]?.marks[i.id] })),
+      .map((i) => ({ title: i.title, done: !!shown[l.key]?.marks[i.id] })),
   );
   const closingLists = {
     done: closeItems.filter((i) => i.done).length,
@@ -450,7 +457,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
     ...progress.flatMap((l) =>
       l.p.flagged.map((it) => ({
         id: `f-${l.key}-${it.id}`,
-        badge: `${runs[l.key]!.marks[it.id]!.value}${it.proof?.kind === "number" && it.proof.unit === "°C" ? "°" : ""}`,
+        badge: `${shown[l.key]!.marks[it.id]!.value}${it.proof?.kind === "number" && it.proof.unit === "°C" ? "°" : ""}`,
         badgeLabel: tr(it.title),
         title: tr(it.title),
         sub: `${tr("Out of range")} · ${l.who}`,
@@ -768,7 +775,7 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
       body: (
         <ChecklistsAdmin
           lists={lists}
-          runs={runs}
+          runs={shown}
           team={team}
           onOpenRun={setOpenList}
           notify={say}
@@ -1455,8 +1462,8 @@ function Console({ menu, venue }: { menu: Menu; venue: VenueAccess | null }) {
       {openList && (
         <ChecklistPage
           template={lists.find((l) => l.key === openList)!.tpl}
-          run={runs[openList]!}
-          onChange={(r) => setRuns((rs) => ({ ...rs, [openList]: r }))}
+          run={shown[openList]!}
+          onChange={(r) => (LIVE ? saveRun({ ...r, personId: ME(), date: todayIso() }) : setRuns((rs) => ({ ...rs, [openList]: r })))}
           me={ME()}
           setBy={CHECKLIST_OWNER}
           onClose={() => setOpenList(null)}

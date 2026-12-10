@@ -31,7 +31,7 @@ export const docKey = (key: string) => key.replace(/^yanyin:/, "");
  * post (ADR-046), not as one shared document: lib/staff-sync.ts sends each
  * change and fills these stores from the database, on hq and on the phones.
  */
-export const ROW_KEYS = new Set(["chat-v2", "tasks-v2", "clock", "requests", "news"]);
+export const ROW_KEYS = new Set(["chat-v2", "tasks-v2", "clock", "requests", "news", "checklist-runs"]);
 let rowHook: ((key: string, value: unknown) => void) | null = null;
 export const onRowChange = (f: typeof rowHook) => {
   rowHook = f;

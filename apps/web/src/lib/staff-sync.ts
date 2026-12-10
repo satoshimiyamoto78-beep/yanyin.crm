@@ -28,9 +28,9 @@ export type StaffNote = {
   read: boolean;
 };
 type Sync = { now: string; me: string; delta?: boolean; items: Row[]; notes: StaffNote[] };
-type Kind = "chat" | "task" | "clock" | "request" | "news";
+type Kind = "chat" | "task" | "clock" | "request" | "news" | "checklist";
 
-const KIND: Record<string, Kind> = { "chat-v2": "chat", "tasks-v2": "task", clock: "clock", requests: "request", news: "news" };
+const KIND: Record<string, Kind> = { "chat-v2": "chat", "tasks-v2": "task", clock: "clock", requests: "request", news: "news", "checklist-runs": "checklist" };
 const KEY_OF = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k])) as Record<Kind, string>;
 
 /** The person's notifications, newest first. */

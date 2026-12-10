@@ -1,5 +1,7 @@
 "use client";
 
+import { LIVE } from "@/lib/live";
+import { isPhotoPath, openPhoto, takePhoto, uploadProof } from "@/lib/photo-proof";
 import { clockNow } from "@/lib/live";
 import {
   Camera,
@@ -243,6 +245,8 @@ export function ChecklistPage({
   const [value, setValue] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [finished, setFinished] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [photoFail, setPhotoFail] = useState<string | null>(null);
   const p = checklistProgress(template, run, NOW);
   const owner = personById(setBy);
   const self = personById(me);
@@ -478,12 +482,24 @@ export function ChecklistPage({
                                     {flagged ? ` · ${tr("out of range")}` : ""}
                                   </span>
                                 )}
-                                {it.proof?.kind === "photo" && (
-                                  <span className="flex items-center gap-1">
-                                    <Camera size={12} strokeWidth={2.2} />{" "}
-                                    {tr("photo attached")}
-                                  </span>
-                                )}
+                                {it.proof?.kind === "photo" &&
+                                  (isPhotoPath(mark.value) ? (
+                                    // Inside the row's button: a span that acts as a link, not a nested button.
+                                    <span
+                                      role="link"
+                                      tabIndex={0}
+                                      onClick={(e) => (e.stopPropagation(), void openPhoto(mark.value!))}
+                                      onKeyDown={(e) => e.key === "Enter" && (e.stopPropagation(), void openPhoto(mark.value!))}
+                                      className="press flex items-center gap-1 font-semibold text-g-blue"
+                                    >
+                                      <Camera size={12} strokeWidth={2.2} /> {tr("Open photo")}
+                                    </span>
+                                  ) : (
+                                    <span className="flex items-center gap-1">
+                                      <Camera size={12} strokeWidth={2.2} />{" "}
+                                      {tr("photo attached")}
+                                    </span>
+                                  ))}
                               </>
                             ) : (
                               <>
@@ -580,11 +596,13 @@ export function ChecklistPage({
                             </>
                           )}
                           {it.proof?.kind === "photo" && (
-                            <p className="flex items-center gap-2 px-1 text-[13px] text-g-muted">
+                            <p className={`flex items-center gap-2 px-1 text-[13px] ${photoFail === it.id ? "font-semibold text-g-orange" : "text-g-muted"}`}>
                               <Camera size={15} />{" "}
-                              {tr(
-                                "The camera opens after you sign; the photo goes to the admin.",
-                              )}
+                              {uploading === it.id
+                                ? tr("Sending the photo…")
+                                : photoFail === it.id
+                                  ? tr("The photo did not go through. Check the connection and sign again")
+                                  : tr("The camera opens after you sign; the photo goes to the admin.")}
                             </p>
                           )}
                           <div>
@@ -594,16 +612,22 @@ export function ChecklistPage({
                                 it.proof?.kind === "number" &&
                                 proofProblem(it, value) === "missing"
                               }
-                              onDone={() =>
-                                confirm(
-                                  it,
-                                  it.proof?.kind === "number"
-                                    ? value
-                                    : it.proof?.kind === "photo"
-                                      ? "photo"
-                                      : undefined,
-                                )
-                              }
+                              onDone={() => {
+                                if (it.proof?.kind !== "photo") {
+                                  confirm(it, it.proof?.kind === "number" ? value : undefined);
+                                  return;
+                                }
+                                // Sign, then the camera: the photo goes to the venue's folder (ADR-049).
+                                void takePhoto().then(async (f) => {
+                                  if (!f) return;
+                                  if (!LIVE) return confirm(it, "photo");
+                                  setUploading(it.id);
+                                  const path = await uploadProof(f);
+                                  setUploading(null);
+                                  if (path) confirm(it, path);
+                                  else setPhotoFail(it.id);
+                                });
+                              }}
                             />
                           </div>
                         </div>
