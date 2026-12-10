@@ -2921,6 +2921,12 @@ export const RU_OPS: Record<string, string> = {
   "Bar": "Бар",
   "No network: the order goes to the kitchen when the phone is back online": "Нет сети: заказ уйдёт на кухню, когда телефон снова будет онлайн",
   "No network: saved on the phone, it will be sent when the phone is back online": "Нет сети: сохранено на телефоне, отправится, когда появится связь",
+  "Mentions, tasks and QR orders reach you with the app closed": "Упоминания, задачи и заказы по QR приходят, даже когда приложение закрыто",
+  "Notifications are blocked: allow them for this site in the phone settings": "Уведомления запрещены: разрешите их для этого сайта в настройках телефона",
+  "On iPhone, first add the app to the Home Screen: Share, then Add to Home Screen": "На iPhone сначала добавьте приложение на экран «Домой»: «Поделиться» → «На экран Домой»",
+  "Get mentions, tasks and QR orders with the app closed": "Получайте упоминания, задачи и заказы по QR при закрытом приложении",
+  "Lock screen": "Экран блокировки",
+  "Push notifications": "Push-уведомления",
 };
 export const VI_OPS: Record<string, string> = {
   "Platform sign-in": "Đăng nhập nền tảng",
@@ -5455,4 +5461,10 @@ export const VI_OPS: Record<string, string> = {
   "Bar": "Quầy bar",
   "No network: the order goes to the kitchen when the phone is back online": "Mất mạng: đơn sẽ được gửi vào bếp khi điện thoại có mạng lại",
   "No network: saved on the phone, it will be sent when the phone is back online": "Mất mạng: đã lưu trên điện thoại, sẽ gửi khi có mạng lại",
+  "Mentions, tasks and QR orders reach you with the app closed": "Nhắc tên, công việc và đơn QR đến cả khi ứng dụng đóng",
+  "Notifications are blocked: allow them for this site in the phone settings": "Thông báo bị chặn: hãy cho phép trang này trong cài đặt điện thoại",
+  "On iPhone, first add the app to the Home Screen: Share, then Add to Home Screen": "Trên iPhone, hãy thêm ứng dụng vào Màn hình chính: Chia sẻ → Thêm vào MH chính",
+  "Get mentions, tasks and QR orders with the app closed": "Nhận nhắc tên, công việc và đơn QR khi ứng dụng đóng",
+  "Lock screen": "Màn hình khóa",
+  "Push notifications": "Thông báo đẩy",
 };

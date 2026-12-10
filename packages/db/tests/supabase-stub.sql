@@ -38,3 +38,9 @@ $$;
 create schema if not exists realtime;
 create or replace function realtime.send(payload jsonb, event text, topic text, private boolean default true)
 returns void language sql as $$ select $$;
+
+-- pg_net: outgoing HTTP is a no-op locally.
+create schema if not exists net;
+create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+  headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000)
+returns bigint language sql as $$ select 0::bigint $$;

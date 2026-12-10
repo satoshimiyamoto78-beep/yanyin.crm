@@ -14,8 +14,8 @@ psql() { command psql -h "$dir" -p $port -U postgres -d postgres -v ON_ERROR_STO
 psql -f "$here/supabase-stub.sql"
 for m in "$here"/../supabase/migrations/*.sql; do
   echo "migration $(basename "$m")"
-  # pg_cron is not on a plain Postgres; the stub's cron.schedule stands in for it.
-  sed 's/^create extension if not exists pg_cron;//' "$m" | psql -f -
+  # pg_cron and pg_net are not on a plain Postgres; the stub stands in for them.
+  sed 's/^create extension if not exists pg_cron;//; s/^create extension if not exists pg_net;//' "$m" | psql -f -
 done
 psql -f "$here/lint.sql" 2>&1 | sed -n "s/^.*NOTICE:  //p; /FAIL/p; /ERROR/p"
 psql -f "$here/rls_isolation.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /PASSED/p; /FAIL/p; /ERROR/p'

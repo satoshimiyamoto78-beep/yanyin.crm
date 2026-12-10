@@ -34,7 +34,8 @@ import {
   Volume2,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { enablePush, pushState, type PushState } from "@/lib/push";
 import { haptic } from "@/lib/haptics";
 import { Sheet } from "@/components/guest/ui";
 import { BADGE_ICON, BADGE_TIER } from "./CrewBoard";
@@ -307,6 +308,7 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
             ))}
           </Group>
         ))}
+        {LIVE && <LockScreen />}
         <Group title={tr("How they arrive")}>
           <Row icon={Volume2} label={tr("Sound")} hint={tr("A short chime")}>
             <Switch on={n.sound} onChange={() => flip("sound")} label={tr("Sound")} />
@@ -317,6 +319,48 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
         </Group>
       </div>
     </Sheet>
+  );
+}
+
+/** Lock-screen notifications (web push) for the person on this phone (ADR-049). */
+function LockScreen() {
+  const { prefs, tr } = usePrefs();
+  const [st, setSt] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void pushState().then(setSt);
+  }, []);
+  if (!st || st === "unsupported") return null;
+  const hint =
+    st === "on"
+      ? tr("Mentions, tasks and QR orders reach you with the app closed")
+      : st === "denied"
+        ? tr("Notifications are blocked: allow them for this site in the phone settings")
+        : st === "needs-install"
+          ? tr("On iPhone, first add the app to the Home Screen: Share, then Add to Home Screen")
+          : tr("Get mentions, tasks and QR orders with the app closed");
+  return (
+    <Group title={tr("Lock screen")}>
+      <Row icon={BellRing} label={tr("Push notifications")} hint={hint}>
+        {st === "on" ? (
+          <span className="chip-green rounded-full px-3 py-1.5 text-[12px] font-semibold">{tr("On")}</span>
+        ) : st === "off" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void enablePush(prefs.lang)
+                .then((r) => (setSt(r), haptic(r === "on" ? "success" : "light")))
+                .finally(() => setBusy(false));
+            }}
+            className="press h-9 rounded-full bg-g-blue px-3.5 text-[13px] font-semibold text-white disabled:opacity-50"
+          >
+            {tr("Turn on")}
+          </button>
+        ) : null}
+      </Row>
+    </Group>
   );
 }
 
