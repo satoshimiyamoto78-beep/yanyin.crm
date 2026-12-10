@@ -53,6 +53,8 @@ export function TableActionsStrip({
   const tr = useTr();
   const held = table.lines.filter((l) => l.held && !l.cancelled);
   const next = held.length ? Math.min(...held.map((l) => l.course ?? 2)) : 0;
+  // A guest's first QR order waits until the waiter sees someone is really at the table (Q9).
+  const guest = held.some((l) => l.by === "guest" && (l.course ?? 1) <= next);
   return (
     <div className="no-scrollbar -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5">
       {next > 0 && (
@@ -61,7 +63,7 @@ export function TableActionsStrip({
           onClick={() => (haptic("success"), onFire(next))}
           className={`${chip} blue-grad`}
         >
-          <BellRing size={15} /> {tr("Call course {n}", { n: next })}
+          <BellRing size={15} /> {guest ? tr("Confirm the guest order") : tr("Call course {n}", { n: next })}
         </button>
       )}
       <button type="button" onClick={() => (haptic("light"), onDiscount())} className={`${chip} bg-g-fill`}>

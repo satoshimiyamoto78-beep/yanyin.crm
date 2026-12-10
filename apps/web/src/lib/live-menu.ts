@@ -161,6 +161,8 @@ export async function sendLiveOrder(token: string, lines: CartLine[], live: Live
 export type GuestOrderStatus = {
   orderId: string;
   stage: number;
+  /** The table's first QR order waits until a waiter confirms the guest is there (Q9). */
+  waiting?: boolean;
   total: number;
   done: number;
   started: number;

@@ -2625,9 +2625,9 @@ function OrderLineRow({ line: l, name, money, onHold, onStatus }: { line: Ticket
           haptic("light");
           onStatus();
         }}
-        className={`press h-8 shrink-0 rounded-full px-3 text-[12px] font-semibold ${off ? "chip-red" : l.held ? "chip-gray" : LINE[l.state].chip}`}
+        className={`press h-8 shrink-0 rounded-full px-3 text-[12px] font-semibold ${off ? "chip-red" : l.held ? (l.by === "guest" ? "chip-orange" : "chip-gray") : LINE[l.state].chip}`}
       >
-        {off ? tr("Cancelled") : l.held ? tr("Waits for the call") : tr(LINE[l.state].label)}
+        {off ? tr("Cancelled") : l.held ? tr(l.by === "guest" ? "Waits for your OK" : "Waits for the call") : tr(LINE[l.state].label)}
       </button>
     </div>
   );

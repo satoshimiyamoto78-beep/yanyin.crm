@@ -4,7 +4,7 @@ import { ChefHat, Copy, Share2, Smartphone, Tablet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { ago } from "@/lib/console-live";
-import { forgetDeviceDb, listDevices, pairDevice, type DbDevice } from "@/lib/live-ops";
+import { forgetDeviceDb, listDevices, pairDevice, setDeviceStations, type DbDevice } from "@/lib/live-ops";
 import { peerState } from "@/lib/pulse";
 import { surfaceOrigin } from "@/lib/surfaces";
 import { BrandQr, Group, Row } from "@/components/system/Kit";
@@ -142,7 +142,23 @@ export function DevicesLive({ onClose, notify }: { onClose: () => void; notify: 
               key={d.id}
               icon={d.kind === "floor" ? Smartphone : Tablet}
               title={d.name}
-              sub={status(d)}
+              sub={
+                d.kind === "station" ? (
+                  <span className="grid gap-1.5">
+                    <span>{status(d)}</span>
+                    <StationPick
+                      value={d.stations ?? []}
+                      onChange={(v) =>
+                        void setDeviceStations(d.id, v)
+                          .then(() => (haptic("light"), reload()))
+                          .catch((e: Error) => notify(e.message))
+                      }
+                    />
+                  </span>
+                ) : (
+                  status(d)
+                )
+              }
               right={
                 <button
                   type="button"
@@ -167,5 +183,35 @@ export function DevicesLive({ onClose, notify }: { onClose: () => void; notify: 
         )}
       </Group>
     </Page>
+  );
+}
+
+/** Which stations a kitchen tablet shows: none picked means every station (ADR-049). */
+function StationPick({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const tr = useTr();
+  const all = value.length === 0;
+  const chip = (on: boolean) => `press h-7 rounded-full px-2.5 text-[12px] font-semibold ${on ? "bg-g-blue text-white" : "bg-g-card text-g-muted"}`;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <button type="button" className={chip(all)} onClick={() => onChange([])}>
+        {tr("Every station")}
+      </button>
+      {(
+        [
+          ["hot", "Hot"],
+          ["cold", "Cold"],
+          ["bar", "Bar"],
+        ] as const
+      ).map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          className={chip(value.includes(k))}
+          onClick={() => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k])}
+        >
+          {tr(label)}
+        </button>
+      ))}
+    </span>
   );
 }

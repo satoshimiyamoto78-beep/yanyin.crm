@@ -1719,7 +1719,7 @@ export function OrdersSheet({
                 </span>
               </div>
               <h3 className="mt-2.5 text-[24px] leading-tight font-bold tracking-[-0.025em]">
-                {ui(lang, STAGES[stage]!)}
+                {ui(lang, o.live?.waiting ? "orderWaitsWaiter" : STAGES[stage]!)}
               </h3>
 
               {/* One compact horizontal line: four stations joined by a track. Done

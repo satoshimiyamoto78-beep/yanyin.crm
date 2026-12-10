@@ -262,4 +262,43 @@ begin
 end $$;
 rollback;
 
+-- 10. Launch checks (ADR-049): a QR order waits for the waiter; tablets see their stations; delta reads.
+begin;
+insert into private.venue_devices (id, organization_id, location_id, kind, name, token, stations) values
+  ('a8000000-0000-0000-0000-000000000002', 'a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'floor', 'Hall phone A', 'aaaa0000000000000000000000000002', null),
+  ('a8000000-0000-0000-0000-000000000003', 'a1000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'station', 'Bar tablet', 'aaaa0000000000000000000000000003', '{bar}');
+create temp table t10 (k text primary key, v text);
+grant all on t10 to anon;
+select pg_temp.as_user(null);
+insert into t10 values ('order', public.guest_place_order('qr-a-6', '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]')::text);
+reset role;
+insert into t10 select 'item', id::text from public.order_items where order_id = (select v from t10 where k = 'order')::uuid limit 1;
+select pg_temp.expect((select bool_and(held) from public.order_items where order_id = (select v from t10 where k = 'order')::uuid),
+  'a first QR order on a free table waits for the waiter');
+select pg_temp.expect((select count(*) from public.staff_notifications where kind = 'guest_confirm') > 0,
+  'the floor team hears about the waiting QR order');
+select pg_temp.as_user(null);
+select pg_temp.expect((public.guest_order_status('qr-a-6', now() - interval '1 minute') ->> 'waiting')::boolean,
+  'the guest sees the waiter will confirm');
+select pg_temp.expect(public.floor_release('aaaa0000000000000000000000000002',
+  (select v from t10 where k = 'item')::uuid), 'the waiter confirms the order');
+select public.guest_place_order('qr-a-6', '[{"itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]');
+reset role;
+select pg_temp.expect((select count(*) from public.order_items where order_id = (select v from t10 where k = 'order')::uuid and held) = 0,
+  'after the OK, the next QR order goes straight to the kitchen');
+select pg_temp.as_user(null);
+select pg_temp.expect(jsonb_array_length(public.station_feed('aaaa0000000000000000000000000003')) = 0,
+  'a bar tablet does not see the hot kitchen''s dishes');
+select pg_temp.expect(not public.station_mark('aaaa0000000000000000000000000003',
+  (select v from t10 where k = 'item')::uuid, 'cooking'),
+  'a bar tablet cannot mark a hot kitchen dish');
+select pg_temp.expect((public.device_live('aaaa0000000000000000000000000002', now() + interval '1 second') ->> 'delta')::boolean
+  and jsonb_array_length(public.device_live('aaaa0000000000000000000000000002', now() + interval '1 second') -> 'payments') = 0,
+  'a delta read brings only what changed');
+select pg_temp.expect(
+  (public.floor_order('aaaa0000000000000000000000000002', 6, '[{"key":"l-1","itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]', null) -> 'lines' -> 0 ->> 'id')
+  = (public.floor_order('aaaa0000000000000000000000000002', 6, '[{"key":"l-1","itemId":"a4000000-0000-0000-0000-000000000000","qty":1}]', null) -> 'lines' -> 0 ->> 'id'),
+  'a dish the phone sends twice after a lost answer is taken once');
+rollback;
+
 \echo 'ALL CHECKS PASSED'

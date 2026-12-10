@@ -9,6 +9,7 @@ import { BASE, KEY } from "./live-menu";
 import { dishIds } from "./live-station";
 import { createStore } from "./store";
 import { markNet } from "./connection";
+import { pollWithPoke, setPokeVenue } from "./venue-poke";
 
 /*
  * A paired device on its working site (ADR-037). The waiter's phone and the
@@ -39,7 +40,9 @@ export type DeviceQuest = {
   players: { id: string; value: number; doneAt: string | null }[];
 };
 export type DeviceLive = HqLive & {
-  device: { id: string; kind: "floor" | "station"; name: string; userId?: string | null };
+  /** True when only the orders and payments changed since the last read came back. */
+  delta?: boolean;
+  device: { id: string; kind: "floor" | "station"; name: string; userId?: string | null; stations?: string[] | null };
   venue: { id: string; name: string; slug: string; currency: string };
   quests: DeviceQuest[];
   xp: Record<string, { xp: number; bonus: number }>;
@@ -48,6 +51,29 @@ export type DeviceLive = HqLive & {
 export const deviceLive = createStore<DeviceLive | null>("yanyin:device-live", null, { live: null });
 /** Who works on this phone: picked from the venue's team once, kept on the phone. */
 export const deviceMe = createStore<string | null>("yanyin:device-me", null);
+
+/*
+ * Delta reads (ADR-049). By the end of a busy day the whole day is 0.5–1 MB, so
+ * between full reads the phone asks only for what changed since its last answer
+ * (open bills, touched orders, new payments) and merges it by id. A full read
+ * every 10 minutes, or after a gap, keeps the merged copy honest.
+ */
+const FULL_EVERY = 10 * 60_000;
+let lastFull = 0;
+let lastToken = "";
+
+const byId = <T extends { id: string }>(old: T[], fresh: T[]) => {
+  const m = new Map(old.map((x) => [x.id, x]));
+  fresh.forEach((x) => m.set(x.id, x));
+  return [...m.values()];
+};
+
+/** Merge a delta answer into the copy the phone holds. */
+export function mergeDevice(prev: DeviceLive, d: DeviceLive): DeviceLive {
+  const orders = byId(prev.orders, d.orders).sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+  const payments = byId(prev.payments, d.payments).sort((a, b) => a.at.localeCompare(b.at));
+  return { ...d, orders, payments };
+}
 
 /** Read the venue once; "unpaired" when the token was revoked, "paused" while the venue is paused, null when offline. */
 export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive | "unpaired" | "paused" | null> {
@@ -59,7 +85,7 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
     const res = await fetch(`${BASE}/device_live`, {
       method: "POST",
       headers: { "content-type": "application/json", apikey: KEY },
-      body: JSON.stringify({ device_token: token }),
+      body: JSON.stringify(sinceFor(token) ? { device_token: token, since: sinceFor(token) } : { device_token: token }),
       signal: ctl.signal,
     });
     markNet(true);
@@ -70,6 +96,12 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
       return /paused/.test(why) ? "paused" : /not paired/.test(why) ? "unpaired" : null;
     }
     d = (await res.json()) as DeviceLive;
+    const prev = deviceLive.get();
+    if (d.delta && prev && lastToken === token) d = mergeDevice(prev, d);
+    else {
+      lastFull = Date.now();
+      lastToken = token;
+    }
   } catch {
     markNet(false);
     return null;
@@ -81,22 +113,30 @@ export async function loadDevice(token: string, menu: Menu): Promise<DeviceLive 
     ids.forEach((app, db) => seedIds.set(db, app));
   }
   setCurrency(d.venue.currency);
+  setPokeVenue(d.venue.id);
   applyHq(d);
   deviceLive.set(d);
   return d;
 }
 
-/** Keep reading every 10 s and when the screen comes back; returns the stop function. */
+/** The server time of the last answer, minus a little overlap; null asks for the whole day. */
+function sinceFor(token: string): string | null {
+  const prev = deviceLive.get();
+  if (!prev || lastToken !== token || Date.now() - lastFull > FULL_EVERY) return null;
+  return new Date(Date.parse(prev.now) - 5_000).toISOString();
+}
+
+/** Keep reading on every realtime poke, every 10 s without it (60 s with it), and when the screen comes back. */
 export function keepDevice(load: () => Promise<unknown>) {
-  const every = setInterval(() => {
+  const stopPoll = pollWithPoke(() => {
     if (document.visibilityState === "visible") void load();
-  }, 10_000);
+  }, 10_000, 60_000);
   const onFocus = () => {
     if (document.visibilityState === "visible") void load();
   };
   document.addEventListener("visibilitychange", onFocus);
   return () => {
-    clearInterval(every);
+    stopPoll();
     document.removeEventListener("visibilitychange", onFocus);
   };
 }

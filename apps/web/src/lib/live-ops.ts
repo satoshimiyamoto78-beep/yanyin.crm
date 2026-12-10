@@ -300,6 +300,8 @@ export type DbDevice = {
   createdAt: string;
   awake: boolean;
   pulseAt: string | null;
+  /** A station tablet's stations (hot, cold, bar); empty means every station (ADR-049). */
+  stations?: string[];
   /** The server's clock at the read, so "silent for N s" does not depend on this device's clock. */
   now: string;
 };
@@ -314,6 +316,13 @@ export async function listDevices(): Promise<DbDevice[]> {
 /** Pair a new device; returns its secret token for the link. */
 export async function pairDevice(name: string, kind: "floor" | "station") {
   const r = await authRpc<string>("hq_device_pair", { location, device_name: name, device_kind: kind });
+  if (failed(r)) throw new Error(r.error);
+  return r;
+}
+
+/** Bind a station tablet to its stations; an empty list shows every station. */
+export async function setDeviceStations(id: string, stations: string[]) {
+  const r = await authRpc<boolean>("hq_device_stations", { location, device: id, stations });
   if (failed(r)) throw new Error(r.error);
   return r;
 }

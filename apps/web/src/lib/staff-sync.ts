@@ -19,7 +19,7 @@ type Target = { token: string; waiter: () => string | null } | { location: strin
 type Row = { kind: Kind; id: string; author: string; data: Record<string, unknown>; created: string; updated: string; deleted: boolean };
 export type StaffNote = {
   id: number;
-  kind: "mention" | "dm" | "task" | "task_done" | "request" | "request_ok" | "request_no" | "news" | "doc_due";
+  kind: "mention" | "dm" | "task" | "task_done" | "request" | "request_ok" | "request_no" | "news" | "doc_due" | "guest_confirm";
   actor: string | null;
   refKind: string | null;
   refId: string | null;

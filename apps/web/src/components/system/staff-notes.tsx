@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Banknote, CheckCheck, ClipboardCheck, FileClock, Megaphone, MessageCircle, XCircle } from "lucide-react";
+import { AtSign, Banknote, CheckCheck, ClipboardCheck, FileClock, Megaphone, MessageCircle, QrCode, XCircle } from "lucide-react";
 import type { IslandNotice } from "@/components/guest/motion";
 import type { StaffNote } from "@/lib/staff-sync";
 
@@ -36,6 +36,13 @@ export function noteNotice(n: StaffNote, team: Who[], tr: Tr): IslandNotice {
         text: String(n.meta.kind ?? ""),
         tone: "orange",
         icon: i(FileClock),
+      };
+    case "guest_confirm":
+      return {
+        title: tr("Table {n} ordered from the QR", { n: String(n.meta.table ?? "") }),
+        text: tr("Check the guest is at the table and confirm the order"),
+        tone: "orange",
+        icon: i(QrCode),
       };
     default:
       return { title: tr("News from {who}", { who }), text, tone: "blue", icon: i(Megaphone) };

@@ -1,5 +1,6 @@
 "use client";
 
+import { pollWithPoke } from "@/lib/venue-poke";
 import { useBackNav } from "@/components/system/BackNav";
 import { honest } from "@/components/system/honest";
 
@@ -329,11 +330,12 @@ function Screen({ menu }: { menu: Menu }) {
       }
     };
     void pull();
-    const id = setInterval(pull, 4000);
+    // A realtime poke pulls at once; the timer is the fallback (ADR-049).
+    const stopPoll = pollWithPoke(() => void pull(), 4000, 30_000);
     document.addEventListener("visibilitychange", pull);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
       document.removeEventListener("visibilitychange", pull);
     };
   }, [device, menu, notify, tr]);
