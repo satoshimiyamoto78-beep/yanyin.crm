@@ -16,7 +16,6 @@ import {
   Maximize2,
   MessageCircle,
   MessageCircleHeart,
-  Mic,
   Minimize2,
   PanelLeft,
   ReceiptText,
@@ -44,6 +43,7 @@ import { useLongPress, PeekCard } from "@/components/guest/motion";
 import { YanOrb } from "@/components/guest/YanSheet";
 import { PeekActions } from "@/components/system/PeekParts";
 import { useDish, usePrefs, type TrVars } from "./prefs";
+import { MicButton } from "@/components/system/Voice";
 import type { AgentAction, AgentFact, RunResult, YanAgent } from "@/lib/yan-agent";
 import { low, stems } from "@/lib/yan-agent";
 
@@ -384,7 +384,7 @@ export function YanChat({
   extra?: () => string;
 }) {
   const stopIds = useStopList();
-  const { tr } = usePrefs();
+  const { tr, prefs } = usePrefs();
   const dish = useDish();
   const ctx: Ctx = { tables, bookings, items, history, money, name, tr, dish };
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -912,7 +912,15 @@ export function YanChat({
               aria-label={tr("Ask Yan")}
               className="max-h-[120px] min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug outline-none placeholder:text-g-faint"
             />
-            {text.trim() ? (
+            <MicButton
+                lang={prefs.lang}
+                label={tr("Voice")}
+                onText={(t, final) => {
+                  setText(t);
+                  if (final && t.trim()) field.current?.focus();
+                }}
+              />
+            {text.trim() && (
               <button
                 type="submit"
                 aria-label={tr("Send")}
@@ -920,15 +928,6 @@ export function YanChat({
                 className="blue-grad press grid size-10 shrink-0 place-items-center rounded-full disabled:opacity-40"
               >
                 <ArrowUp size={20} strokeWidth={2.4} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label={tr("Voice")}
-                onClick={() => haptic("light")}
-                className="press grid size-10 shrink-0 place-items-center rounded-full text-g-muted"
-              >
-                <Mic size={20} strokeWidth={2} />
               </button>
             )}
           </form>

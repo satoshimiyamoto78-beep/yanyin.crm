@@ -82,7 +82,7 @@ export const SEED_ROLES: RoleDef[] = [
   {
     id: "manager",
     name: "Manager",
-    perms: ALL.filter((p) => !["reports.view", "finance.view", "settings.money", "orders.refund"].includes(p)),
+    perms: ALL.filter((p) => !["finance.view", "settings.money", "orders.refund"].includes(p)),
   },
   {
     id: "senior",

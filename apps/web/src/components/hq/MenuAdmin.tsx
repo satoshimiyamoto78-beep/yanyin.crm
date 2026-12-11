@@ -1,7 +1,5 @@
 "use client";
 
-import { Sym } from "@/components/system/MoneyInput";
-import { fromMinor, toMinor } from "@/lib/currency";
 
 import {
   Archive,
@@ -44,17 +42,15 @@ import { Sheet } from "@/components/guest/ui";
 import { ArtScene } from "@/components/system/Art";
 import {
   EmptyState,
-  Field,
-  PhotoPick,
   Switch,
-  TextArea,
-  TextField,
   Toolbar,
 } from "@/components/system/Kit";
 import { DragList } from "@/components/crew/DragList";
 import { useDish, usePrefs, useTr } from "@/components/crew/prefs";
 import { DishEditor, type DishDraft } from "./DishEditor";
 import { GamesAdmin } from "./GamesAdmin";
+import { AddWithYan } from "./AddWithYan";
+import { techStore } from "@/lib/techcards";
 
 /*
  * The menu (docs/11, docs/07 §89). Three tabs:
@@ -943,12 +939,19 @@ export function MenuAdmin({
       )}
       {adding && (
         <AddWithYan
-          categories={menu.categories}
+          menu={menu}
+          categories={cats}
           onClose={() => setAdding(false)}
-          onAdd={(n) => {
-            put((cur) => ({ ...cur, added: [...cur.added, n] }));
+          onAdd={({ item, edit, tech }) => {
+            put((cur) => ({
+              ...cur,
+              added: [...cur.added, item],
+              items: { ...cur.items, [item.id]: { ...cur.items[item.id], ...edit } },
+            }));
+            if (tech.steps.trim())
+              techStore.set({ ...techStore.get(), [item.id]: { lines: [], portion: tech.portion, steps: tech.steps, minutes: tech.minutes, stepsBy: "Yan" } });
             haptic("success");
-            notify(tr("{name} is on the menu", { name: n.name.en ?? "" }));
+            notify(tr("{name} is on the menu", { name: dish(item.name) }));
             setAdding(false);
           }}
         />
@@ -1375,194 +1378,6 @@ function CategoryEditor({
           <p className="px-1 text-[12.5px] text-g-muted">
             {tr("{n} dishes", { n: count })}
           </p>
-        )}
-      </div>
-    </Sheet>
-  );
-}
-
-/** ADR-007: a photo and a note → Yan's draft card → check → add. */
-function AddWithYan({
-  categories,
-  onClose,
-  onAdd,
-}: {
-  categories: Category[];
-  onClose: () => void;
-  onAdd: (n: {
-    id: string;
-    categoryId: string;
-    name: I18nText;
-    description?: I18nText;
-    price: number;
-    photo?: string;
-  }) => void;
-}) {
-  const tr = useTr();
-  const dish = useDish();
-  const [photo, setPhoto] = useState<string>();
-  const [note, setNote] = useState("");
-  const [draft, setDraft] = useState<{
-    name: I18nText;
-    description: I18nText;
-    price: string;
-    categoryId: string;
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const write = () => {
-    haptic("light");
-    setBusy(true);
-    setTimeout(() => {
-      const words = note.trim() || "Grilled lamb ribs with herbs, 290k";
-      const price = Number(/(\d+)\s*k/i.exec(words)?.[1] ?? "250") * 1000;
-      const base = words.replace(/,?\s*\d+\s*k/i, "").trim();
-      const title = base.charAt(0).toUpperCase() + base.slice(1);
-      setDraft({
-        name: { en: title, ru: title, vi: title },
-        description: {
-          en: `${title}. Cooked to order, served with fresh herbs and flatbread.`,
-          ru: `${title}. Готовим под заказ, подаём со свежей зеленью и лепёшкой.`,
-          vi: `${title}. Nấu theo yêu cầu, ăn kèm rau thơm và bánh mì.`,
-        },
-        price: fromMinor(price),
-        categoryId:
-          categories.find((c) => /grill|shashlik|kebab/i.test(c.name.en ?? ""))
-            ?.id ?? categories[0]!.id,
-      });
-      setBusy(false);
-      haptic("success");
-    }, 1400);
-  };
-  return (
-    <Sheet
-      open
-      wide
-      onClose={onClose}
-      label={tr("Add a dish with Yan")}
-      footer={
-        draft ? (
-          <button
-            type="button"
-            onClick={() =>
-              onAdd({
-                id: uid("new"),
-                categoryId: draft.categoryId,
-                name: draft.name,
-                description: draft.description,
-                price: toMinor(draft.price),
-                photo,
-              })
-            }
-            className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
-          >
-            <Plus size={18} strokeWidth={2.6} /> {tr("Add to the menu")}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={write}
-            className="blue-grad press flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold disabled:opacity-60"
-          >
-            <Sparkles size={18} strokeWidth={2.2} />{" "}
-            {busy ? tr("Yan is writing…") : tr("Write the card")}
-          </button>
-        )
-      }
-    >
-      <div className="grid gap-5 px-5 pt-2 pb-10">
-        <div>
-          <h2 className="text-[28px] leading-tight font-bold tracking-[-0.025em]">
-            {draft ? tr("Check the card") : tr("A photo and a few words")}
-          </h2>
-          <p className="mt-1 text-[14px] text-g-muted">
-            {draft
-              ? tr(
-                  "Yan wrote it in every menu language. Fix anything, then add.",
-                )
-              : tr("Say what it is and the price; Yan does the rest.")}
-          </p>
-        </div>
-        <PhotoPick
-          value={photo}
-          onChange={setPhoto}
-          label={tr("Take a photo of the dish")}
-        />
-        {!draft ? (
-          <Field
-            label={tr("A few words")}
-            hint={tr("For example: grilled lamb ribs with herbs, 290k")}
-          >
-            <TextArea
-              value={note}
-              onChange={setNote}
-              placeholder={tr("Grilled lamb ribs with herbs, 290k")}
-              rows={2}
-            />
-          </Field>
-        ) : (
-          <div className="animate-rise grid gap-4">
-            <Field label={tr("Dish name")}>
-              <TextField
-                value={draft.name.en ?? ""}
-                onChange={(v) =>
-                  setDraft({ ...draft, name: { ...draft.name, en: v } })
-                }
-              />
-            </Field>
-            <Field label={tr("Description")}>
-              <TextArea
-                value={draft.description.en ?? ""}
-                onChange={(v) =>
-                  setDraft({
-                    ...draft,
-                    description: { ...draft.description, en: v },
-                  })
-                }
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={tr("Price")}>
-                <TextField
-                  value={draft.price}
-                  onChange={(v) =>
-                    setDraft({ ...draft, price: v.replace(/[^\d.,]/g, "") })
-                  }
-                  inputMode="decimal"
-                  suffix={<Sym />}
-                />
-              </Field>
-              <Field label={tr("Category")}>
-                <select
-                  value={draft.categoryId}
-                  onChange={(e) =>
-                    setDraft({ ...draft, categoryId: e.target.value })
-                  }
-                  className="h-14 w-full rounded-full bg-g-fill px-5 text-[16px] outline-none focus:ring-2 focus:ring-g-blue/40"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {dish(c.name)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                tr("Translated: EN, RU, VI"),
-                tr("Allergens: none found"),
-                tr("~ 650 kcal"),
-              ].map((c) => (
-                <span
-                  key={c}
-                  className="chip-blue rounded-full px-3 py-1.5 text-[12.5px] font-semibold"
-                >
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
         )}
       </div>
     </Sheet>

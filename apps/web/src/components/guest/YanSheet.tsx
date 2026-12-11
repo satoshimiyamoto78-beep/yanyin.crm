@@ -31,6 +31,7 @@ import { haptic } from "@/lib/haptics";
 import { ui, type UiKey } from "@/lib/ui-strings";
 import { ArtTile } from "@/components/system/Art";
 import { Sheet } from "./ui";
+import { MicButton } from "@/components/system/Voice";
 
 /**
  * Yan's mark: a flat disc in the Nomad blue gradient that slowly drifts inside,
@@ -296,6 +297,7 @@ export function YanSheet({
               aria-label={ui(lang, "yanPlaceholder")}
               className="h-12 min-w-0 flex-1 rounded-full bg-g-fill px-5 text-[16px] outline-none placeholder:text-g-faint focus:ring-2 focus:ring-g-blue/30"
             />
+            <MicButton lang={lang} size={48} label="Voice" onText={(t) => setText(t)} />
             <button
               type="submit"
               aria-label="Send"
