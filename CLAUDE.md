@@ -53,6 +53,7 @@ something like `yanyin.app` (not decided yet, see `docs/04-decisions.md`).
 - `docs/10-platform-architecture.md`: platform architecture (ADR-019): core and ports, country packs, integrations in three tiers, events with outbox and queue, region cells, offline, reliability and security
 - `docs/12-deploy.md`: hosting (ADR-022): one codebase, five Cloudflare Pages sites (menu, crew, kitchen, hq, core), installable on a phone; cross-surface links only via `src/lib/surfaces.ts`
 - `docs/13-yan-agent.md`: Yan as an agent inside the platform (ADR-026): every platform action is a server command and a Yan tool; tools by role, confirmation for changes, journal
+- `docs/16-social-content.md`: social media content (ADR-051): problem → solution cartoons on our illustration kit, no people, captions instead of voice (RU/EN/VI), 12 episode scripts, rubrics, platforms; pilot episode 1 «Стоп-лист» https://claude.ai/artifact/YFa1fFnwUWmbHyizJaDBQi (source `docs/social/`)
 - `docs/05-pilot-vietnam.md`: first launch country (Vietnam, Da Nang), pilot venues Samarkand and Zabey, e-invoice and payments
 - Interactive architecture scheme: https://claude.ai/artifact/SG8DvbBNPCJQNdibfwJ7WQ
 - Interactive platform map (ADR-019): https://claude.ai/artifact/JHtzfu3FzYajVA31HJywU2
